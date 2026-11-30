@@ -23,6 +23,13 @@ export async function evidenceRootReady(): Promise<Dir | null> {
   if (!root) root = await recall()
   return root && await allowed(root as AnyDir, false) ? root : null
 }
+/** Whether the linked evidence root can be read right now ('ready'), was linked before but needs the person to allow it again ('ask'), or was never linked ('none'). Never prompts. */
+export async function evidenceRootState(): Promise<'ready' | 'ask' | 'none'> {
+  if (!evidenceSupported()) return 'none'
+  if (!root) root = await recall()
+  if (!root) return 'none'
+  return await allowed(root as AnyDir, false) ? 'ready' : 'ask'
+}
 /** Links the evidence root: re-grants a remembered folder or opens the picker. Must be called from a click. */
 export async function linkEvidenceRoot(forcePick = false): Promise<Dir | null> {
   if (!evidenceSupported()) return null
@@ -166,7 +173,7 @@ export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: s
     if (stop?.now || res.truncated) return
     const subs: [string, Dir][] = []; const files: [string, FileSystemFileHandle][] = []
     try { for await (const [name, h] of d as unknown as AsyncIterable<[string, FileSystemHandle]>) { if (h.kind === 'directory') subs.push([name, h as Dir]); else if (!SKIP_FILE.test(name)) files.push([name, h as FileSystemFileHandle]) } }
-    catch { res.errors++; return }
+    catch (e) { if (depth === 0) throw e; res.errors++; return }   // an unreadable root is a failed scan, never an empty inventory
     res.folders++; const dir = path.join(' / '); onProgress?.(res.files.length, dir)
     for (let i = 0; i < files.length; i += 12) {
       await Promise.all(files.slice(i, i + 12).map(async ([name, h]) => {
@@ -191,6 +198,8 @@ export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: s
   await walk(rootDir, [], null, null, 0)
   res.ms = Date.now() - t0; return res
 }
+/** Whether a folder can be read right now without asking. */
+export async function canReadDir(h: Dir): Promise<boolean> { const a = h as AnyDir; try { return !a.queryPermission || await a.queryPermission({ mode: 'read' }) === 'granted' } catch { return false } }
 /** Opens the picker for any folder to scan (read only); it does not replace the linked evidence root. Must be called from a click. */
 export async function pickFolderToScan(): Promise<Dir | null> {
   if (!evidenceSupported()) return null
