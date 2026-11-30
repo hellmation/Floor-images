@@ -4,7 +4,7 @@ import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
 import { master, rollup, effective, codeScore, effectiveImpact, sortIds, isComplete, departmentOf, resolveDept, clarStatus, workdaysUntil, fulfilRows, fulfilSum, assigneeOf, evPartsPending, type FulfilRow } from '../store/scoring'
 import { pick, pickDesc } from '../i18n'
-import { ImpactPill, PageHeader, fmtPct, tone, PrintHeader, Avatar, fmtDay, Pill, CountUp, RefreshButton } from '../components/ui'
+import { ImpactPill, PageHeader, fmtPct, tone, PrintHeader, Avatar, fmtDay, Pill, CountUp, RefreshButton, InfoTip } from '../components/ui'
 import { Bars, Columns, Donut, Heatmap, Stacked, Trend, TipRow, STATE_COLOR, Ring } from '../components/charts'
 import { Icon, type IconName } from '../components/icons'
 import type { WorkState, EvidenceStrength, Code } from '../types'
@@ -78,6 +78,43 @@ export default function Dashboard() {
       .sort((a, b) => (a.key === '_none' ? 1 : 0) - (b.key === '_none' ? 1 : 0) || (b.r.overall ?? -1) - (a.r.overall ?? -1) || b.r.total - a.r.total) }, [snap, cy, approvedOnly, cfg, lang]) // eslint-disable-line react-hooks/exhaustive-deps
   const pillarResults = useMemo(() => byPillar.map(x => ({ ...x, ...resultOf(master.codes.filter(c => c.pillar === x.p.id)), r: x.r })), [byPillar, snap, cy, approvedOnly]) // eslint-disable-line react-hooks/exhaustive-deps
   const vs2 = (a: number | null, b: number | null | undefined) => b === null || b === undefined || a === null ? null : <span className={`delta num ${a - b >= 0 ? 'up' : 'down'}`} title={cmpName}>{a - b >= 0 ? '▲' : '▼'} {Math.abs(Math.round(a - b))}</span>
+  /* "how is this calculated" texts for the result figures; they quote the live numbers and the configured scores, weights and points */
+  const L = (ar: string, en: string) => lang === 'ar' ? ar : en
+  const S = cfg.settings.scores, W = cfg.settings.weights, P = cfg.settings.points || { high: 30, medium: 20, low: 10 }
+  const n0 = (x: number) => Math.round(x).toLocaleString('en')
+  const scopeTxt = approvedOnly ? L('الأكواد المعتمدة فقط', 'approved codes only') : L('كل الأكواد المكتملة الإجابة', 'every fully answered code')
+  const switchTxt = L(`يتبع مفتاح «${t('allAnswered')} / ${t('approvedOnly')}» أعلى الصفحة.`, `Follows the "${t('allAnswered')} / ${t('approvedOnly')}" switch at the top of the page.`)
+  const Now = ({ children }: { children: ReactNode }) => <div className="now">{t('calcNow')}: <bdi dir="ltr" className="num">{children}</bdi></div>
+  const tips = {
+    overall: <InfoTip title={t('overallCompliance')}><span className="f">{L('مجموع (نتيجة الكود × وزن أثره) ÷ مجموع أوزان كل الأكواد', 'Sum of (code score × its impact weight) ÷ sum of the weights of all codes')}</span><ul>
+      <li>{L(`نتيجة الكود = متوسط متطلباته: نعم ${S.yes} · جزئي ${S.partial} · لا ${S.no}، و«لا ينطبق» مستبعد.`, `Code score = average of its requirements: Yes ${S.yes} · Partial ${S.partial} · No ${S.no}; N/A is left out.`)}</li>
+      <li>{L(`وزن الأثر: عالي ${W.high} · متوسط ${W.medium} · منخفض ${W.low}.`, `Impact weight: High ${W.high} · Medium ${W.medium} · Low ${W.low}.`)}</li>
+      <li>{L(`الكود المعتمد يدخل بنتيجته، وأي كود غير معتمد يُحسب صفرًا، فالمقام هو كل الـ ${all.total} كودًا.`, `An approved code counts with its score; any code not yet approved counts as zero, so the base is all ${all.total} codes.`)}</li>
+      <li>{L(`«${t('evaluatedScore')}»: المعادلة نفسها على ${scopeTxt}. «${t('gaps')}»: أكواد مقيّمة نتيجتها أقل من 100%.`, `"${t('evaluatedScore')}": the same formula over ${scopeTxt}. "${t('gaps')}": assessed codes scoring below 100%.`)}</li></ul>
+      <div className="now">{t('calcNow')}: <bdi dir="ltr" className="num">{fmtPct(all.overall)}</bdi> · {L(`${all.approved} كودًا معتمدًا من ${all.total}`, `${all.approved} of ${all.total} codes approved`)}</div></InfoTip>,
+    fulfil: <InfoTip title={t('overallFulfilment')}><span className="f">{L('النقاط المحققة ÷ النقاط الممكنة', 'Points earned ÷ points possible')}</span><ul>
+      <li>{L(`نقاط كل متطلب بحسب أثر كوده: عالي ${P.high} · متوسط ${P.medium} · منخفض ${P.low}.`, `Each requirement is worth its code's impact points: High ${P.high} · Medium ${P.medium} · Low ${P.low}.`)}</li>
+      <li>{L('نعم = كامل النقاط، جزئي = نصفها، لا = صفر. «لا ينطبق» يُستبعد من النقاط الممكنة.', 'Yes = all the points, Partial = half, No = none. N/A is taken out of the points possible.')}</li>
+      <li>{L('تُحتسب إجابات الأكواد المعتمدة فقط، وما لم يُعتمد بعد يُحسب صفرًا.', 'Only answers of approved codes count; anything not yet approved earns zero.')}</li>
+      <li>{L(`«${t('fulfilAssessed')}»: على المتطلبات المُجابة فقط. «${t('pointsLostShort')}»: ما ضاع بسبب «لا» أو «جزئي».`, `"${t('fulfilAssessed')}": over answered requirements only. "${t('pointsLostShort')}": what "No" or "Partial" answers cost.`)}</li></ul>
+      <Now>{n0(fOverall.earned)} ÷ {n0(fOverall.possible)} = {fmtPct(fOverall.pct)}</Now></InfoTip>,
+    done: <InfoTip className="hs-tip" title={t('stDone')}><span className="f">{L('الأكواد التي اعتمدها المراجع', 'Codes the reviewer has approved')}</span><ul>
+      <li>{L('الرقم الكبير عدد الأكواد، وتحته عدد متطلباتها.', 'The large figure is the number of codes; below it, their requirements.')}</li><li>{L(`الشريط = نصيبها من الـ ${master.codes.length} كودًا.`, `The bar is its share of the ${master.codes.length} codes.`)}</li></ul>
+      <Now>{stage.done.codes} ÷ {master.codes.length} = {fmtPct(stage.done.codes / master.codes.length * 100)}</Now></InfoTip>,
+    progress: <InfoTip className="hs-tip" title={t('stInProgress')}><span className="f">{L('مسودة + مُرسل للمراجعة + مُعاد للتعديل', 'Draft + submitted for review + returned for changes')}</span><ul>
+      <li>{L('أي كود بدأ العمل عليه ولم يُعتمد بعد.', 'Any code that has been started but is not approved yet.')}</li></ul>
+      <Now>{states.draft} + {states.submitted} + {states.returned} = {stage.progress.codes}</Now></InfoTip>,
+    pending: <InfoTip className="hs-tip" title={t('stNotStarted')}><span className="f">{L('أكواد لم تُحفظ لها أي إجابة بعد', 'Codes with no saved answer yet')}</span><ul>
+      <li>{L('كل الأكواد ناقص المنجز وقيد التنفيذ.', 'All codes minus the done and in-progress ones.')}</li></ul>
+      <Now>{master.codes.length} − {stage.done.codes} − {stage.progress.codes} = {stage.pending.codes}</Now></InfoTip>,
+    readiness: <InfoTip title={t('readiness')}><span className="f">{L('الأكواد المعتمدة ÷ كل الأكواد', 'Approved codes ÷ all codes')}</span><ul>
+      <li>{L('السطر أسفل الشريط: «مُرسل» بانتظار المراجعة، و«المتبقي» كل ما لم يُعتمد بعد.', 'The line under the bar: "Submitted" is awaiting review, "Remaining" is everything not yet approved.')}</li></ul>
+      <Now>{all.approved} ÷ {all.total} = {fmtPct(readiness)}</Now></InfoTip>,
+    answers: <InfoTip title={t('reqAnswers')}><span className="f">{L('المتطلبات المُجابة ÷ كل المتطلبات', 'Requirements answered ÷ all requirements')}</span><ul>
+      <li>{approvedOnly ? L('تُعدّ إجابات الأكواد المعتمدة فقط، وغيرها يظهر «غير مُجاب».', 'Only answers of approved codes are counted; the rest show as unanswered.') : L('تُعدّ كل إجابة محفوظة، حتى في المسودات.', 'Every saved answer is counted, drafts included.')} {switchTxt}</li>
+      <li>{L('الشريط الملوّن يوزّعها: نعم، جزئي، لا، لا ينطبق، وغير مُجاب.', 'The coloured bar splits them: Yes, Partial, No, N/A and unanswered.')}</li></ul>
+      <Now>{n0(answers.yes)} + {n0(answers.partial)} + {n0(answers.no)} + {n0(answers.na)} = {n0(answers.yes + answers.partial + answers.no + answers.na)}</Now></InfoTip>,
+  }
   const MiniBar = ({ v, k = 'accent', label }: { v: number | null; k?: string; label?: string }) => <span className="mbar-cell"><span className="mbar"><i style={{ width: `${Math.max(0, Math.min(100, v ?? 0))}%`, background: `var(--${k})` }} /></span><b className="num" dir="ltr">{label ?? fmtPct(v)}</b></span>
   const legend = <span className="flex items-center gap-3 text-xs text-muted shrink-0"><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--ok-soft)' }} />≥80</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--warn-soft)' }} />50–79</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--bad-soft)' }} />&lt;50</span></span>
 
@@ -122,16 +159,16 @@ export default function Dashboard() {
         <div className="results-head"><div className="min-w-0"><div className="eyebrow">{t('resultsEyebrow')}</div><h2 id="res-title" className="sec-title !m-0">{t('resultsTitle')}</h2><p className="card-hint measure">{t('resultsHint')}</p></div>{cmp && <span className="pill pill-muted shrink-0"><Icon name="calendar" style={{ width: 12, height: 12 }} />{t('compareWith')}: {cmpName}</span>}</div>
         <div className="results-grid">
           <div className="hero-kpi"><Ring value={all.overall} size={136} tone="accent" sub={t('overallShort')} />
-            <div className="min-w-0"><div className="hero-label">{t('overallCompliance')} {vs2(all.overall, cmpAll?.overall)}</div><div className="hero-sub">{t('overallOn')} <b className="num">{all.total}</b> {t('codesCount')}</div>
+            <div className="min-w-0"><div className="hero-label">{t('overallCompliance')}{tips.overall} {vs2(all.overall, cmpAll?.overall)}</div><div className="hero-sub">{t('overallOn')} <b className="num">{all.total}</b> {t('codesCount')}</div>
               <dl className="hero-dl"><div><dt>{t('evaluatedScore')}</dt><dd className={`num text-${tone(all.score)}-ink`}>{fmtPct(all.score)}</dd></div><div><dt>{t('codesAssessed')}</dt><dd className="num">{all.scored}</dd></div><div><dt>{t('gaps')}</dt><dd className="num">{all.gaps}</dd></div></dl></div></div>
           <div className="hero-kpi"><Ring value={fOverall.pct} size={136} tone="info" sub={t('overallShort')} />
-            <div className="min-w-0"><div className="hero-label">{t('overallFulfilment')} {vs2(fOverall.pct, fCmp?.pct)}</div><div className="hero-sub">{t('pointsEarned')} <bdi dir="ltr" className="num"><b>{Math.round(fOverall.earned).toLocaleString('en')}</b> / {Math.round(fOverall.possible).toLocaleString('en')}</bdi></div>
+            <div className="min-w-0"><div className="hero-label">{t('overallFulfilment')}{tips.fulfil} {vs2(fOverall.pct, fCmp?.pct)}</div><div className="hero-sub">{t('pointsEarned')} <bdi dir="ltr" className="num"><b>{Math.round(fOverall.earned).toLocaleString('en')}</b> / {Math.round(fOverall.possible).toLocaleString('en')}</bdi></div>
               <dl className="hero-dl"><div><dt>{t('fulfilAssessed')}</dt><dd className={`num text-${tone(fAssessed)}-ink`}>{fmtPct(fAssessed)}</dd></div><div><dt>{t('pointsLostShort')}</dt><dd className="num">{Math.round(ptsLost).toLocaleString('en')}</dd></div><div><dt>{t('requirements')}</dt><dd className="num">{fOverall.counted.toLocaleString('en')}</dd></div></dl></div>
             <div className="hero-status">{([['done', 'ok', '#/browse?st=approved', t('stDone'), t('approved')], ['progress', 'info', '#/browse', t('stInProgress'), `${t('draft')} ${states.draft} · ${t('submitted')} ${states.submitted} · ${t('returned')} ${states.returned}`], ['pending', 'muted', '#/browse?st=none', t('stNotStarted'), t('notStarted')]] as const).map(([k, tn, href, label, sub2]) =>
-              <a key={k} href={href} className={`hs hs-${tn}`} title={sub2}><span className="hs-label">{label}</span><span className="hs-n"><span className="num"><CountUp value={stage[k].codes} /></span> <small>{t('codesCount')}</small></span><span className="hs-sub"><span className="num">{stage[k].reqs}</span> {t('reqUnit')}</span><span className="hs-bar"><i style={{ width: `${stage[k].codes / master.codes.length * 100}%` }} /></span></a>)}</div></div>
+              <div key={k} className="hs-wrap"><a href={href} className={`hs hs-${tn}`} title={sub2}><span className="hs-label">{label}</span><span className="hs-n"><span className="num"><CountUp value={stage[k].codes} /></span> <small>{t('codesCount')}</small></span><span className="hs-sub"><span className="num">{stage[k].reqs}</span> {t('reqUnit')}</span><span className="hs-bar"><i style={{ width: `${stage[k].codes / master.codes.length * 100}%` }} /></span></a>{tips[k]}</div>)}</div></div>
           <div className="results-side">
-            <div><div className="side-row"><span>{t('readiness')}</span><b className="num">{fmtPct(readiness)}</b></div><MiniBar v={readiness} k="ok" label={`${all.approved} / ${all.total}`} /><div className="text-xs text-muted num mt-1">{t('submitted')} {all.submitted - all.approved} · {t('remaining')} {remaining}</div></div>
-            <div><div className="side-row"><span>{t('reqAnswers')}</span><b className="num" dir="ltr">{(answers.yes + answers.partial + answers.no + answers.na).toLocaleString('en')} / {(answers.yes + answers.partial + answers.no + answers.na + answers.unanswered).toLocaleString('en')}</b></div>
+            <div><div className="side-row"><span>{t('readiness')}{tips.readiness}</span><b className="num">{fmtPct(readiness)}</b></div><MiniBar v={readiness} k="ok" label={`${all.approved} / ${all.total}`} /><div className="text-xs text-muted num mt-1">{t('submitted')} {all.submitted - all.approved} · {t('remaining')} {remaining}</div></div>
+            <div><div className="side-row"><span>{t('reqAnswers')}{tips.answers}</span><b className="num" dir="ltr">{(answers.yes + answers.partial + answers.no + answers.na).toLocaleString('en')} / {(answers.yes + answers.partial + answers.no + answers.na + answers.unanswered).toLocaleString('en')}</b></div>
               <span className="stackbar" aria-hidden="true">{(['yes', 'partial', 'no', 'na', 'unanswered'] as const).map(k => answers[k] > 0 && <i key={k} style={{ flex: answers[k], background: ANSWER_COLOR[k] }} />)}</span>
               <span className="stack-legend">{(['yes', 'partial', 'no', 'na', 'unanswered'] as const).map(k => <span key={k}><i style={{ background: ANSWER_COLOR[k] }} />{t(k)} <b className="num">{answers[k].toLocaleString('en')}</b></span>)}</span></div>
           </div>

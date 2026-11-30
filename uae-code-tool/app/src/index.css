@@ -320,6 +320,24 @@ html[dir="rtl"] .chart-tip { transform: translate(calc(-100% - 12px), 14px); }
 .fbar { padding: .7rem .85rem; display: flex; flex-direction: column; gap: .65rem; margin-bottom: 1rem; }
 /* a filter bar that follows the list: it stays just under the top bar while the page scrolls (roomy screens only, so it never crowds a phone) */
 @media (min-width: 768px) and (min-height: 560px) { .fbar-sticky { position: sticky; top: calc(var(--topbar) + .5rem); z-index: 15; background: var(--surface); box-shadow: 0 6px 18px -10px rgb(0 0 0 / .28); } }
+/* "how is this calculated" mark: a small (i) beside a figure; hover, focus or tap opens the explanation */
+.info-tip { position: relative; display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: help; flex: none; vertical-align: middle; transition: color .15s, background .15s; }
+.info-tip::before { content: ''; position: absolute; inset: -7px; }
+.info-tip svg { width: 15px; height: 15px; }
+.info-tip:hover, .info-tip[aria-expanded="true"] { color: var(--accent-ink); background: var(--accent-soft); }
+.info-tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.info-pop { position: fixed; z-index: 60; padding: .75rem .9rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 16px 40px -14px rgb(0 0 0 / .4); font-size: .8rem; line-height: 1.6; color: var(--fg-2); text-align: start; pointer-events: none; }
+.info-pop-t { font-weight: 700; color: var(--fg); font-size: .86rem; margin-bottom: .35rem; }
+.info-pop .f { display: block; padding: .4rem .55rem; border-radius: 8px; background: var(--surface-2); color: var(--fg); font-weight: 600; margin-bottom: .45rem; }
+.info-pop ul { margin: 0; padding-inline-start: 1.1rem; } .info-pop li + li { margin-top: .15rem; }
+.info-pop .now { margin-top: .5rem; padding-top: .45rem; border-top: 1px dashed var(--line-2); color: var(--fg); font-weight: 600; }
+.hs-wrap { position: relative; display: grid; min-width: 0; } .hs-wrap > .info-tip { position: absolute; top: .3rem; inset-inline-end: .3rem; } .hs-wrap .hs-label { padding-inline-end: 1.35rem; }
+.side-row > span:first-child { display: inline-flex; align-items: center; gap: .3rem; }
+@media print { .info-tip { display: none !important; } }
+/* a page's tools (filters, then bulk control) that follow the list together; the strip is opaque so rows never show between the bars */
+.sticky-tools { margin-bottom: 1rem; } .sticky-tools > .card { margin-bottom: 0; } .sticky-tools > .card + .card { margin-top: .5rem; }
+@media (min-width: 768px) and (min-height: 620px) { .sticky-tools { position: sticky; top: var(--topbar); z-index: 15; padding-top: .5rem; margin-top: -.5rem; background: var(--bg); }
+  .sticky-tools > .card { background: var(--surface); } }
 .fbar-tabs { display: flex; min-width: 0; padding-bottom: .65rem; border-bottom: 1px solid var(--line); }
 .fbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
 .fbar-ico { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); flex: none; transition: background .2s, color .2s; }

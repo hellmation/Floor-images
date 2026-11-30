@@ -83,6 +83,28 @@ export function Avatar({ name, photo, size }: { name: string; photo?: string | n
 }
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 /** Accessible dialog: Escape closes, Tab is trapped inside, focus moves in on open and back to the opener on close. */
+/** A small (i) mark that explains how the figure beside it is calculated. Opens on hover or keyboard focus; a click or tap pins it
+ *  open until the next click, Escape, or scroll. The explanation is rendered on the page body so no card can clip it. */
+export function InfoTip({ title, children, className = '' }: { title: ReactNode; children: ReactNode; className?: string }) {
+  const { t } = useApp(); const ref = useRef<HTMLButtonElement>(null); const id = useMemo(() => 'tip-' + Math.random().toString(36).slice(2, 8), [])
+  const [open, setOpen] = useState(false); const [pin, setPin] = useState(false); const [pos, setPos] = useState<{ x: number; w: number; top?: number; bottom?: number } | null>(null)
+  const show = () => { const r = ref.current?.getBoundingClientRect(); if (!r) return
+    const w = Math.min(340, window.innerWidth - 16); const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
+    setPos(r.top > window.innerHeight * 0.55 ? { x, w, bottom: window.innerHeight - r.top + 8 } : { x, w, top: r.bottom + 8 }); setOpen(true) }
+  const hide = () => { setOpen(false); setPin(false) }
+  useEffect(() => {
+    if (!open) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
+    const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) hide() }
+    document.addEventListener('keydown', key); document.addEventListener('pointerdown', away); window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide)
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide) }
+  }, [open])
+  return <><button ref={ref} type="button" className={`info-tip ${className}`} aria-label={t('howCalc')} aria-expanded={open} aria-describedby={open ? id : undefined}
+    onMouseEnter={show} onMouseLeave={() => { if (!pin) setOpen(false) }} onFocus={show} onBlur={() => { if (!pin) setOpen(false) }}
+    onClick={e => { e.preventDefault(); e.stopPropagation(); if (pin) hide(); else { show(); setPin(true) } }}><Icon name="info" /></button>
+    {open && pos && createPortal(<div id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom }}><div className="info-pop-t">{title}</div>{children}</div>, document.body)}</>
+}
+
 export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const { t } = useApp(); const ref = useRef<HTMLDivElement>(null); const id = useMemo(() => 'dlg-' + Math.random().toString(36).slice(2, 8), [])
   useEffect(() => {
