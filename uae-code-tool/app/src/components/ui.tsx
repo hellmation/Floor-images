@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, useRef, useMemo } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import type { WorkState, AnswerStatus, Impact } from '../types'
 import { useApp } from '../store/state'
@@ -85,15 +85,21 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([typ
 /** Accessible dialog: Escape closes, Tab is trapped inside, focus moves in on open and back to the opener on close. */
 /** A small (i) mark that explains how the figure beside it is calculated. Opens on hover or keyboard focus; a click or tap pins it
  *  open until the next click, Escape, or scroll. The explanation is rendered on the page body so no card can clip it. */
-export function InfoTip({ title, children, className = '' }: { title: ReactNode; children: ReactNode; className?: string }) {
+/** `children` may be a function: it is then called only while the note is open, so a note that works its figures out from the data costs nothing until asked.
+ *  With `label`, the figure itself is the trigger (shown with a dotted underline) instead of the (i) icon. */
+export function InfoTip({ title, children, className = '', label }: { title: ReactNode; children: ReactNode | (() => ReactNode); className?: string; label?: ReactNode }) {
   const { t } = useApp(); const ref = useRef<HTMLButtonElement>(null); const id = useMemo(() => 'tip-' + Math.random().toString(36).slice(2, 8), [])
-  const [open, setOpen] = useState(false); const [pin, setPin] = useState(false); const [pos, setPos] = useState<{ x: number; w: number; top?: number; bottom?: number; max: number } | null>(null)
+  const [open, setOpen] = useState(false); const [pin, setPin] = useState(false); const [pos, setPos] = useState<{ x: number; w: number; top?: number; bottom?: number; max: number; fit?: boolean } | null>(null)
   const at = useRef(0)   // when it opened: moving focus to the mark can scroll the page a moment later, and that scroll must not close it
   const show = () => { const r = ref.current?.getBoundingClientRect(); if (!r) return; at.current = Date.now()
-    const w = Math.min(380, window.innerWidth - 16); const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
+    const w = Math.min(430, window.innerWidth - 16); const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
     const below = window.innerHeight - r.bottom, above = r.top   // open towards the side with more room, and never taller than that room
     setPos(Math.max(above, below) < 420 ? { x, w, top: 8, max: window.innerHeight - 16 } : above > below ? { x, w, bottom: window.innerHeight - r.top + 8, max: above - 16 } : { x, w, top: r.bottom + 8, max: below - 16 }); setOpen(true) }
   const hide = () => { setOpen(false); setPin(false) }
+  /* a note taller than the room beside its mark is moved to the middle of the window, where it has the full height */
+  const pop = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { const el = pop.current; if (!open || !pos || pos.fit || !el || el.scrollHeight <= el.clientHeight + 1) return
+    const hgt = Math.min(el.scrollHeight + 2, window.innerHeight - 16); setPos({ x: pos.x, w: pos.w, top: Math.max(8, Math.round((window.innerHeight - hgt) / 2)), max: window.innerHeight - 16, fit: true }) }, [open, pos])
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
@@ -102,10 +108,10 @@ export function InfoTip({ title, children, className = '' }: { title: ReactNode;
     window.addEventListener('scroll', scrolled, true); window.addEventListener('resize', hide)
     return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', hide) }
   }, [open])
-  return <><button ref={ref} type="button" className={`info-tip ${className}`} aria-label={t('howCalc')} aria-expanded={open} aria-describedby={open ? id : undefined}
+  return <><button ref={ref} type="button" className={`${label !== undefined ? 'info-val' : 'info-tip'} ${className}`} aria-label={label !== undefined ? undefined : t('howCalc')} title={label !== undefined ? t('howCalc') : undefined} aria-expanded={open} aria-describedby={open ? id : undefined}
     onMouseEnter={show} onMouseLeave={() => { if (!pin) setOpen(false) }} onFocus={show} onBlur={() => { if (!pin) setOpen(false) }}
-    onClick={e => { e.preventDefault(); e.stopPropagation(); if (pin) hide(); else { show(); setPin(true) } }}><Icon name="info" /></button>
-    {open && pos && createPortal(<div id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}><div className="info-pop-t">{title}</div>{children}</div>, document.body)}</>
+    onClick={e => { e.preventDefault(); e.stopPropagation(); if (pin) hide(); else { show(); setPin(true) } }}>{label !== undefined ? label : <Icon name="info" />}</button>
+    {open && pos && createPortal(<div ref={pop} id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}><div className="info-pop-t">{title}</div>{typeof children === 'function' ? children() : children}</div>, document.body)}</>
 }
 
 export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {

@@ -1,19 +1,23 @@
 import type { ReactNode } from 'react'
 import { useApp } from '../store/state'
-import { master } from '../store/scoring'
+import { master, effective, effectiveImpact, codeScore, isComplete, fulfilRows, rollup } from '../store/scoring'
+import type { Code, Impact } from '../types'
 import { InfoTip } from './ui'
 
 /* "How is this number calculated?" — one catalogue for the whole tool, so the same figure is explained the same way wherever
- * it appears. Every note has three parts: what the figure tells you, how it is worked out, and a small worked example with
- * round numbers. Where the page passes `now`, the live numbers behind the figure on screen are added as a fourth part.
- * The scores, weights and points quoted in the examples are read from the settings, so they stay true if those change. */
+ * it appears. Every note says what the figure tells you and how it is worked out, and then shows the working of the very
+ * figure on screen: the real counts from the data and the arithmetic that gives the result. The working is built from the
+ * codes the figure covers (`codes`: the whole Code, one department, one pillar, one evaluator, one code) only when the note
+ * is opened. A page can pass its own working as `live` for figures only it knows (pace, evidence folders…). A made-up
+ * example is shown only where no live working exists. */
 export type CalcKey =
   | 'overall' | 'assessed' | 'codeScore' | 'gaps' | 'fulfil' | 'fulfilAssessed' | 'pointsLost' | 'readiness' | 'approvedOf'
   | 'stDone' | 'stProgress' | 'stPending' | 'reqAnswers' | 'pctOfCodes' | 'daysLeft' | 'pace' | 'progress' | 'evQuestions'
   | 'points' | 'approvalRate' | 'share' | 'tiles' | 'heat' | 'trend' | 'byProject' | 'evCoverage' | 'evVerdict' | 'evFolders' | 'myProgress' | 'answerMix' | 'fulfilPct'
 
-export function Calc({ k, now, className }: { k: CalcKey; now?: ReactNode; className?: string }) {
-  const { lang, snap, t } = useApp(); const L = (ar: string, en: string) => lang === 'ar' ? ar : en
+export function Calc({ k, codes, approvedOnly = false, live, now, className, children }: { k: CalcKey; /** the codes the figure covers; the whole Code when omitted */ codes?: Code[]; /** the page's "approved only" switch */ approvedOnly?: boolean;
+  /** the page's own working, for figures only it can work out */ live?: ReactNode | (() => ReactNode); now?: ReactNode; className?: string; /** when given, the figure itself opens the note */ children?: ReactNode }) {
+  const { lang, snap, t, cycleId } = useApp(); const L = (ar: string, en: string) => lang === 'ar' ? ar : en
   const st = snap!.config.settings; const S = st.scores, W = st.weights, P = st.points || { high: 30, medium: 20, low: 10 }
   const N = master.codes.length
   /* numbers used by the worked examples, derived from the settings */
@@ -156,10 +160,79 @@ export function Calc({ k, now, className }: { k: CalcKey; now?: ReactNode; class
       ex: <>{L('عليك 40 كودًا: أرسلت 8 واعتُمد 12.', 'You have 40 codes: 8 submitted and 12 approved.')}<bdi dir="ltr" className="calc">(8 + 12) ÷ 40 = 50%</bdi></> },
   }
   const n = notes[k]
-  return <InfoTip title={n.title} className={className}>
+  /* ---------- the working of the figure on screen ---------- */
+  const cy = cycleId!, cfg = snap!.config, cs = codes || master.codes
+  const num = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en')
+  const pct = (a: number, b: number) => b ? (a / b * 100 > 0 && a / b * 100 < 1 ? (a / b * 100).toFixed(1) : String(Math.round(a / b * 100))) + '%' : '—'
+  const IMP: [Impact | 'none', string][] = [['high', t('high')], ['medium', t('medium')], ['low', t('low')], ['none', L('غير محدد', 'Unspecified')]]
+  const Eq = ({ children: c, res }: { children: ReactNode; res?: boolean }) => <bdi dir="ltr" className={`calc ${res ? 'res' : ''}`}>{c}</bdi>
+  const none = (msg: string) => <ul><li>{msg}</li></ul>
+  const facts = () => cs.map(c => { const e = effective(snap!, cy, c.id); const imp = effectiveImpact(c, cfg) as Impact | 'none'; return { c, e, imp, w: W[imp], s: codeScore(e.answer, c, cfg) } })
+  const states = () => { const m = { approved: 0, submitted: 0, returned: 0, draft: 0, none: 0 }; for (const c of cs) m[effective(snap!, cy, c.id).state]++; return m }
+  /* weighted score: Σ(score × weight) ÷ Σ(weight), shown per impact level. `zeroRest`: codes outside `take` count as zero (overall); otherwise they are left out (assessed). */
+  const weighted = (take: (f: ReturnType<typeof facts>[number]) => boolean, zeroRest: boolean) => {
+    const F = facts(); const rowsI = IMP.map(([imp, label]) => { const g = F.filter(f => f.imp === imp); const inn = g.filter(f => take(f) && f.s !== null); const base = zeroRest ? g.filter(f => !take(f) || f.s !== null) : inn
+      return { label, w: W[imp], n: base.length, k: inn.length, sum: inn.reduce((a, f) => a + (f.s as number), 0) } }).filter(r => r.n > 0 || r.k > 0)
+    const top = rowsI.reduce((a, r) => a + r.sum * r.w, 0), bot = rowsI.reduce((a, r) => a + r.n * r.w, 0)
+    if (!bot) return none(L('لا توجد أكواد تدخل في هذا الحساب بعد.', 'No codes enter this calculation yet.'))
+    return <><table><thead><tr><th>{t('impact')}</th><th>{L('الوزن', 'Weight')}</th><th>{zeroRest ? L('كل الأكواد', 'All codes') : L('أكواد مقيّمة', 'Assessed')}</th>{zeroRest && <th>{t('approved')}</th>}<th>{L('مجموع نتائجها', 'Sum of scores')}</th></tr></thead>
+      <tbody>{rowsI.map(r => <tr key={r.label}><td>{r.label}</td><td className="num">{r.w}</td><td className="num">{r.n}</td>{zeroRest && <td className="num">{r.k}</td>}<td className="num">{num(r.sum)}</td></tr>)}</tbody></table>
+      <ul><li>{L('مجموع (النتائج × الوزن):', 'Sum of (scores × weight):')}</li></ul><Eq>{rowsI.map(r => `${num(r.sum)}×${r.w}`).join(' + ')} = {num(top)}</Eq>
+      <ul><li>{zeroRest ? L('مجموع أوزان كل الأكواد (عدد الأكواد × الوزن)، كل كود من 100:', 'Sum of the weights of all codes (codes × weight), each code out of 100:') : L('مجموع أوزان الأكواد المقيّمة (العدد × الوزن)، كل كود من 100:', 'Sum of the weights of the assessed codes (count × weight), each code out of 100:')}</li></ul><Eq>{rowsI.map(r => `${r.n}×${r.w}`).join(' + ')} = {num(bot)}</Eq>
+      <Eq res>{num(top)} ÷ {num(bot)} = {pct(top, bot * 100)}</Eq></> }
+  /* points: Σ earned ÷ Σ possible, shown per points value of a requirement */
+  const points = (ao: boolean, answeredOnly: boolean) => { const R = fulfilRows(snap!, cy, ao, cs).filter(r => r.counted && (!answeredOnly || r.status))
+    const vals = [...new Set(R.map(r => r.pts))].sort((a, b) => b - a); const g = vals.map(v => { const x = R.filter(r => r.pts === v); const y = x.filter(r => r.status === 'yes').length, pa = x.filter(r => r.status === 'partial').length; return { v, n: x.length, y, pa, z: x.length - y - pa } })
+    const earned = g.reduce((a, r) => a + r.y * r.v + r.pa * r.v / 2, 0), possible = g.reduce((a, r) => a + r.n * r.v, 0)
+    if (!possible) return none(L('لا توجد متطلبات تدخل في هذا الحساب بعد.', 'No requirements enter this calculation yet.'))
+    return <><table><thead><tr><th>{L('نقاط المتطلب', 'Points each')}</th><th>{L('المتطلبات', 'Requirements')}</th><th>{t('yes')}</th><th>{t('partial')}</th><th>{answeredOnly ? t('no') : L('لا / لم يُجب', 'No / unanswered')}</th></tr></thead>
+      <tbody>{g.map(r => <tr key={r.v}><td className="num">{r.v}</td><td className="num">{r.n}</td><td className="num">{r.y}</td><td className="num">{r.pa}</td><td className="num">{r.z}</td></tr>)}</tbody></table>
+      <ul><li>{L('النقاط المحققة (نعم × النقاط + جزئي × نصفها):', 'Points earned (Yes × points + Partial × half):')}</li></ul><Eq>{g.map(r => `${r.y}×${r.v} + ${r.pa}×${r.v / 2}`).join(' + ')} = {num(earned)}</Eq>
+      <ul><li>{L('النقاط الممكنة (المتطلبات × النقاط):', 'Points possible (requirements × points):')}</li></ul><Eq>{g.map(r => `${r.n}×${r.v}`).join(' + ')} = {num(possible)}</Eq>
+      <Eq res>{num(earned)} ÷ {num(possible)} = {pct(earned, possible)}</Eq></> }
+  const ratio = (a: number, b: number, la: string, lb: string) => <><ul><li>{la}: <b className="num">{a.toLocaleString('en')}</b></li><li>{lb}: <b className="num">{b.toLocaleString('en')}</b></li></ul><Eq res>{a.toLocaleString('en')} ÷ {b.toLocaleString('en')} = {pct(a, b)}</Eq></>
+  const built: Partial<Record<CalcKey, () => ReactNode>> = {
+    overall: () => weighted(f => f.e.state === 'approved', true),
+    assessed: () => weighted(f => approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c), false),
+    heat: undefined, byProject: undefined,
+    gaps: () => { const F = facts().filter(f => (approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c)) && f.s !== null); const full = F.filter(f => (f.s as number) >= 100).length
+      return <><ul><li>{L('أكواد مقيّمة', 'Assessed codes')}: <b className="num">{F.length}</b></li><li>{L('منها نتيجتها 100%', 'Of them scoring 100%')}: <b className="num">{full}</b></li></ul><Eq res>{F.length} − {full} = {F.length - full}</Eq></> },
+    codeScore: () => { const f = facts()[0]; if (!f || !f.e.answer) return none(L('لم يُجب عن هذا الكود بعد.', 'This code is not answered yet.'))
+      const st = f.c.requirements.map(r => f.e.answer!.items[String(r.n)]?.status ?? null); const y = st.filter(x => x === 'yes').length, pa = st.filter(x => x === 'partial').length, no = st.filter(x => x === 'no').length, na = st.filter(x => x === 'na').length, un = st.filter(x => !x).length
+      if (!(y + pa + no)) return none(L('لا توجد متطلبات مُجابة بنعم أو جزئي أو لا.', 'No requirement is answered Yes, Partial or No.'))
+      return <><ul><li>{t('yes')} <b className="num">{y}</b> · {t('partial')} <b className="num">{pa}</b> · {t('no')} <b className="num">{no}</b>{na > 0 && <> · {t('na')} <b className="num">{na}</b> ({L('مستبعد', 'left out')})</>}{un > 0 && <> · {L('لم يُجب', 'unanswered')} <b className="num">{un}</b> ({L('مستبعد', 'left out')})</>}</li></ul>
+        <Eq res>({y}×{S.yes} + {pa}×{S.partial} + {no}×{S.no}) ÷ {y + pa + no} = {pct(y * S.yes + pa * S.partial + no * S.no, (y + pa + no) * 100)}</Eq></> },
+    fulfil: () => points(true, false), fulfilPct: () => points(approvedOnly, false), fulfilAssessed: () => points(approvedOnly, true),
+    pointsLost: () => { const R = fulfilRows(snap!, cy, approvedOnly, cs).filter(r => r.status === 'no' || r.status === 'partial'); const vals = [...new Set(R.map(r => r.pts))].sort((a, b) => b - a)
+      const g = vals.map(v => ({ v, no: R.filter(r => r.pts === v && r.status === 'no').length, pa: R.filter(r => r.pts === v && r.status === 'partial').length })); const lost = g.reduce((a, r) => a + r.no * r.v + r.pa * r.v / 2, 0)
+      if (!g.length) return none(L('لا توجد إجابات «لا» أو «جزئي».', 'There are no No or Partial answers.'))
+      return <><table><thead><tr><th>{L('نقاط المتطلب', 'Points each')}</th><th>{t('no')}</th><th>{t('partial')}</th></tr></thead><tbody>{g.map(r => <tr key={r.v}><td className="num">{r.v}</td><td className="num">{r.no}</td><td className="num">{r.pa}</td></tr>)}</tbody></table>
+        <ul><li>{L('لا × كل النقاط + جزئي × نصفها:', 'No × all the points + Partial × half:')}</li></ul><Eq res>{g.map(r => `${r.no}×${r.v} + ${r.pa}×${r.v / 2}`).join(' + ')} = {num(lost)}</Eq></> },
+    readiness: () => { const m = states(); return ratio(m.approved, cs.length, L('أكواد معتمدة', 'Approved codes'), L('كل الأكواد', 'All codes')) },
+    approvedOf: () => { const m = states(); return ratio(m.approved, cs.length, L('أكواد معتمدة', 'Approved codes'), L('أكواد هذا الصف', 'Codes of this row')) },
+    approvalRate: () => { const m = states(); return ratio(m.approved, cs.length, L('أكواد معتمدة', 'Approved codes'), L('أكواد هذا الصف', 'Codes of this row')) },
+    stDone: () => { const m = states(); return ratio(m.approved, cs.length, L('أكواد معتمدة', 'Approved codes'), L('كل الأكواد', 'All codes')) },
+    stProgress: () => { const m = states(); return <><ul><li>{t('draft')} <b className="num">{m.draft}</b> · {t('submitted')} <b className="num">{m.submitted}</b> · {t('returned')} <b className="num">{m.returned}</b></li></ul><Eq res>{m.draft} + {m.submitted} + {m.returned} = {m.draft + m.submitted + m.returned}</Eq></> },
+    stPending: () => { const m = states(); const pr = m.draft + m.submitted + m.returned; return <><ul><li>{L('كل الأكواد', 'All codes')} <b className="num">{cs.length}</b> · {t('stDone')} <b className="num">{m.approved}</b> · {t('stInProgress')} <b className="num">{pr}</b></li></ul><Eq res>{cs.length} − {m.approved} − {pr} = {m.none}</Eq></> },
+    reqAnswers: () => { const R = fulfilRows(snap!, cy, approvedOnly, cs); const c = (x: string | null) => R.filter(r => r.status === x).length; const y = c('yes'), pa = c('partial'), no = c('no'), na = c('na'); const ans = y + pa + no + na
+      return <><ul><li>{t('yes')} <b className="num">{y}</b> · {t('partial')} <b className="num">{pa}</b> · {t('no')} <b className="num">{no}</b> · {t('na')} <b className="num">{na}</b></li><li>{L('كل المتطلبات', 'All requirements')}: <b className="num">{R.length}</b></li></ul><Eq>{y} + {pa} + {no} + {na} = {ans}</Eq><Eq res>{ans} ÷ {R.length} = {pct(ans, R.length)}</Eq></> },
+    answerMix: () => { const R = fulfilRows(snap!, cy, approvedOnly, cs); const c = (x: string | null) => R.filter(r => r.status === x).length; const y = c('yes')
+      return <><ul><li>{t('yes')} <b className="num">{y}</b> · {t('partial')} <b className="num">{c('partial')}</b> · {t('no')} <b className="num">{c('no')}</b> · {t('na')} <b className="num">{c('na')}</b> · {L('لم يُجب', 'unanswered')} <b className="num">{c(null)}</b></li><li>{L('مثلًا نسبة «نعم» من كل المتطلبات:', 'For example the share of Yes among all requirements:')}</li></ul><Eq res>{y} ÷ {R.length} = {pct(y, R.length)}</Eq></> },
+    progress: () => { const m = states(); return <><ul><li>{t('submitted')} <b className="num">{m.submitted}</b> · {t('approved')} <b className="num">{m.approved}</b> · {L('الأكواد المسندة', 'Assigned codes')} <b className="num">{cs.length}</b></li></ul><Eq res>({m.submitted} + {m.approved}) ÷ {cs.length} = {pct(m.submitted + m.approved, cs.length)}</Eq></> },
+    myProgress: () => { const m = states(); return <><ul><li>{t('submitted')} <b className="num">{m.submitted}</b> · {t('approved')} <b className="num">{m.approved}</b> · {L('أكوادك', 'Your codes')} <b className="num">{cs.length}</b></li></ul><Eq res>({m.submitted} + {m.approved}) ÷ {cs.length} = {pct(m.submitted + m.approved, cs.length)}</Eq></> },
+    points: () => { const r = rollup(snap!, cy, cs, false); const a = r.total ? r.approved / r.total * 100 : 0; const sc = r.score ?? 0
+      return <><ul><li>{L('نسبة الاعتماد', 'Approval rate')}: <bdi dir="ltr" className="num">{r.approved} ÷ {r.total} = {num(a)}%</bdi></li><li>{L('الامتثال على الأكواد المكتملة', 'Compliance on completed codes')} ({r.scored}): <b className="num">{num(sc)}%</b></li></ul><Eq res>0.5×{num(a)} + 0.5×{num(sc)} = {Math.round(0.5 * a + 0.5 * sc)}</Eq></> },
+    share: () => ratio(cs.length, N, L('أكواد هذه الإدارة', 'This department\'s codes'), L('كل أكواد الكود', 'All codes of the Code')),
+    daysLeft: () => { const c = cfg.cycles.find(x => x.id === cy); if (!c) return none('—'); const D = 86400000, now0 = Date.now(); const left = Math.ceil((new Date(c.due).getTime() - now0) / D); const total = Math.max(1, (new Date(c.due).getTime() - new Date(c.start).getTime()) / D); const passed = Math.max(0, (now0 - new Date(c.start).getTime()) / D)
+      const d = (iso: string) => new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      return <><ul><li>{L('بداية الدورة', 'Cycle start')}: <b className="num">{d(c.start)}</b> · {L('الاستحقاق', 'Due')}: <b className="num">{d(c.due)}</b></li><li>{L('اليوم', 'Today')}: <b className="num">{d(new Date().toISOString())}</b> → {L('المتبقي', 'left')} <b className="num">{left}</b> {L('يومًا', 'days')}</li></ul><Eq res>{Math.floor(passed)} ÷ {Math.round(total)} = {pct(Math.min(passed, total), total)}</Eq></> },
+  }
+  const working = live ?? (now !== undefined ? () => <Eq res>{now}</Eq> : built[k])
+  const body = () => <>
     <p className="what">{n.what}</p>
     <div className="row"><b>{L('طريقة الحساب', 'How it is calculated')}</b><span>{n.how}</span></div>
-    <div className="ex"><b>{L('مثال', 'Example')}</b><span>{n.ex}</span></div>
-    {now && <div className="now"><b>{L('الرقم الحالي', 'The current figure')}</b><bdi dir="ltr" className="num">{now}</bdi></div>}
-  </InfoTip>
+    {working ? <div className="live"><b>{L('حساب الرقم الظاهر الآن', 'The working of the figure on screen now')}{codes && !live && codes.length !== N && <span className="scope"> · {codes.length === 1 ? `${L('الكود', 'Code')} ${codes[0].id}` : `${codes.length} ${L('كودًا يغطيها هذا الرقم', 'codes covered by this figure')}`}</span>}</b>{typeof working === 'function' ? working() : working}</div>
+      : <div className="ex"><b>{L('مثال', 'Example')}</b><span>{n.ex}</span></div>}
+  </>
+  return <InfoTip title={n.title} className={className} label={children}>{body}</InfoTip>
 }
