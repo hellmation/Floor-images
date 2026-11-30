@@ -135,3 +135,67 @@ export async function writeEvidenceMarker(who: string, text: string): Promise<st
 }
 export async function removeEvidenceMarker(name: string): Promise<boolean> { const r = await evidenceRootReady(); if (!r) return false; try { await r.removeEntry(name); return true } catch { return false } }
 
+
+/* ---------- Evidence archive: an inventory of the files that are in the evidence folder right now ---------- */
+export type FileKind = 'pdf' | 'word' | 'excel' | 'ppt' | 'image' | 'mail' | 'media' | 'zip' | 'text' | 'link' | 'other'
+const KIND: Record<string, FileKind> = {}
+for (const [k, exts] of Object.entries({ pdf: 'pdf', word: 'doc docx docm dotx rtf odt', excel: 'xls xlsx xlsm xlsb csv ods', ppt: 'ppt pptx ppsx pptm odp', image: 'png jpg jpeg gif bmp webp tif tiff heic svg',
+  mail: 'msg eml', media: 'mp4 mov avi mkv wmv webm mp3 wav m4a', zip: 'zip rar 7z gz tar', text: 'txt md json xml html htm log', link: 'url lnk webloc' } as Record<FileKind, string>)) for (const e of exts.split(' ')) KIND[e] = k as FileKind
+export const kindOf = (ext: string): FileKind => KIND[ext.toLowerCase()] || 'other'
+export interface ScanFile { name: string; ext: string; kind: FileKind; size: number; modified: number; /** folder of the file, relative to the scanned root */ dir: string; codeId: string | null; pillarId: string | null }
+export interface ScanResult { root: string; at: string; ms: number; files: ScanFile[]; /** code id -> its folder (relative path), also when the folder is empty */ codeFolders: Record<string, string>; folders: number; truncated: boolean; errors: number }
+const CODE_AT_START = /^\s*(?:(?:الكود|كود|Code)\s*[-_#]?\s*)?(\d+\.\d+\.\d+[a-z]?)(?!\d|\.\d)/i
+const SKIP_FILE = /^(?:\.|~\$|Thumbs\.db$|desktop\.ini$|_فحص ربط الأداة)/i
+const MAX_FILES = 25000, MAX_DEPTH = 9
+/* File handles of the last scan, kept for this tab only, so a file can be opened from the archive. They are never stored. */
+const scanHandles = new Map<string, FileSystemFileHandle>()
+export const scanFileKey = (f: { dir: string; name: string }) => f.dir + '/' + f.name
+export async function openScannedFile(f: { dir: string; name: string }): Promise<boolean> {
+  const h = scanHandles.get(scanFileKey(f)); if (!h) return false
+  const file = await h.getFile(); const url = URL.createObjectURL(file); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); return true
+}
+export const canOpenScanned = (f: { dir: string; name: string }) => scanHandles.has(scanFileKey(f))
+/** Reads the whole folder tree (read only) and lists every file with its type, size and date. A file belongs to the code
+ *  whose numbered folder it sits under, at any depth and in any layout (pillar › sub-pillar › code, department › code, or
+ *  code folders directly in the root); a loose file whose own name starts with a code number is filed under that code. */
+export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: string[], onProgress?: (files: number, folder: string) => void, stop?: { now: boolean }): Promise<ScanResult> {
+  const t0 = Date.now(); const known = new Map(codeIds.map(id => [id.toLowerCase(), id])); const res: ScanResult = { root: rootDir.name, at: new Date().toISOString(), ms: 0, files: [], codeFolders: {}, folders: 0, truncated: false, errors: 0 }
+  scanHandles.clear()
+  const codeOf = (name: string) => { const m = CODE_AT_START.exec(latin(name)); return m ? known.get(m[1].toLowerCase()) || null : null }
+  const walk = async (d: Dir, path: string[], codeId: string | null, pillarId: string | null, depth: number): Promise<void> => {
+    if (stop?.now || res.truncated) return
+    const subs: [string, Dir][] = []; const files: [string, FileSystemFileHandle][] = []
+    try { for await (const [name, h] of d as unknown as AsyncIterable<[string, FileSystemHandle]>) { if (h.kind === 'directory') subs.push([name, h as Dir]); else if (!SKIP_FILE.test(name)) files.push([name, h as FileSystemFileHandle]) } }
+    catch { res.errors++; return }
+    res.folders++; const dir = path.join(' / '); onProgress?.(res.files.length, dir)
+    for (let i = 0; i < files.length; i += 12) {
+      await Promise.all(files.slice(i, i + 12).map(async ([name, h]) => {
+        if (res.files.length >= MAX_FILES) { res.truncated = true; return }
+        let size = 0, modified = 0; try { const f = await h.getFile(); size = f.size; modified = f.lastModified } catch { res.errors++ }
+        const dot = name.lastIndexOf('.'); const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+        const own = codeId || codeOf(name)
+        const rec: ScanFile = { name, ext, kind: kindOf(ext), size, modified, dir, codeId: own, pillarId: own ? own.split('.')[0] : pillarId }
+        res.files.push(rec); scanHandles.set(scanFileKey(rec), h)
+      }))
+    }
+    if (depth >= MAX_DEPTH) return
+    subs.sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+    for (const [name, h] of subs) {
+      if (name.startsWith('.') || name.startsWith('$')) continue
+      let c = codeId, p = pillarId
+      if (!c) { c = codeOf(name); if (c) { p = c.split('.')[0]; if (!res.codeFolders[c]) res.codeFolders[c] = [...path, name].join(' / ') } }
+      if (!c && !p) p = pillarIds.find(id => isPillarFolder(name, id)) || null
+      await walk(h, [...path, name], c, p, depth + 1)
+    }
+  }
+  await walk(rootDir, [], null, null, 0)
+  res.ms = Date.now() - t0; return res
+}
+/** Opens the picker for any folder to scan (read only); it does not replace the linked evidence root. Must be called from a click. */
+export async function pickFolderToScan(): Promise<Dir | null> {
+  if (!evidenceSupported()) return null
+  return await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'read', id: 'uae-code-evidence-scan' })
+}
+/* The last inventory is kept on this computer (beside the remembered folder link), so the archive opens with it until the next scan. */
+export async function rememberScan(r: ScanResult): Promise<void> { try { const db = await withTimeout(idb()); await withTimeout(new Promise<void>((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(r, 'scan'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) }), 8000); db.close() } catch { /* kept for this tab only */ } }
+export async function recallScan(): Promise<ScanResult | null> { try { const db = await withTimeout(idb()); const r = await withTimeout(new Promise<ScanResult | null>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).get('scan'); q.onsuccess = () => res((q.result as ScanResult) || null); q.onerror = () => rej(q.error) })); db.close(); return r && Array.isArray(r.files) ? r : null } catch { return null } }
