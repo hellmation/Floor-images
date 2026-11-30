@@ -51,7 +51,7 @@ export function Bar({ value, max, tone, thin, label }: { value: number; max: num
   const pct = max ? Math.round((value / max) * 100) : 0
   return <div className={`bar ${thin ? 'thin' : ''}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label || `${value}/${max}`}><i className={tone || ''} style={{ width: pct + '%' }} /></div>
 }
-export function Stat({ label, value, sub, icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: IconName; tone?: 'ok' | 'warn' | 'bad' | 'accent' | 'info' }) {
+export function Stat({ label, value, sub, icon, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; icon?: IconName; tone?: 'ok' | 'warn' | 'bad' | 'accent' | 'info' }) {
   return <div className="card pad flex items-start gap-3 fade-up">
     {icon && <span className={`inline-grid place-items-center w-10 h-10 rounded-lg shrink-0 ${tone ? `bg-${tone}-soft text-${tone}-ink` : 'bg-surface-2 text-fg-2'}`}><Icon name={icon} /></span>}
     <div className="min-w-0 flex-1"><div className="label !mb-0">{label}</div><div className={`kpi-value num leading-tight ${tone ? `text-${tone}-ink` : ''}`}>{typeof value === 'number' ? <CountUp value={value} /> : typeof value === 'string' && /^\d+(\.\d+)?%$/.test(value) ? <CountUp value={parseFloat(value)} decimals={value.includes('.') ? 1 : 0} suffix="%" /> : value}</div>{sub && <div className="text-sm text-muted mt-0.5 truncate">{sub}</div>}</div>
@@ -87,22 +87,25 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([typ
  *  open until the next click, Escape, or scroll. The explanation is rendered on the page body so no card can clip it. */
 export function InfoTip({ title, children, className = '' }: { title: ReactNode; children: ReactNode; className?: string }) {
   const { t } = useApp(); const ref = useRef<HTMLButtonElement>(null); const id = useMemo(() => 'tip-' + Math.random().toString(36).slice(2, 8), [])
-  const [open, setOpen] = useState(false); const [pin, setPin] = useState(false); const [pos, setPos] = useState<{ x: number; w: number; top?: number; bottom?: number } | null>(null)
-  const show = () => { const r = ref.current?.getBoundingClientRect(); if (!r) return
-    const w = Math.min(340, window.innerWidth - 16); const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
-    setPos(r.top > window.innerHeight * 0.55 ? { x, w, bottom: window.innerHeight - r.top + 8 } : { x, w, top: r.bottom + 8 }); setOpen(true) }
+  const [open, setOpen] = useState(false); const [pin, setPin] = useState(false); const [pos, setPos] = useState<{ x: number; w: number; top?: number; bottom?: number; max: number } | null>(null)
+  const at = useRef(0)   // when it opened: moving focus to the mark can scroll the page a moment later, and that scroll must not close it
+  const show = () => { const r = ref.current?.getBoundingClientRect(); if (!r) return; at.current = Date.now()
+    const w = Math.min(380, window.innerWidth - 16); const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
+    const below = window.innerHeight - r.bottom, above = r.top   // open towards the side with more room, and never taller than that room
+    setPos(Math.max(above, below) < 420 ? { x, w, top: 8, max: window.innerHeight - 16 } : above > below ? { x, w, bottom: window.innerHeight - r.top + 8, max: above - 16 } : { x, w, top: r.bottom + 8, max: below - 16 }); setOpen(true) }
   const hide = () => { setOpen(false); setPin(false) }
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
     const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) hide() }
-    document.addEventListener('keydown', key); document.addEventListener('pointerdown', away); window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide)
-    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide) }
+    document.addEventListener('keydown', key); document.addEventListener('pointerdown', away); const scrolled = () => { if (Date.now() - at.current > 400) hide() }
+    window.addEventListener('scroll', scrolled, true); window.addEventListener('resize', hide)
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', hide) }
   }, [open])
   return <><button ref={ref} type="button" className={`info-tip ${className}`} aria-label={t('howCalc')} aria-expanded={open} aria-describedby={open ? id : undefined}
     onMouseEnter={show} onMouseLeave={() => { if (!pin) setOpen(false) }} onFocus={show} onBlur={() => { if (!pin) setOpen(false) }}
     onClick={e => { e.preventDefault(); e.stopPropagation(); if (pin) hide(); else { show(); setPin(true) } }}><Icon name="info" /></button>
-    {open && pos && createPortal(<div id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom }}><div className="info-pop-t">{title}</div>{children}</div>, document.body)}</>
+    {open && pos && createPortal(<div id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}><div className="info-pop-t">{title}</div>{children}</div>, document.body)}</>
 }
 
 export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {

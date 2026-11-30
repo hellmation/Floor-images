@@ -4,9 +4,10 @@ import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
 import { master, rollup, effective, codeScore, effectiveImpact, sortIds, isComplete, departmentOf, resolveDept, clarStatus, workdaysUntil, fulfilRows, fulfilSum, assigneeOf, evPartsPending, type FulfilRow } from '../store/scoring'
 import { pick, pickDesc } from '../i18n'
-import { ImpactPill, PageHeader, fmtPct, tone, PrintHeader, Avatar, fmtDay, Pill, CountUp, RefreshButton, InfoTip } from '../components/ui'
+import { ImpactPill, PageHeader, fmtPct, tone, PrintHeader, Avatar, fmtDay, Pill, CountUp, RefreshButton } from '../components/ui'
 import { Bars, Columns, Donut, Heatmap, Stacked, Trend, TipRow, STATE_COLOR, Ring } from '../components/charts'
 import { Icon, type IconName } from '../components/icons'
+import { Calc } from '../components/Calc'
 import type { WorkState, EvidenceStrength, Code } from '../types'
 
 const heat = (v: number | null) => v === null ? 'var(--surface-2)' : v >= 80 ? 'var(--ok-soft)' : v >= 50 ? 'var(--warn-soft)' : 'var(--bad-soft)'
@@ -78,43 +79,9 @@ export default function Dashboard() {
       .sort((a, b) => (a.key === '_none' ? 1 : 0) - (b.key === '_none' ? 1 : 0) || (b.r.overall ?? -1) - (a.r.overall ?? -1) || b.r.total - a.r.total) }, [snap, cy, approvedOnly, cfg, lang]) // eslint-disable-line react-hooks/exhaustive-deps
   const pillarResults = useMemo(() => byPillar.map(x => ({ ...x, ...resultOf(master.codes.filter(c => c.pillar === x.p.id)), r: x.r })), [byPillar, snap, cy, approvedOnly]) // eslint-disable-line react-hooks/exhaustive-deps
   const vs2 = (a: number | null, b: number | null | undefined) => b === null || b === undefined || a === null ? null : <span className={`delta num ${a - b >= 0 ? 'up' : 'down'}`} title={cmpName}>{a - b >= 0 ? '▲' : '▼'} {Math.abs(Math.round(a - b))}</span>
-  /* "how is this calculated" texts for the result figures; they quote the live numbers and the configured scores, weights and points */
-  const L = (ar: string, en: string) => lang === 'ar' ? ar : en
-  const S = cfg.settings.scores, W = cfg.settings.weights, P = cfg.settings.points || { high: 30, medium: 20, low: 10 }
   const n0 = (x: number) => Math.round(x).toLocaleString('en')
-  const scopeTxt = approvedOnly ? L('الأكواد المعتمدة فقط', 'approved codes only') : L('كل الأكواد المكتملة الإجابة', 'every fully answered code')
-  const switchTxt = L(`يتبع مفتاح «${t('allAnswered')} / ${t('approvedOnly')}» أعلى الصفحة.`, `Follows the "${t('allAnswered')} / ${t('approvedOnly')}" switch at the top of the page.`)
-  const Now = ({ children }: { children: ReactNode }) => <div className="now">{t('calcNow')}: <bdi dir="ltr" className="num">{children}</bdi></div>
-  const tips = {
-    overall: <InfoTip title={t('overallCompliance')}><span className="f">{L('مجموع (نتيجة الكود × وزن أثره) ÷ مجموع أوزان كل الأكواد', 'Sum of (code score × its impact weight) ÷ sum of the weights of all codes')}</span><ul>
-      <li>{L(`نتيجة الكود = متوسط متطلباته: نعم ${S.yes} · جزئي ${S.partial} · لا ${S.no}، و«لا ينطبق» مستبعد.`, `Code score = average of its requirements: Yes ${S.yes} · Partial ${S.partial} · No ${S.no}; N/A is left out.`)}</li>
-      <li>{L(`وزن الأثر: عالي ${W.high} · متوسط ${W.medium} · منخفض ${W.low}.`, `Impact weight: High ${W.high} · Medium ${W.medium} · Low ${W.low}.`)}</li>
-      <li>{L(`الكود المعتمد يدخل بنتيجته، وأي كود غير معتمد يُحسب صفرًا، فالمقام هو كل الـ ${all.total} كودًا.`, `An approved code counts with its score; any code not yet approved counts as zero, so the base is all ${all.total} codes.`)}</li>
-      <li>{L(`«${t('evaluatedScore')}»: المعادلة نفسها على ${scopeTxt}. «${t('gaps')}»: أكواد مقيّمة نتيجتها أقل من 100%.`, `"${t('evaluatedScore')}": the same formula over ${scopeTxt}. "${t('gaps')}": assessed codes scoring below 100%.`)}</li></ul>
-      <div className="now">{t('calcNow')}: <bdi dir="ltr" className="num">{fmtPct(all.overall)}</bdi> · {L(`${all.approved} كودًا معتمدًا من ${all.total}`, `${all.approved} of ${all.total} codes approved`)}</div></InfoTip>,
-    fulfil: <InfoTip title={t('overallFulfilment')}><span className="f">{L('النقاط المحققة ÷ النقاط الممكنة', 'Points earned ÷ points possible')}</span><ul>
-      <li>{L(`نقاط كل متطلب بحسب أثر كوده: عالي ${P.high} · متوسط ${P.medium} · منخفض ${P.low}.`, `Each requirement is worth its code's impact points: High ${P.high} · Medium ${P.medium} · Low ${P.low}.`)}</li>
-      <li>{L('نعم = كامل النقاط، جزئي = نصفها، لا = صفر. «لا ينطبق» يُستبعد من النقاط الممكنة.', 'Yes = all the points, Partial = half, No = none. N/A is taken out of the points possible.')}</li>
-      <li>{L('تُحتسب إجابات الأكواد المعتمدة فقط، وما لم يُعتمد بعد يُحسب صفرًا.', 'Only answers of approved codes count; anything not yet approved earns zero.')}</li>
-      <li>{L(`«${t('fulfilAssessed')}»: على المتطلبات المُجابة فقط. «${t('pointsLostShort')}»: ما ضاع بسبب «لا» أو «جزئي».`, `"${t('fulfilAssessed')}": over answered requirements only. "${t('pointsLostShort')}": what "No" or "Partial" answers cost.`)}</li></ul>
-      <Now>{n0(fOverall.earned)} ÷ {n0(fOverall.possible)} = {fmtPct(fOverall.pct)}</Now></InfoTip>,
-    done: <InfoTip className="hs-tip" title={t('stDone')}><span className="f">{L('الأكواد التي اعتمدها المراجع', 'Codes the reviewer has approved')}</span><ul>
-      <li>{L('الرقم الكبير عدد الأكواد، وتحته عدد متطلباتها.', 'The large figure is the number of codes; below it, their requirements.')}</li><li>{L(`الشريط = نصيبها من الـ ${master.codes.length} كودًا.`, `The bar is its share of the ${master.codes.length} codes.`)}</li></ul>
-      <Now>{stage.done.codes} ÷ {master.codes.length} = {fmtPct(stage.done.codes / master.codes.length * 100)}</Now></InfoTip>,
-    progress: <InfoTip className="hs-tip" title={t('stInProgress')}><span className="f">{L('مسودة + مُرسل للمراجعة + مُعاد للتعديل', 'Draft + submitted for review + returned for changes')}</span><ul>
-      <li>{L('أي كود بدأ العمل عليه ولم يُعتمد بعد.', 'Any code that has been started but is not approved yet.')}</li></ul>
-      <Now>{states.draft} + {states.submitted} + {states.returned} = {stage.progress.codes}</Now></InfoTip>,
-    pending: <InfoTip className="hs-tip" title={t('stNotStarted')}><span className="f">{L('أكواد لم تُحفظ لها أي إجابة بعد', 'Codes with no saved answer yet')}</span><ul>
-      <li>{L('كل الأكواد ناقص المنجز وقيد التنفيذ.', 'All codes minus the done and in-progress ones.')}</li></ul>
-      <Now>{master.codes.length} − {stage.done.codes} − {stage.progress.codes} = {stage.pending.codes}</Now></InfoTip>,
-    readiness: <InfoTip title={t('readiness')}><span className="f">{L('الأكواد المعتمدة ÷ كل الأكواد', 'Approved codes ÷ all codes')}</span><ul>
-      <li>{L('السطر أسفل الشريط: «مُرسل» بانتظار المراجعة، و«المتبقي» كل ما لم يُعتمد بعد.', 'The line under the bar: "Submitted" is awaiting review, "Remaining" is everything not yet approved.')}</li></ul>
-      <Now>{all.approved} ÷ {all.total} = {fmtPct(readiness)}</Now></InfoTip>,
-    answers: <InfoTip title={t('reqAnswers')}><span className="f">{L('المتطلبات المُجابة ÷ كل المتطلبات', 'Requirements answered ÷ all requirements')}</span><ul>
-      <li>{approvedOnly ? L('تُعدّ إجابات الأكواد المعتمدة فقط، وغيرها يظهر «غير مُجاب».', 'Only answers of approved codes are counted; the rest show as unanswered.') : L('تُعدّ كل إجابة محفوظة، حتى في المسودات.', 'Every saved answer is counted, drafts included.')} {switchTxt}</li>
-      <li>{L('الشريط الملوّن يوزّعها: نعم، جزئي، لا، لا ينطبق، وغير مُجاب.', 'The coloured bar splits them: Yes, Partial, No, N/A and unanswered.')}</li></ul>
-      <Now>{n0(answers.yes)} + {n0(answers.partial)} + {n0(answers.no)} + {n0(answers.na)} = {n0(answers.yes + answers.partial + answers.no + answers.na)}</Now></InfoTip>,
-  }
+  const answeredN = answers.yes + answers.partial + answers.no + answers.na
+  const CalcLegend = ({ items }: { items: [string, Parameters<typeof Calc>[0]['k']][] }) => <div className="calc-legend no-print"><b>{t('howCalc')}</b>{items.map(([label, k]) => <span key={k}>{label}<Calc k={k} /></span>)}</div>
   const MiniBar = ({ v, k = 'accent', label }: { v: number | null; k?: string; label?: string }) => <span className="mbar-cell"><span className="mbar"><i style={{ width: `${Math.max(0, Math.min(100, v ?? 0))}%`, background: `var(--${k})` }} /></span><b className="num" dir="ltr">{label ?? fmtPct(v)}</b></span>
   const legend = <span className="flex items-center gap-3 text-xs text-muted shrink-0"><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--ok-soft)' }} />≥80</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--warn-soft)' }} />50–79</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--bad-soft)' }} />&lt;50</span></span>
 
@@ -159,16 +126,16 @@ export default function Dashboard() {
         <div className="results-head"><div className="min-w-0"><div className="eyebrow">{t('resultsEyebrow')}</div><h2 id="res-title" className="sec-title !m-0">{t('resultsTitle')}</h2><p className="card-hint measure">{t('resultsHint')}</p></div>{cmp && <span className="pill pill-muted shrink-0"><Icon name="calendar" style={{ width: 12, height: 12 }} />{t('compareWith')}: {cmpName}</span>}</div>
         <div className="results-grid">
           <div className="hero-kpi"><Ring value={all.overall} size={136} tone="accent" sub={t('overallShort')} />
-            <div className="min-w-0"><div className="hero-label">{t('overallCompliance')}{tips.overall} {vs2(all.overall, cmpAll?.overall)}</div><div className="hero-sub">{t('overallOn')} <b className="num">{all.total}</b> {t('codesCount')}</div>
-              <dl className="hero-dl"><div><dt>{t('evaluatedScore')}</dt><dd className={`num text-${tone(all.score)}-ink`}>{fmtPct(all.score)}</dd></div><div><dt>{t('codesAssessed')}</dt><dd className="num">{all.scored}</dd></div><div><dt>{t('gaps')}</dt><dd className="num">{all.gaps}</dd></div></dl></div></div>
+            <div className="min-w-0"><div className="hero-label">{t('overallCompliance')}<Calc k="overall" now={<>{all.approved} / {all.total} → {fmtPct(all.overall)}</>} /> {vs2(all.overall, cmpAll?.overall)}</div><div className="hero-sub">{t('overallOn')} <b className="num">{all.total}</b> {t('codesCount')}</div>
+              <dl className="hero-dl"><div><dt>{t('evaluatedScore')}<Calc k="assessed" /></dt><dd className={`num text-${tone(all.score)}-ink`}>{fmtPct(all.score)}</dd></div><div><dt>{t('codesAssessed')}</dt><dd className="num">{all.scored}</dd></div><div><dt>{t('gaps')}<Calc k="gaps" now={<>{all.gaps} / {all.scored}</>} /></dt><dd className="num">{all.gaps}</dd></div></dl></div></div>
           <div className="hero-kpi"><Ring value={fOverall.pct} size={136} tone="info" sub={t('overallShort')} />
-            <div className="min-w-0"><div className="hero-label">{t('overallFulfilment')}{tips.fulfil} {vs2(fOverall.pct, fCmp?.pct)}</div><div className="hero-sub">{t('pointsEarned')} <bdi dir="ltr" className="num"><b>{Math.round(fOverall.earned).toLocaleString('en')}</b> / {Math.round(fOverall.possible).toLocaleString('en')}</bdi></div>
-              <dl className="hero-dl"><div><dt>{t('fulfilAssessed')}</dt><dd className={`num text-${tone(fAssessed)}-ink`}>{fmtPct(fAssessed)}</dd></div><div><dt>{t('pointsLostShort')}</dt><dd className="num">{Math.round(ptsLost).toLocaleString('en')}</dd></div><div><dt>{t('requirements')}</dt><dd className="num">{fOverall.counted.toLocaleString('en')}</dd></div></dl></div>
+            <div className="min-w-0"><div className="hero-label">{t('overallFulfilment')}<Calc k="fulfil" now={<>{n0(fOverall.earned)} ÷ {n0(fOverall.possible)} = {fmtPct(fOverall.pct)}</>} /> {vs2(fOverall.pct, fCmp?.pct)}</div><div className="hero-sub">{t('pointsEarned')} <bdi dir="ltr" className="num"><b>{Math.round(fOverall.earned).toLocaleString('en')}</b> / {Math.round(fOverall.possible).toLocaleString('en')}</bdi></div>
+              <dl className="hero-dl"><div><dt>{t('fulfilAssessed')}<Calc k="fulfilAssessed" now={fmtPct(fAssessed)} /></dt><dd className={`num text-${tone(fAssessed)}-ink`}>{fmtPct(fAssessed)}</dd></div><div><dt>{t('pointsLostShort')}<Calc k="pointsLost" now={n0(ptsLost)} /></dt><dd className="num">{Math.round(ptsLost).toLocaleString('en')}</dd></div><div><dt>{t('requirements')}</dt><dd className="num">{fOverall.counted.toLocaleString('en')}</dd></div></dl></div>
             <div className="hero-status">{([['done', 'ok', '#/browse?st=approved', t('stDone'), t('approved')], ['progress', 'info', '#/browse', t('stInProgress'), `${t('draft')} ${states.draft} · ${t('submitted')} ${states.submitted} · ${t('returned')} ${states.returned}`], ['pending', 'muted', '#/browse?st=none', t('stNotStarted'), t('notStarted')]] as const).map(([k, tn, href, label, sub2]) =>
-              <div key={k} className="hs-wrap"><a href={href} className={`hs hs-${tn}`} title={sub2}><span className="hs-label">{label}</span><span className="hs-n"><span className="num"><CountUp value={stage[k].codes} /></span> <small>{t('codesCount')}</small></span><span className="hs-sub"><span className="num">{stage[k].reqs}</span> {t('reqUnit')}</span><span className="hs-bar"><i style={{ width: `${stage[k].codes / master.codes.length * 100}%` }} /></span></a>{tips[k]}</div>)}</div></div>
+              <div key={k} className="hs-wrap"><a href={href} className={`hs hs-${tn}`} title={sub2}><span className="hs-label">{label}</span><span className="hs-n"><span className="num"><CountUp value={stage[k].codes} /></span> <small>{t('codesCount')}</small></span><span className="hs-sub"><span className="num">{stage[k].reqs}</span> {t('reqUnit')}</span><span className="hs-bar"><i style={{ width: `${stage[k].codes / master.codes.length * 100}%` }} /></span></a><Calc k={k === 'done' ? 'stDone' : k === 'progress' ? 'stProgress' : 'stPending'} now={k === 'done' ? <>{stage.done.codes} ÷ {master.codes.length} = {fmtPct(stage.done.codes / master.codes.length * 100)}</> : k === 'progress' ? <>{states.draft} + {states.submitted} + {states.returned} = {stage.progress.codes}</> : <>{master.codes.length} − {stage.done.codes} − {stage.progress.codes} = {stage.pending.codes}</>} /></div>)}</div></div>
           <div className="results-side">
-            <div><div className="side-row"><span>{t('readiness')}{tips.readiness}</span><b className="num">{fmtPct(readiness)}</b></div><MiniBar v={readiness} k="ok" label={`${all.approved} / ${all.total}`} /><div className="text-xs text-muted num mt-1">{t('submitted')} {all.submitted - all.approved} · {t('remaining')} {remaining}</div></div>
-            <div><div className="side-row"><span>{t('reqAnswers')}{tips.answers}</span><b className="num" dir="ltr">{(answers.yes + answers.partial + answers.no + answers.na).toLocaleString('en')} / {(answers.yes + answers.partial + answers.no + answers.na + answers.unanswered).toLocaleString('en')}</b></div>
+            <div><div className="side-row"><span>{t('readiness')}<Calc k="readiness" now={<>{all.approved} ÷ {all.total} = {fmtPct(readiness)}</>} /></span><b className="num">{fmtPct(readiness)}</b></div><MiniBar v={readiness} k="ok" label={`${all.approved} / ${all.total}`} /><div className="text-xs text-muted num mt-1">{t('submitted')} {all.submitted - all.approved} · {t('remaining')} {remaining}</div></div>
+            <div><div className="side-row"><span>{t('reqAnswers')}<Calc k="reqAnswers" now={<>{n0(answeredN)} ÷ {n0(answeredN + answers.unanswered)} = {fmtPct(answeredN / Math.max(1, answeredN + answers.unanswered) * 100)}</>} /></span><b className="num" dir="ltr">{(answers.yes + answers.partial + answers.no + answers.na).toLocaleString('en')} / {(answers.yes + answers.partial + answers.no + answers.na + answers.unanswered).toLocaleString('en')}</b></div>
               <span className="stackbar" aria-hidden="true">{(['yes', 'partial', 'no', 'na', 'unanswered'] as const).map(k => answers[k] > 0 && <i key={k} style={{ flex: answers[k], background: ANSWER_COLOR[k] }} />)}</span>
               <span className="stack-legend">{(['yes', 'partial', 'no', 'na', 'unanswered'] as const).map(k => <span key={k}><i style={{ background: ANSWER_COLOR[k] }} />{t(k)} <b className="num">{answers[k].toLocaleString('en')}</b></span>)}</span></div>
           </div>
@@ -177,13 +144,14 @@ export default function Dashboard() {
 
       {/* 2. Results by department */}
       <Card icon="users" title={t('resultsByDept')} hint={t('resultsByDeptHint')} className="mb-4 overflow-x-auto">
-        <table className="tbl res-tbl"><thead><tr><th>{t('department')}</th><th className="num">{t('codes')}</th><th>{t('approved')}</th><th>{t('overallCompliance')}</th><th>{t('evaluatedScore')}</th><th>{t('overallFulfilment')}</th></tr></thead>
+        <table className="tbl res-tbl"><thead><tr><th>{t('department')}</th><th className="num">{t('codes')}</th><th>{t('approved')}<Calc k="approvedOf" /></th><th>{t('overallCompliance')}<Calc k="overall" /></th><th>{t('evaluatedScore')}<Calc k="assessed" /></th><th>{t('overallFulfilment')}<Calc k="fulfil" /></th></tr></thead>
           <tbody>{deptResults.map(({ key, label, r, fo }) => <tr key={key}><td>{key === '_none' ? <span className="text-muted">{label}</span> : <a className="no-underline text-fg font-medium" href={'#/browse?dep=' + key}>{label}</a>}</td><td className="num">{r.total}</td><td><MiniBar v={r.total ? r.approved / r.total * 100 : 0} k="ok" label={`${r.approved}/${r.total}`} /></td><td><MiniBar v={r.overall} /></td><td className={`num font-semibold text-${tone(r.score)}-ink`}>{fmtPct(r.score)}</td><td><MiniBar v={fo} k="info" /></td></tr>)}</tbody>
           <tfoot><tr><td>{t('total')}</td><td className="num">{all.total}</td><td><MiniBar v={readiness} k="ok" label={`${all.approved}/${all.total}`} /></td><td><MiniBar v={all.overall} /></td><td className={`num text-${tone(all.score)}-ink`}>{fmtPct(all.score)}</td><td><MiniBar v={fOverall.pct} k="info" /></td></tr></tfoot></table>
       </Card>
 
       {/* 3. Compliance by pillar (the Code's eight sections) */}
       <Card icon="layers" title={t('resultsByPillar')} hint={t('resultsByPillarHint')} className="mb-6">
+        <CalcLegend items={[[t('overallCompliance'), 'overall'], [t('evaluatedScore'), 'assessed'], [t('overallFulfilment'), 'fulfil'], [t('approved'), 'approvedOf']]} />
         <div className="ptiles">{pillarResults.map(({ p, r, c, fo }) => <a key={p.id} href={'#/browse?p=' + p.id} className="ptile">
           <div className="ptile-head"><span className="code-id">{p.id}</span><span className="ptile-name">{pick(lang, p)}</span>{c && vs2(r.overall, c.overall)}</div>
           <div className="ptile-body"><Ring value={r.overall} size={88} tone="accent" sub={t('overallShort')} />
@@ -195,13 +163,13 @@ export default function Dashboard() {
       {/* 4. How the work is going: pipeline, timeline, actions */}
       <h2 className="sec-title mb-3">{t('workProgress')}</h2>
       <div className="grid lg:grid-cols-3 gap-3 mb-4 items-stretch">
-        <Card icon="tasks" title={t('codePipeline')} hint={t('pipelineHint')}>
+        <Card icon="tasks" title={<>{t('codePipeline')}<Calc k="readiness" now={<>{all.approved} ÷ {all.total} = {fmtPct(readiness)}</>} /></>} hint={t('pipelineHint')}>
           <Donut size={150} parts={(['approved', 'submitted', 'returned', 'draft', 'none'] as WorkState[]).map(k => ({ key: k, label: k === 'none' ? t('notStarted') : t(k), value: states[k], color: STATE_COLOR[k] }))} total={master.codes.length} center={[fmtPct(readiness), t('readiness')]} />
         </Card>
         <div className="card p-5 flex items-start gap-3 fade-up" style={{ animationDelay: '100ms' }}><span className={`inline-grid place-items-center w-10 h-10 rounded-lg shrink-0 bg-${paceTone}-soft text-${paceTone}-ink`}><Icon name="clock" /></span>
-          <div className="min-w-0 flex-1"><div className="label !mb-0 flex items-center gap-2">{t('timeline')}{isAdmin && <a href="#/admin?tab=settings" className="ms-auto text-xs font-normal normal-case tracking-normal no-print" title={t('timelineEdit')}><Icon name="edit" style={{ width: 12, height: 12 }} /> {t('edit')}</a>}</div><div className="kpi-value num leading-tight">{daysLeft === null ? '—' : daysLeft < 0 ? t('overdue') : <><CountUp value={daysLeft} /> <span className="text-sm font-normal text-muted">{t('daysUnit')}</span></>}</div>
+          <div className="min-w-0 flex-1"><div className="label !mb-0 flex items-center gap-2">{t('timeline')}<Calc k="daysLeft" />{isAdmin && <a href="#/admin?tab=settings" className="ms-auto text-xs font-normal normal-case tracking-normal no-print" title={t('timelineEdit')}><Icon name="edit" style={{ width: 12, height: 12 }} /> {t('edit')}</a>}</div><div className="kpi-value num leading-tight">{daysLeft === null ? '—' : daysLeft < 0 ? t('overdue') : <><CountUp value={daysLeft} /> <span className="text-sm font-normal text-muted">{t('daysUnit')}</span></>}</div>
             <div className="text-xs text-muted mt-0.5">{cycle && <>{t('dueOn')} {fmtDay(cycle.due, lang)} · {workdaysLeft} {t('workdayUnit')}</>}</div>
-            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs"><span className="shrink-0"><Pill kind={paceTone}>{remaining === 0 ? t('allCaughtUp') : paceTone === 'ok' ? t('onTrack') : paceTone === 'warn' ? t('atRisk') : t('behind')}</Pill></span><span className="text-muted num">{t('neededPerDay')} {needPerDay.toFixed(1)} · {t('last7')} {recent7}</span></div></div></div>
+            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs"><span className="shrink-0"><Pill kind={paceTone}>{remaining === 0 ? t('allCaughtUp') : paceTone === 'ok' ? t('onTrack') : paceTone === 'warn' ? t('atRisk') : t('behind')}</Pill></span><span className="text-muted num">{t('neededPerDay')} {needPerDay.toFixed(1)} · {t('last7')} {recent7}</span><Calc k="pace" now={<>{remaining} ÷ {workdaysLeft} = {needPerDay.toFixed(1)} · {recent7} ÷ 5 = {recentPerDay.toFixed(1)}</>} /></div></div></div>
         <div className="card p-5 fade-up" style={{ animationDelay: '150ms' }}><div className="label">{t('actionRequired')}</div>
           <div className="flex flex-col gap-1.5 mt-1">
             {[{ n: awaiting.length, label: t('awaitingReview'), sub: awaiting.length ? `${t('oldestWaiting')} ${oldest(awaiting)} ${t('daysUnit')}` : '', href: '#/review', k: 'info' as const }, { n: openClar, label: t('openClarifications'), sub: '', href: '#/review?tab=clar', k: 'flag' as const }, { n: returnedP.length, label: t('returnedPending'), sub: returnedP.length ? `${t('oldestWaiting')} ${oldest(returnedP)} ${t('daysUnit')}` : '', href: '#/browse?st=returned', k: 'warn' as const }].map(a =>
@@ -212,7 +180,7 @@ export default function Dashboard() {
 
       {/* 5. Performance per evaluator */}
       <Card icon="users" title={t('perfByEvaluator')} hint={t('teamHint')} className="mb-4 overflow-x-auto">
-        <table className="tbl"><thead><tr><th>{t('evaluator')}</th><th>{t('codes')}</th><th>{t('score')}</th><th>{t('notStarted')}</th><th>{t('draft')}</th><th>{t('returned')}</th><th>{t('awaitingReview')}</th><th>{t('approved')}</th><th>{t('evQTab')}</th><th className="min-w-44">{t('progress')}</th><th>{t('lastActivity')}</th></tr></thead>
+        <table className="tbl"><thead><tr><th>{t('evaluator')}</th><th>{t('codes')}</th><th>{t('score')}<Calc k="assessed" /></th><th>{t('notStarted')}</th><th>{t('draft')}</th><th>{t('returned')}</th><th>{t('awaitingReview')}</th><th>{t('approved')}</th><th>{t('evQTab')}<Calc k="evQuestions" /></th><th className="min-w-44">{t('progress')}<Calc k="progress" /></th><th>{t('lastActivity')}</th></tr></thead>
           <tbody>{team.map(r => { const done = r.submitted + r.approved; const pct = r.assigned ? done / r.assigned * 100 : 0
             return <tr key={r.u.id}><td><a href={'#/browse?who=' + r.u.id} className="flex items-center gap-2 no-underline text-fg font-medium"><Avatar name={uname(r.u)} photo={r.u.photo} />{uname(r.u)}</a></td><td className="num">{r.assigned}</td><td className={`num font-bold text-${tone(r.score)}-ink`}>{fmtPct(r.score)}</td><td className="num text-muted">{r.none}</td><td className="num text-accent-ink">{r.draft}</td><td className={`num ${r.returned ? 'text-warn-ink font-semibold' : 'text-muted'}`}>{r.returned}</td><td className={`num ${r.submitted ? 'text-info-ink font-semibold' : 'text-muted'}`}>{r.submitted}</td><td className="num text-ok-ink font-semibold">{r.approved}</td><td className={`num ${r.evq ? 'text-warn-ink font-semibold' : 'text-muted'}`}>{r.evq}</td>
               <td><span className="flex items-center gap-2"><span className="flex flex-1 h-2 rounded overflow-hidden bg-surface-3" style={{ gap: 1 }}>{(['approved', 'submitted', 'returned', 'draft'] as WorkState[]).map(k => r[k] > 0 && <i key={k} style={{ width: `${r[k] / r.assigned * 100}%`, background: STATE_COLOR[k] }} />)}</span><b className={`num text-sm text-${tone(pct)}-ink`}>{fmtPct(pct)}</b></span></td>
@@ -224,11 +192,11 @@ export default function Dashboard() {
         <Card icon="alert" title={t('risks')} hint={t('risksHint')} className="lg:col-span-2">
           <div className="flex flex-col gap-1">{risks.map(r => <a key={r.key} href={r.href} className={`flex items-center gap-3 no-underline rounded-lg px-2 py-2 -mx-2 hover:bg-surface-2 ${r.n ? 'text-fg' : 'text-muted'}`}><span className={`num text-lg font-bold w-10 text-center rounded-md ${r.n ? `bg-${r.tone}-soft text-${r.tone}-ink` : 'bg-surface-2'}`}>{r.n}</span><span className="text-sm flex-1 min-w-0">{r.label}</span><Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} className="text-muted shrink-0" /></a>)}</div>
         </Card>
-        <Card icon="alert" title={t('pointsLost')} hint={t('pointsLostHint')} className="lg:col-span-3">
+        <Card icon="alert" title={<>{t('pointsLost')}<Calc k="pointsLost" now={n0(ptsLost)} /></>} hint={t('pointsLostHint')} className="lg:col-span-3">
           <Columns color="var(--info)" height={220} items={lostByPillar.map(({ p, lost }) => ({ key: p.id, label: p.id, value: Math.round(lost), text: `${p.id}. ${pick(lang, p)}` }))} />
         </Card>
       </div>
-      <Card icon="grid" title={t('subpillar')} hint={t('heatHint')} right={legend} className="mb-4">
+      <Card icon="grid" title={<>{t('subpillar')}<Calc k="heat" /></>} hint={t('heatHint')} right={legend} className="mb-4">
         <Heatmap fill={heat} rows={master.pillars.map(p => ({ key: p.id, label: <><span className="code-id me-2">{p.id}</span>{pick(lang, p)}</>, cells: bySub.filter(x => x.s.pillar === p.id).map(({ s, r }) => ({ key: s.id, label: pick(lang, s), value: r.score, sub: `${r.approved}/${r.total} ${t('approved')}`, href: '#/browse?p=' + p.id })) }))} />
       </Card>
 
@@ -237,23 +205,23 @@ export default function Dashboard() {
         <summary className="cursor-pointer list-none flex items-center gap-2 select-none"><Icon name="chart" className="text-accent-ink" /><span className="font-semibold">{t('moreAnalytics')}</span><span className="text-xs text-muted hidden sm:inline">· {t('moreAnalyticsHint')}</span><span className="seg ms-auto text-xs" onClick={e => e.preventDefault()}><button aria-pressed={mode === 'count'} onClick={() => setMode('count')}>{t('showCounts')}</button><button aria-pressed={mode === 'pct'} onClick={() => setMode('pct')}>{t('showPct')}</button></span><Icon name="chevronD" className="text-muted transition-transform group-open:rotate-180" /></summary>
         <div className="mt-5 flex flex-col gap-4">
           <div className="grid lg:grid-cols-2 gap-4">
-            <Card icon="chart" title={t('trend')} hint={trendCycles.length < 2 ? t('noClosedCycles') : undefined}>
+            <Card icon="chart" title={<>{t('trend')}<Calc k="trend" /></>} hint={trendCycles.length < 2 ? t('noClosedCycles') : undefined}>
               <Trend labels={trendCycles.map(c => c.id)} series={[{ name: t('readiness'), color: 'var(--accent)', values: trend.map(x => x.readiness) }, { name: t('compliance'), color: 'var(--ok)', values: trend.map(x => x.score) }]} />
             </Card>
-            <Card icon="target" title={t('byImpact')} hint={t('answerMix')}>
+            <Card icon="target" title={<>{t('byImpact')}<Calc k="answerMix" /></>} hint={t('answerMix')}>
               <Stacked mode={mode} labelW="22%" rows={byImpact} parts={[{ key: 'yes', label: t('yes'), color: ANSWER_COLOR.yes }, { key: 'partial', label: t('partial'), color: ANSWER_COLOR.partial }, { key: 'no', label: t('no'), color: ANSWER_COLOR.no }, { key: 'unanswered', label: t('unanswered'), color: ANSWER_COLOR.unanswered }, { key: 'na', label: t('na'), color: ANSWER_COLOR.na }]} />
               <h3 className="text-sm font-semibold mt-5 mb-2 m-0">{t('answerMix')} <span className="text-muted font-normal num">({rows.length} {t('requirements')})</span></h3>
               <Donut size={150} parts={(['yes', 'partial', 'no', 'unanswered', 'na'] as const).map(k => ({ key: k, label: t(k), value: answers[k], color: ANSWER_COLOR[k] }))} center={[String(rows.length), t('requirements')]} />
             </Card>
           </div>
-          <Card icon="map" title={t('byProject')} hint={t('scoreHint')}>
+          <Card icon="map" title={<>{t('byProject')}<Calc k="byProject" /></>} hint={t('scoreHint')}>
             {byProject.length === 0 ? <p className="text-sm text-muted m-0">{t('noItems')}</p> : <Bars rows={byProject.map(({ p, r }) => ({ key: p.id, label: pick(lang, p), text: pick(lang, p), value: r.score, sub: `${r.approved}/${r.total}`, tipExtra: <TipRow label={`${t('approved')} / ${t('codes')}`} value={`${r.approved} / ${r.total}`} /> }))} />}
           </Card>
           <div className="grid lg:grid-cols-5 gap-4">
-            <Card icon="users" title={t('answersByDept')} hint={t('answersByDeptHint')} className="lg:col-span-3">
+            <Card icon="users" title={<>{t('answersByDept')}<Calc k="answerMix" /></>} hint={t('answersByDeptHint')} className="lg:col-span-3">
               <Stacked mode={mode} labelW="34%" rows={deptAnswers} parts={[{ key: 'yes', label: t('yes'), color: ANSWER_COLOR.yes }, { key: 'partial', label: t('partial'), color: ANSWER_COLOR.partial }, { key: 'no', label: t('no'), color: ANSWER_COLOR.no }, { key: 'unanswered', label: t('unanswered'), color: ANSWER_COLOR.unanswered }, { key: 'na', label: t('na'), color: ANSWER_COLOR.na }]} />
             </Card>
-            <Card icon="link" title={t('evidenceCoverage')} hint={t('evidenceCoverageHint')} className="lg:col-span-2">
+            <Card icon="link" title={<>{t('evidenceCoverage')}<Calc k="evCoverage" now={<>{answered.length - evMix.none} ÷ {answered.length} = {fmtPct(answered.length ? (answered.length - evMix.none) / answered.length * 100 : 0)}</>} /></>} hint={t('evidenceCoverageHint')} className="lg:col-span-2">
               <Donut parts={[{ key: 'conclusive', label: t('strengthConclusiveShort'), value: evMix.conclusive, color: EV_COLOR.conclusive }, { key: 'editable', label: t('strengthEditableShort'), value: evMix.editable, color: EV_COLOR.editable }, { key: 'unspecified', label: t('evUnspecified'), value: evMix.unspecified, color: EV_COLOR.unspecified }, { key: 'none', label: t('withoutEvidence'), value: evMix.none, color: EV_COLOR.none }]} center={[fmtPct(answered.length ? (answered.length - evMix.none) / answered.length * 100 : null), t('withEvidence')]} />
               <div className="grid grid-cols-2 gap-3 mt-4 text-sm">
                 <div className="panel px-3 py-2"><div className="text-muted text-xs">{t('reqsWithEvidence')}</div><div className="num font-bold text-lg">{answered.length - evMix.none} <span className="text-muted text-sm font-normal">/ {answered.length}</span></div></div>
@@ -261,11 +229,11 @@ export default function Dashboard() {
               </div>
             </Card>
           </div>
-          <Card icon="link" title={t('evidenceByDept')} hint={t('evidenceByDeptHint')}>
+          <Card icon="link" title={<>{t('evidenceByDept')}<Calc k="evCoverage" /></>} hint={t('evidenceByDeptHint')}>
             <Stacked mode={mode} labelW="34%" rows={deptEvidence} parts={[{ key: 'with', label: t('withEvidence'), color: 'var(--ok)' }, { key: 'without', label: t('withoutEvidence'), color: 'var(--bad)' }]} />
           </Card>
-          <Card icon="alert" title={<>{t('topGaps')} <span className="text-muted font-normal text-sm num">({gaps.length})</span></>} hint={t('gapsHint')} right={gaps.length > 20 ? <button className="btn btn-ghost btn-sm shrink-0" onClick={() => setAllGaps(!allGaps)}>{allGaps ? `${t('showingTop')} 20` : t('viewAll')}</button> : undefined} className="overflow-x-auto">
-            {gaps.length === 0 ? <p className="text-sm text-muted m-0">{t('noItems')}</p> : <table className="tbl"><thead><tr><th>{t('code')}</th><th>{t('codeText')}</th><th>{t('impact')}</th><th>{t('score')}</th></tr></thead><tbody>
+          <Card icon="alert" title={<>{t('topGaps')}<Calc k="gaps" /> <span className="text-muted font-normal text-sm num">({gaps.length})</span></>} hint={t('gapsHint')} right={gaps.length > 20 ? <button className="btn btn-ghost btn-sm shrink-0" onClick={() => setAllGaps(!allGaps)}>{allGaps ? `${t('showingTop')} 20` : t('viewAll')}</button> : undefined} className="overflow-x-auto">
+            {gaps.length === 0 ? <p className="text-sm text-muted m-0">{t('noItems')}</p> : <table className="tbl"><thead><tr><th>{t('code')}</th><th>{t('codeText')}</th><th>{t('impact')}</th><th>{t('score')}<Calc k="codeScore" /></th></tr></thead><tbody>
               {gaps.slice(0, allGaps ? gaps.length : 20).map(({ c, s }) => <tr key={c.id}><td><a className="code-id no-underline" href={'#/code/' + c.id}>{c.id}</a></td><td className="text-sm"><span className="line-clamp-2" title={pickDesc(lang, c)}>{pickDesc(lang, c)}</span></td><td><ImpactPill impact={effectiveImpact(c, cfg)} short /></td><td><span className="flex items-center gap-2"><span className="bar thin w-16"><i className={tone(s) === 'muted' ? '' : tone(s)} style={{ width: `${s}%` }} /></span><span className={`num font-semibold text-${tone(s)}-ink`}>{fmtPct(s)}</span></span></td></tr>)}</tbody></table>}
           </Card>
         </div>

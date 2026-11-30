@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../store/state'
+import { Calc } from '../components/Calc'
 import { useViewState } from '../store/viewState'
 import { master, departmentOf, deptName, sortIds } from '../store/scoring'
 import { evidenceSupported, linkEvidenceRoot, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
@@ -169,7 +170,7 @@ export default function Evidence() {
               <span className="ev-tile-n num"><CountUp value={tot[f]} /></span>
               <span className="ev-tile-s"><bdi dir="ltr" className="num">{fmtPct(tot[f] / master.codes.length * 100)}</bdi> {L('من', 'of')} <span className="num">{master.codes.length}</span> {t('codesCount')}{f === 'has' && <> · <span className="num">{n0(tot.files)}</span> {L('ملف', 'files')}</>}</span>
             </button>)}
-              <div className="ev-tile-bar"><Split g={tot} /><span className="stack-legend"><span><i className="s-has" />{FLAG.has[1]}</span><span><i className="s-empty" />{FLAG.empty[1]}</span><span><i className="s-none" />{FLAG.nofolder[1]}</span></span></div></div>
+              <div className="ev-tile-bar"><Split g={tot} /><span className="stack-legend"><span><Calc k="evFolders" now={<>{tot.has} + {tot.empty} + {tot.nofolder} = {master.codes.length} · {tot.has} ÷ {master.codes.length} = {fmtPct(tot.has / master.codes.length * 100)}</>} />{t('howCalc')}</span><span><i className="s-has" />{FLAG.has[1]}</span><span><i className="s-empty" />{FLAG.empty[1]}</span><span><i className="s-none" />{FLAG.nofolder[1]}</span></span></div></div>
           </div>
         </section>
 

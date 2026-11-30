@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
+import { Calc, type CalcKey } from '../components/Calc'
 import { master, fulfilRows, fulfilSum, deptName, pillarById, effective, assigneeOf, departmentOf, evidenceFacts, type FulfilRow, type EvidenceFact } from '../store/scoring'
 import { pick } from '../i18n'
 import { PageHeader, Stat, fmtPct, tone, ringTone, useToast, PrintHeader, RefreshButton } from '../components/ui'
@@ -9,7 +10,7 @@ import { Icon, type IconName } from '../components/icons'
 import type { WorkState } from '../types'
 
 type Kind = 'text' | 'num' | 'pct'
-type Col = { key: string; h: string; kind?: Kind; tone?: 'ok' | 'warn' | 'bad' | 'muted' | 'info' | 'pct' }
+type Col = { key: string; h: string; calc?: CalcKey; kind?: Kind; tone?: 'ok' | 'warn' | 'bad' | 'muted' | 'info' | 'pct' }
 type GRow = { id: string; label: string; extra?: string; v: Record<string, number | string | null> }
 const HEX = { ok: '#1E7A3C', warn: '#9A6A00', bad: '#B42318', muted: '#6B6257', info: '#24496D', text: '#1F2A2E' }
 const STATE_COLOR: Record<string, string> = { approved: 'var(--ok)', submitted: 'var(--info)', prep: 'var(--accent)', none: 'var(--line-2)' }
@@ -44,7 +45,7 @@ export default function Fulfil() {
     if (ok) done(); else { try { await navigator.clipboard.writeText(text); done() } catch { toast(t('saveFailed'), 'bad') } }
   }
   const GTable = ({ first, extraH, cols, rows: rs, total }: { first: string; extraH?: string; cols: Col[]; rows: GRow[]; total: GRow }) => (
-    <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th><span className="inline-flex items-center gap-2">{first}<button type="button" className="btn btn-ghost btn-xs" title={t('copyTable')} aria-label={t('copyTable')} onClick={() => copyTable(first, extraH, cols, rs, total)}><Icon name="copy" /></button></span></th>{extraH && <th>{extraH}</th>}{cols.map(c => <th key={c.key}>{c.h}</th>)}</tr></thead>
+    <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th><span className="inline-flex items-center gap-2">{first}<button type="button" className="btn btn-ghost btn-xs" title={t('copyTable')} aria-label={t('copyTable')} onClick={() => copyTable(first, extraH, cols, rs, total)}><Icon name="copy" /></button></span></th>{extraH && <th>{extraH}</th>}{cols.map(c => <th key={c.key}>{c.h}{c.calc && <Calc k={c.calc} />}</th>)}</tr></thead>
       <tbody>{rs.map(r => <tr key={r.id}><td className="text-sm font-medium">{/^\d/.test(r.id) ? <span className="code-id me-2">{r.id}</span> : null}{r.label}</td>{extraH && <td className="text-sm text-muted">{r.extra}</td>}{cols.map(c => <td key={c.key} className={cellCls(c, r.v[c.key])}>{fmtCell(c, r.v[c.key])}</td>)}</tr>)}</tbody>
       <tfoot><tr><td className="text-sm">{t('total')}</td>{extraH && <td />}{cols.map(c => <td key={c.key} className={cellCls(c, total.v[c.key])}>{fmtCell(c, total.v[c.key])}</td>)}</tr></tfoot></table></div>)
   const H2 = ({ icon, children }: { icon: IconName; children: ReactNode }) => <h2 className="sec-title mt-10 mb-3"><Icon name={icon} className="text-accent-ink" />{children}</h2>
@@ -52,7 +53,7 @@ export default function Fulfil() {
 
   /* ---------- 1. code status: done / submitted / in preparation / not started ---------- */
   const codeFacts = useMemo(() => master.codes.map(c => ({ c, state: effective(snap!, cy, c.id).state, who: assigneeOf(c.id, cy, cfg), dept: departmentOf(snap!, cy, c.id) })), [snap, cy, cfg])
-  const statusCols: Col[] = [{ key: 'codes', h: t('codes'), kind: 'num' }, { key: 'none', h: t('notStarted'), kind: 'num', tone: 'muted' }, { key: 'prep', h: t('inPreparation'), kind: 'num', tone: 'warn' }, { key: 'submitted', h: t('awaitingReview'), kind: 'num', tone: 'info' }, { key: 'approved', h: t('approved'), kind: 'num', tone: 'ok' }, { key: 'rate', h: t('approvalRate'), kind: 'pct', tone: 'pct' }]
+  const statusCols: Col[] = [{ key: 'codes', h: t('codes'), kind: 'num' }, { key: 'none', h: t('notStarted'), kind: 'num', tone: 'muted' }, { key: 'prep', h: t('inPreparation'), kind: 'num', tone: 'warn' }, { key: 'submitted', h: t('awaitingReview'), kind: 'num', tone: 'info' }, { key: 'approved', h: t('approved'), kind: 'num', tone: 'ok' }, { key: 'rate', h: t('approvalRate'), calc: 'approvalRate', kind: 'pct', tone: 'pct' }]
   const statusRow = (id: string, label: string, xs: typeof codeFacts, extra?: string): GRow => { const n = (f: (s: WorkState) => boolean) => xs.filter(x => f(x.state)).length; const approved = n(s => s === 'approved'); return { id, label, extra, v: { codes: xs.length, none: n(s => s === 'none'), prep: n(s => s === 'draft' || s === 'returned'), submitted: n(s => s === 'submitted'), approved, rate: xs.length ? approved / xs.length * 100 : null } } }
   const groupBy = <T,>(xs: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of xs) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k)!.push(x) } return m }
   const stPillar = master.pillars.map(p => statusRow(p.id, pick(lang, p), codeFacts.filter(x => x.c.pillar === p.id)))
@@ -64,7 +65,7 @@ export default function Fulfil() {
 
   /* ---------- 2. evidence: coverage, evaluator type, reviewer verdict ---------- */
   const ef = useMemo(() => evidenceFacts(snap!, cy, approvedOnly), [snap, cy, approvedOnly])
-  const evCols: Col[] = [{ key: 'answered', h: t('answeredReqs'), kind: 'num' }, { key: 'with', h: t('withEvidence'), kind: 'num', tone: 'ok' }, { key: 'without', h: t('withoutEvidence'), kind: 'num', tone: 'bad' }, { key: 'cov', h: t('coverage'), kind: 'pct', tone: 'pct' }, { key: 'doc', h: t('evDocShort'), kind: 'num', tone: 'ok' }, { key: 'exec', h: t('evExecShort'), kind: 'num', tone: 'ok' }, { key: 'monitor', h: t('evMonitorShort'), kind: 'num', tone: 'ok' }, { key: 'complete', h: t('evComplete'), kind: 'num', tone: 'ok' }, { key: 'conclusive', h: t('strengthConclusiveShort'), kind: 'num', tone: 'ok' }, { key: 'editable', h: t('strengthEditableShort'), kind: 'num', tone: 'warn' }, { key: 'unspecified', h: t('evUnspecified'), kind: 'num', tone: 'muted' }, { key: 'strong', h: `${t('reviewerVerdict')}: ${t('rateStrong')}`, kind: 'num', tone: 'ok' }, { key: 'weak', h: `${t('reviewerVerdict')}: ${t('rateWeak')}`, kind: 'num', tone: 'bad' }, { key: 'unrated', h: t('unrated'), kind: 'num', tone: 'muted' }]
+  const evCols: Col[] = [{ key: 'answered', h: t('answeredReqs'), kind: 'num' }, { key: 'with', h: t('withEvidence'), kind: 'num', tone: 'ok' }, { key: 'without', h: t('withoutEvidence'), kind: 'num', tone: 'bad' }, { key: 'cov', h: t('coverage'), calc: 'evCoverage', kind: 'pct', tone: 'pct' }, { key: 'doc', h: t('evDocShort'), kind: 'num', tone: 'ok' }, { key: 'exec', h: t('evExecShort'), kind: 'num', tone: 'ok' }, { key: 'monitor', h: t('evMonitorShort'), kind: 'num', tone: 'ok' }, { key: 'complete', h: t('evComplete'), kind: 'num', tone: 'ok' }, { key: 'conclusive', h: t('strengthConclusiveShort'), kind: 'num', tone: 'ok' }, { key: 'editable', h: t('strengthEditableShort'), kind: 'num', tone: 'warn' }, { key: 'unspecified', h: t('evUnspecified'), kind: 'num', tone: 'muted' }, { key: 'strong', h: `${t('reviewerVerdict')}: ${t('rateStrong')}`, kind: 'num', tone: 'ok' }, { key: 'weak', h: `${t('reviewerVerdict')}: ${t('rateWeak')}`, kind: 'num', tone: 'bad' }, { key: 'unrated', h: t('unrated'), kind: 'num', tone: 'muted' }]
   const evRow = (id: string, label: string, xs: EvidenceFact[], extra?: string): GRow => { const a = xs.filter(x => x.status && x.status !== 'na'); const w = a.filter(x => x.hasEv); return { id, label, extra, v: { answered: a.length, with: w.length, without: a.length - w.length, cov: a.length ? w.length / a.length * 100 : null, doc: a.filter(x => x.doc).length, exec: a.filter(x => x.exec).length, monitor: a.filter(x => x.monitor).length, complete: a.filter(x => x.doc && x.exec && x.monitor).length, conclusive: w.filter(x => x.evType === 'conclusive').length, editable: w.filter(x => x.evType === 'editable').length, unspecified: w.filter(x => x.evType === 'unspecified').length, strong: w.filter(x => x.verdict === 'strong').length, weak: w.filter(x => x.verdict === 'weak').length, unrated: w.filter(x => !x.verdict).length } } }
   const evPillar = master.pillars.map(p => evRow(p.id, pick(lang, p), ef.filter(x => x.code.pillar === p.id)))
   const evUser = [...groupBy(ef, x => x.assignee || '_none').entries()].map(([k, xs]) => evRow(k, k === '_none' ? t('unassigned') : uname(k), xs)).sort((a, b) => (b.v.answered as number) - (a.v.answered as number))
@@ -74,7 +75,7 @@ export default function Fulfil() {
 
   /* ---------- 3. points ---------- */
   const group = (key: (r: FulfilRow) => string | null) => groupBy(rows, r => key(r) || '_none')
-  const ptCols: Col[] = [{ key: 'codes', h: t('codes'), kind: 'num' }, { key: 'counted', h: t('requirementsCounted'), kind: 'num' }, { key: 'yes', h: t('yes'), kind: 'num', tone: 'ok' }, { key: 'partial', h: t('partial'), kind: 'num', tone: 'warn' }, { key: 'no', h: t('no'), kind: 'num', tone: 'bad' }, { key: 'unanswered', h: t('unanswered'), kind: 'num', tone: 'muted' }, { key: 'na', h: t('na'), kind: 'num', tone: 'muted' }, { key: 'earned', h: t('earnedPoints'), kind: 'num' }, { key: 'possible', h: t('possiblePoints'), kind: 'num' }, { key: 'pct', h: t('fulfilment'), kind: 'pct', tone: 'pct' }]
+  const ptCols: Col[] = [{ key: 'codes', h: t('codes'), kind: 'num' }, { key: 'counted', h: t('requirementsCounted'), kind: 'num' }, { key: 'yes', h: t('yes'), kind: 'num', tone: 'ok' }, { key: 'partial', h: t('partial'), kind: 'num', tone: 'warn' }, { key: 'no', h: t('no'), kind: 'num', tone: 'bad' }, { key: 'unanswered', h: t('unanswered'), kind: 'num', tone: 'muted' }, { key: 'na', h: t('na'), kind: 'num', tone: 'muted' }, { key: 'earned', h: t('earnedPoints'), kind: 'num' }, { key: 'possible', h: t('possiblePoints'), kind: 'num' }, { key: 'pct', h: t('fulfilment'), calc: 'fulfilPct', kind: 'pct', tone: 'pct' }]
   const ptRow = (id: string, label: string, rs: FulfilRow[], extra?: string): GRow => { const f = fulfilSum(rs); return { id, label, extra, v: { codes: f.codes, counted: f.counted, yes: f.yes, partial: f.partial, no: f.no, unanswered: f.unanswered, na: f.na, earned: f.earned, possible: f.possible, pct: f.pct } } }
   const ptPillar = master.pillars.map(p => ptRow(p.id, pick(lang, p), rows.filter(r => r.code.pillar === p.id)))
   const ptSub = master.subpillars.map(s => ptRow(s.id, pick(lang, s), rows.filter(r => r.code.sub === s.id), pick(lang, pillarById.get(s.pillar)!)))
@@ -91,7 +92,7 @@ export default function Fulfil() {
       {/* 1. Status cards */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         {([['approved', t('approved'), 'checkCircle', 'ok'], ['submitted', t('awaitingReview'), 'shield', 'info'], ['prep', t('inPreparation'), 'edit', 'warn'], ['none', t('notStarted'), 'clock', undefined]] as const).map(([k, label, icon, tn]) =>
-          <Stat key={k} label={label} value={stTotal.v[k] as number} sub={`${fmtPct((stTotal.v.codes as number) ? (stTotal.v[k] as number) / (stTotal.v.codes as number) * 100 : 0)} ${t('ofCodes')} (${stTotal.v.codes})`} icon={icon} tone={tn} />)}
+          <Stat key={k} label={<>{label}<Calc k={k === 'approved' ? 'readiness' : 'pctOfCodes'} now={<>{stTotal.v[k]} ÷ {stTotal.v.codes} = {fmtPct((stTotal.v.codes as number) ? (stTotal.v[k] as number) / (stTotal.v.codes as number) * 100 : 0)}</>} /></>} value={stTotal.v[k] as number} sub={`${fmtPct((stTotal.v.codes as number) ? (stTotal.v[k] as number) / (stTotal.v.codes as number) * 100 : 0)} ${t('ofCodes')} (${stTotal.v.codes})`} icon={icon} tone={tn} />)}
       </div>
 
       {/* 2. Departments by status */}
@@ -107,9 +108,9 @@ export default function Fulfil() {
       {/* 4. Everything else */}
       <Section icon="target" title={t('scoreAndEvidence')} hint={t('fulfilmentHint')}>
         <div className="grid sm:grid-cols-3 gap-4">
-          <div className="card pad flex items-center gap-4 fade-up"><Ring value={all.pct} size={84} stroke={9} tone={ringTone(all.pct)} /><div><div className="label">{t('overallScore')}</div><div className="text-sm text-muted">{Math.round(all.earned)} / {all.possible} {t('earnedPoints').split(' ')[0]}</div></div></div>
-          <Stat label={t('withEvidence')} value={fmtPct(evTotal.v.cov as number | null)} sub={`${evTotal.v.with} / ${evTotal.v.answered} ${t('answeredReqs')}`} icon="link" tone="info" />
-          <Stat label={t('reviewerVerdict')} value={`${evTotal.v.strong} / ${evTotal.v.weak}`} sub={`${t('rateStrong')} / ${t('rateWeak')} · ${t('unrated')}: ${evTotal.v.unrated}`} icon="shield" tone={(evTotal.v.weak as number) ? 'warn' : 'ok'} />
+          <div className="card pad flex items-center gap-4 fade-up"><Ring value={all.pct} size={84} stroke={9} tone={ringTone(all.pct)} /><div><div className="label">{t('overallScore')}<Calc k="fulfilPct" now={<>{Math.round(all.earned)} ÷ {all.possible} = {fmtPct(all.pct)}</>} /></div><div className="text-sm text-muted">{Math.round(all.earned)} / {all.possible} {t('earnedPoints').split(' ')[0]}</div></div></div>
+          <Stat label={<>{t('withEvidence')}<Calc k="evCoverage" now={<>{evTotal.v.with} ÷ {evTotal.v.answered} = {fmtPct(evTotal.v.cov as number | null)}</>} /></>} value={fmtPct(evTotal.v.cov as number | null)} sub={`${evTotal.v.with} / ${evTotal.v.answered} ${t('answeredReqs')}`} icon="link" tone="info" />
+          <Stat label={<>{t('reviewerVerdict')}<Calc k="evVerdict" /></>} value={`${evTotal.v.strong} / ${evTotal.v.weak}`} sub={`${t('rateStrong')} / ${t('rateWeak')} · ${t('unrated')}: ${evTotal.v.unrated}`} icon="shield" tone={(evTotal.v.weak as number) ? 'warn' : 'ok'} />
         </div>
       </Section>
 
