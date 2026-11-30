@@ -346,9 +346,11 @@ html[dir="rtl"] .chart-tip { transform: translate(calc(-100% - 12px), 14px); }
 .fbar-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-inline-start: auto; }
 .fbar-count { font-size: .82rem; color: var(--muted); white-space: nowrap; }
 .fbar-count b { color: var(--fg); font-size: 1rem; }
-.fbar-clear { display: inline-flex; align-items: center; gap: .4rem; height: 2.1rem; padding: 0 .75rem 0 .35rem; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--accent-ink); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; transition: background .15s; }
-html[dir="rtl"] .fbar-clear { padding: 0 .35rem 0 .75rem; }
-.fbar-clear:hover { background: var(--accent-soft); } .fbar-clear svg { width: 13px; height: 13px; }
+.fbar-clear { display: inline-flex; align-items: center; gap: .4rem; height: 2.1rem; padding: 0 .85rem; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); font: inherit; font-size: .82rem; font-weight: 700; white-space: nowrap; cursor: pointer; box-shadow: 0 4px 12px -6px var(--accent); transition: filter .15s, transform .15s var(--ease-out), background .15s, color .15s; }
+.fbar-clear:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); } .fbar-clear svg { width: 14px; height: 14px; }
+.fbar-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fbar-clear:disabled { background: transparent; border-color: var(--line-2); color: var(--muted); font-weight: 600; box-shadow: none; cursor: default; }
+.fbar-clear .fbar-n { background: var(--accent-fg); color: var(--accent); }
 .fbar-n, .fbadge { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .35rem; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: .72rem; font-weight: 700; line-height: 1; }
 
 .fchip { display: inline-flex; align-items: stretch; height: 2.1rem; max-width: 100%; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: .85rem; transition: border-color .15s, background .15s, box-shadow .15s; overflow: hidden; }

@@ -13,10 +13,10 @@ export function FilterBar({ children, tabs, shown, total, active = 0, onClear, e
     <div className="fbar-row">
       <span className="fbar-ico" aria-hidden="true"><Icon name="filter" /></span>
       {children}
-      {(shown !== undefined || extra || (active > 0 && onClear)) && <span className="fbar-end">
+      {(shown !== undefined || extra || onClear) && <span className="fbar-end">
         {extra}
         {shown !== undefined && <span className="fbar-count num" aria-live="polite"><b>{shown.toLocaleString('en')}</b>{total !== undefined && <> / {total.toLocaleString('en')}</>}</span>}
-        {active > 0 && onClear && <button type="button" className="fbar-clear" onClick={onClear}><span className="fbar-n num">{active}</span>{t('clearFilters')}<Icon name="x" /></button>}
+        {onClear && <button type="button" className="fbar-clear" disabled={active === 0} onClick={onClear} title={active === 0 ? t('resetFiltersNone') : undefined}><Icon name="refresh" />{t('resetFilters')}{active > 0 && <span className="fbar-n num">{active}</span>}</button>}
       </span>}
     </div>
   </div>
