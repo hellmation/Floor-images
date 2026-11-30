@@ -104,7 +104,7 @@ export default function Browse() {
           <p className="text-xs text-muted">{t('rptHint')}</p>
         </div>
       </Modal>
-      <FilterBar shown={list.length} total={master.codes.length} active={[p, q, who, st, imp, dep, prj].filter(Boolean).length} onClear={() => setVs({ p: '', q: '', who: '', st: '', imp: '', dep: '', prj: '' })}>
+      <FilterBar sticky shown={list.length} total={master.codes.length} active={[p, q, who, st, imp, dep, prj].filter(Boolean).length} onClear={() => setVs({ p: '', q: '', who: '', st: '', imp: '', dep: '', prj: '' })}>
         <FilterChip label={t('pillar')} icon="layers" value={p} onChange={v => setVs({ p: v })}><option value="">{t('all')}</option>{master.pillars.map(x => <option key={x.id} value={x.id}>{x.id} · {pick(lang, x)}</option>)}</FilterChip>
         <FilterChip label={t('assignedTo')} icon="user" value={who} onChange={v => setVs({ who: v })}><option value="">{t('all')}</option><option value={user!.id}>{t('myCodes')}</option>{cfg.users.filter(u => u.id !== user!.id).map(u => <option key={u.id} value={u.id}>{lang === 'ar' ? u.name_ar : u.name_en}</option>)}</FilterChip>
         <FilterChip label={t('status')} icon="checkCircle" value={st} onChange={v => setVs({ st: v })}><option value="">{t('all')}</option>{(['none', 'draft', 'submitted', 'returned', 'approved'] as const).map(s => <option key={s} value={s}>{t(s === 'none' ? 'notStarted' : s)}</option>)}</FilterChip>

@@ -6,9 +6,9 @@ import { Icon, type IconName } from './icons'
  * native element underneath (select, input, button), so keyboard use and screen readers work as before. */
 
 /** The bar itself. `shown / total` is the result count; `active` is how many filters are narrowing the list. */
-export function FilterBar({ children, tabs, shown, total, active = 0, onClear, extra, className = '', selected }: { children?: ReactNode; tabs?: ReactNode; shown?: number; total?: number; active?: number; onClear?: () => void; extra?: ReactNode; className?: string; selected?: boolean }) {
+export function FilterBar({ children, tabs, shown, total, active = 0, onClear, extra, className = '', selected, sticky }: { children?: ReactNode; tabs?: ReactNode; shown?: number; total?: number; active?: number; onClear?: () => void; extra?: ReactNode; className?: string; selected?: boolean; /** stays under the top bar while the list scrolls */ sticky?: boolean }) {
   const { t } = useApp()
-  return <div className={`card fbar ${className}`} data-active={active > 0 || undefined} data-on={selected || undefined}>
+  return <div className={`card fbar ${sticky ? 'fbar-sticky' : ''} ${className}`} data-active={active > 0 || undefined} data-on={selected || undefined}>
     {tabs && <div className="fbar-tabs">{tabs}</div>}
     <div className="fbar-row">
       <span className="fbar-ico" aria-hidden="true"><Icon name="filter" /></span>

@@ -318,6 +318,8 @@ html[dir="rtl"] .chart-tip { transform: translate(calc(-100% - 12px), 14px); }
 .card.ring-sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow), var(--shadow-rest); }
 /* ---------- filters: one visual language for every list ---------- */
 .fbar { padding: .7rem .85rem; display: flex; flex-direction: column; gap: .65rem; margin-bottom: 1rem; }
+/* a filter bar that follows the list: it stays just under the top bar while the page scrolls (roomy screens only, so it never crowds a phone) */
+@media (min-width: 768px) and (min-height: 560px) { .fbar-sticky { position: sticky; top: calc(var(--topbar) + .5rem); z-index: 15; background: var(--surface); box-shadow: 0 6px 18px -10px rgb(0 0 0 / .28); } }
 .fbar-tabs { display: flex; min-width: 0; padding-bottom: .65rem; border-bottom: 1px solid var(--line); }
 .fbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
 .fbar-ico { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); flex: none; transition: background .2s, color .2s; }
