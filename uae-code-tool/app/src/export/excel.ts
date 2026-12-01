@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 import type { Lang, Snapshot, Code } from '../types'
-import { master, criteriaOf, effective, codeScore, effectiveImpact, assigneeOf, rollup, standings, sortIds, subById, pillarById, departmentOf, resolveDept, supportDepartments, fulfilRows, fulfilSum, type FulfilRow } from '../store/scoring'
+import { master, criteriaOf, codePoints, effective, codeScore, effectiveImpact, assigneeOf, rollup, standings, sortIds, subById, pillarById, departmentOf, resolveDept, supportDepartments, fulfilRows, fulfilSum, type FulfilRow } from '../store/scoring'
 
 let LANG: Lang = 'ar'
 const H = (ar: string, en: string) => LANG === 'ar' ? ar : en
@@ -47,7 +47,7 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
   /* ---------- gather facts ---------- */
   const codes = [...master.codes].sort((a, b) => sortIds(a.id, b.id))
   const facts = codes.map(c => {
-    const e = effective(snap, cycleId, c.id); const a = e.answer; const imp = effectiveImpact(c, cfg); const w = cfg.settings.weights[imp]
+    const e = effective(snap, cycleId, c.id); const a = e.answer; const imp = effectiveImpact(c, cfg); const w = codePoints(cfg, imp)
     const items = c.requirements.map(r => a?.items[String(r.n)]); const cnt = { yes: 0, partial: 0, no: 0, na: 0 }
     for (const it of items) if (it?.status) cnt[it.status]++
     const answered = cnt.yes + cnt.partial + cnt.no + cnt.na
@@ -118,10 +118,10 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
     [H('المشاريع النشطة', 'Active projects'), cfg.projects.filter(p => p.active).length],
     [H('أكواد غير مرتبطة بمشروع', 'Codes without a project'), facts.filter(f => !f.links.length).length], [],
     [H('قاعدة الاحتساب', 'Scoring rule'), `${H('نعم', 'Yes')}=${cfg.settings.scores.yes} · ${H('جزئي', 'Partial')}=${cfg.settings.scores.partial} · ${H('لا', 'No')}=${cfg.settings.scores.no} · ${H('لا ينطبق مستبعد', 'N/A excluded')}`],
-    [H('أوزان الأثر', 'Impact weights'), `${H('عالي', 'High')}=${cfg.settings.weights.high} · ${H('متوسط', 'Medium')}=${cfg.settings.weights.medium} · ${H('منخفض', 'Low')}=${cfg.settings.weights.low} · ${H('غير محدد', 'Not specified')}=${cfg.settings.weights.none}`],
+    [H('نقاط الأثر', 'Impact points'), `${H('عالي', 'High')}=${codePoints(cfg, 'high')} · ${H('متوسط', 'Medium')}=${codePoints(cfg, 'medium')} · ${H('منخفض', 'Low')}=${codePoints(cfg, 'low')} · ${H('غير محدد', 'Not specified')}=${codePoints(cfg, 'none')}`],
     [H('نتيجة الكود', 'Code score'), H('متوسط درجات متطلباته (0–100)', 'Average of its requirement scores (0–100)')],
-    [H('الامتثال المرجح', 'Weighted compliance'), H('مجموع (نتيجة الكود × الوزن) ÷ مجموع الأوزان', 'Sum of (code score × weight) ÷ sum of weights')],
-    [H('الامتثال الكلي', 'Overall compliance'), H('الامتثال المرجح محسوبًا على كل الأكواد: المعتمد بنتيجته، وغير المعتمد صفر، والمعتمد «لا ينطبق» بالكامل مستبعد', 'Weighted compliance taken over all codes: an approved code with its score, any other code as zero, a fully not-applicable approved code left out')],
+    [H('الامتثال', 'Compliance'), H('مجموع (نتيجة الكود × نقاط أثره) ÷ مجموع نقاط الأكواد', 'Sum of (code score × its impact points) ÷ sum of the codes\' points')],
+    [H('الامتثال الكلي', 'Overall compliance'), H('الامتثال محسوبًا على كل الأكواد: المعتمد بنتيجته، وغير المعتمد صفر، والمعتمد «لا ينطبق» بالكامل مستبعد', 'Compliance taken over all codes: an approved code with its score, any other code as zero, a fully not-applicable approved code left out')],
     [H('نقاط الترتيب', 'Standings points'), H('نصف نسبة الاعتماد + نصف الامتثال على ما أُجيب عنه', 'Half approval rate + half compliance on answered codes')],
   ]
   s.addRows(rows); s.getColumn(1).font = { bold: true }
@@ -134,9 +134,9 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
   /* ---------- 2. Codes (one row per code) ---------- */
   table(['الأكواد', 'Codes'], 'Codes', [
     { h: ['الدورة', 'Cycle'], w: 10 }, { h: ['الترتيب', 'Order'], w: 6 }, { h: ['رقم المحور', 'Pillar #'], w: 7 }, { h: ['المحور', 'Pillar'], w: 26 }, { h: ['رقم المحور الفرعي', 'Sub-pillar #'], w: 8 }, { h: ['المحور الفرعي', 'Sub-pillar'], w: 28 },
-    { h: ['الكود', 'Code ID'], w: 9 }, { h: ['رقم الكود في المستند', 'PDF code #'], w: 9 }, { h: ['نص الكود', 'Code text'], w: 60 }, { h: ['مستوى الأثر', 'Impact'], w: 11 }, { h: ['وزن الأثر', 'Impact weight'], w: 8 },
+    { h: ['الكود', 'Code ID'], w: 9 }, { h: ['رقم الكود في المستند', 'PDF code #'], w: 9 }, { h: ['نص الكود', 'Code text'], w: 60 }, { h: ['مستوى الأثر', 'Impact'], w: 11 }, { h: ['نقاط الأثر', 'Impact points'], w: 8 },
     { h: ['عدد المتطلبات', 'Requirements'], w: 8 }, { h: ['متطلبات مُجابة', 'Requirements answered'], w: 8 }, { h: ['نعم', 'Yes'], w: 6 }, { h: ['جزئي', 'Partial'], w: 6 }, { h: ['لا', 'No'], w: 6 }, { h: ['لا ينطبق', 'N/A'], w: 7 },
-    { h: ['نتيجة الكود', 'Code score'], w: 9, fmt: NUM }, { h: ['النقاط المرجحة', 'Weighted points'], w: 9, fmt: NUM }, { h: ['مكتمل', 'Complete'], w: 8 }, { h: ['حالة الكود', 'State'], w: 12 }, { h: ['يُحتسب رسمياً', 'Counts officially'], w: 9 },
+    { h: ['نتيجة الكود', 'Code score'], w: 9, fmt: NUM }, { h: ['نقاط الكود المحققة', 'Code points earned'], w: 9, fmt: NUM }, { h: ['مكتمل', 'Complete'], w: 8 }, { h: ['حالة الكود', 'State'], w: 12 }, { h: ['يُحتسب رسمياً', 'Counts officially'], w: 9 },
     { h: ['المقيّم (كاتب الإجابة)', 'Evaluator (answer author)'], w: 20 }, { h: ['معرّف المقيّم', 'Evaluator ID'], w: 16 }, { h: ['المُسند إليه', 'Assignee'], w: 20 }, { h: ['معرّف المُسند إليه', 'Assignee ID'], w: 16 }, { h: ['المشاريع المرتبطة', 'Linked projects'], w: 34 }, { h: ['المشروع الرئيسي', 'Primary project'], w: 26 }, { h: ['مالك المشروع', 'Project owner'], w: 18 }, { h: ['الإدارة المسؤولة', 'Responsible department'], w: 24 }, { h: ['إدارات مساندة', 'Supporting departments'], w: 24 },
     { h: ['عدد الأدلة (الكود)', 'Evidence count (code)'], w: 8 }, { h: ['تم التحقق من الأدلة', 'Evidence verified'], w: 9 }, { h: ['علامات توضيح', 'Clarification flags'], w: 9 }, { h: ['توضيحات بلا رد', 'Open clarifications'], w: 9 },
     { h: ['آخر تحديث', 'Updated at'], w: 17, fmt: DATE }, { h: ['تاريخ الإرسال', 'Submitted at'], w: 17, fmt: DATE }, { h: ['تاريخ المراجعة', 'Reviewed at'], w: 17, fmt: DATE }, { h: ['المراجع', 'Reviewer'], w: 18 }, { h: ['تعليق المراجع', 'Reviewer comment'], w: 30 },
@@ -144,7 +144,7 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
   ], facts.map(f => { const sb = subById.get(f.c.sub)!, pl = pillarById.get(f.c.pillar)!
     return [cycleId, order.get(f.c.id), Number(pl.id), nm(pl), sb.id, nm(sb), f.c.id, f.c.pdf_id, desc(f.c), L(IMP_T, f.imp), f.w,
       f.c.requirements.length, f.answered, f.cnt.yes, f.cnt.partial, f.cnt.no, f.cnt.na,
-      f.score === null ? null : Math.round(f.score * 10) / 10, f.score === null ? null : Math.round(f.score * f.w * 10) / 10, YN(f.complete), L(STATE_T, f.e.state), YN(f.e.state === 'approved'),
+      f.score === null ? null : Math.round(f.score * 10) / 10, f.score === null ? null : Math.round(f.score * f.w / 10) / 10, YN(f.complete), L(STATE_T, f.e.state), YN(f.e.state === 'approved'),
       uname(f.e.userId), f.e.userId || '', uname(f.assignee) || H('غير مُسند', 'Unassigned'), f.assignee || '', f.links.map(pname).join(' | '), pname(f.primary), uname(f.owner), dname(f.dept), f.supports.map(dname).filter(Boolean).join(' | '),
       f.evid, YN(!!f.review?.evidenceVerified), f.clar, f.openClar,
       iso(f.a?.updatedAt), iso(f.a?.submittedAt), iso(f.review?.reviewedAt), uname(f.review?.reviewedBy), f.review?.comment || '',
@@ -152,7 +152,7 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
 
   /* ---------- 3. Requirements (one row per requirement) ---------- */
   table(['المتطلبات', 'Requirements'], 'Requirements', [
-    { h: ['الدورة', 'Cycle'], w: 10 }, { h: ['الترتيب', 'Order'], w: 6 }, { h: ['رقم المحور', 'Pillar #'], w: 7 }, { h: ['المحور', 'Pillar'], w: 24 }, { h: ['رقم المحور الفرعي', 'Sub-pillar #'], w: 8 }, { h: ['المحور الفرعي', 'Sub-pillar'], w: 26 }, { h: ['الكود', 'Code ID'], w: 9 }, { h: ['نص الكود', 'Code text'], w: 50 }, { h: ['مستوى الأثر', 'Impact'], w: 11 }, { h: ['وزن الأثر', 'Impact weight'], w: 7 },
+    { h: ['الدورة', 'Cycle'], w: 10 }, { h: ['الترتيب', 'Order'], w: 6 }, { h: ['رقم المحور', 'Pillar #'], w: 7 }, { h: ['المحور', 'Pillar'], w: 24 }, { h: ['رقم المحور الفرعي', 'Sub-pillar #'], w: 8 }, { h: ['المحور الفرعي', 'Sub-pillar'], w: 26 }, { h: ['الكود', 'Code ID'], w: 9 }, { h: ['نص الكود', 'Code text'], w: 50 }, { h: ['مستوى الأثر', 'Impact'], w: 11 }, { h: ['نقاط الأثر', 'Impact points'], w: 7 },
     { h: ['رقم المتطلب', 'Req #'], w: 6 }, { h: ['المتطلب', 'Requirement'], w: 50 }, { h: ['معيار الرصد', 'Monitoring criterion'], w: 45 },
     { h: ['التقييم', 'Evaluation'], w: 12 }, { h: ['رمز التقييم', 'Evaluation code'], w: 9 }, { h: ['الدرجة', 'Score'], w: 7 }, { h: ['مبرر عدم الانطباق', 'N/A justification'], w: 30 },
     { h: ['عدد الأدلة (المتطلب)', 'Evidence count (requirement)'], w: 8 }, { h: ['الأدلة', 'Evidence'], w: 40 }, { h: ['وثيقة منظِّمة', 'Governing document'], w: 10 }, { h: ['إثبات التنفيذ', 'Proof of execution'], w: 10 }, { h: ['مراقبة الجودة', 'Quality monitoring'], w: 10 }, { h: ['ملاحظة', 'Note'], w: 30 }, { h: ['مشروع المتطلب', 'Requirement project'], w: 26 }, { h: ['معرّف المشروع', 'Project ID'], w: 9 }, { h: ['الخدمة', 'Service'], w: 18 },
@@ -210,7 +210,7 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
       return [cycleId, sx?.rank ?? null, uname(u.id), u.id, L(ROLE_T, u.role), cfg.projects.filter(p => p.active && p.ownerId === u.id).length, mine.length, sx?.answered ?? mine.filter(f => f.answered === f.c.requirements.length).length, sx?.approved ?? 0, sx ? sx.approvedPct / 100 : null, sx?.score === null || sx?.score === undefined ? null : sx.score / 100, sx ? Math.round(sx.points * 10) / 10 : null, mine.reduce((n, f) => n + f.clar, 0)] }).sort((a, b) => (Number(a[1]) || 99) - (Number(b[1]) || 99)))
 
   /* ---------- 9. Gaps ---------- */
-  table(['الفجوات', 'Gaps'], 'Gaps', [CY, { h: ['الترتيب', 'Order'], w: 6 }, { h: ['رقم المحور', 'Pillar #'], w: 7 }, { h: ['المحور', 'Pillar'], w: 24 }, { h: ['الكود', 'Code ID'], w: 9 }, { h: ['نص الكود', 'Code text'], w: 55 }, { h: ['مستوى الأثر', 'Impact'], w: 11 }, { h: ['وزن الأثر', 'Weight'], w: 7 }, { h: ['نتيجة الكود', 'Code score'], w: 9, fmt: NUM }, { h: ['الفجوة المرجحة', 'Weighted gap'], w: 9, fmt: NUM }, { h: ['المتطلبات غير المستوفاة', 'Unmet requirements'], w: 60 }, { h: ['المشروع الرئيسي', 'Primary project'], w: 24 }, { h: ['المُسند إليه', 'Assignee'], w: 18 }, { h: ['حالة الكود', 'State'], w: 12 }, { h: ['يُحتسب رسمياً', 'Counts officially'], w: 9 }],
+  table(['الفجوات', 'Gaps'], 'Gaps', [CY, { h: ['الترتيب', 'Order'], w: 6 }, { h: ['رقم المحور', 'Pillar #'], w: 7 }, { h: ['المحور', 'Pillar'], w: 24 }, { h: ['الكود', 'Code ID'], w: 9 }, { h: ['نص الكود', 'Code text'], w: 55 }, { h: ['مستوى الأثر', 'Impact'], w: 11 }, { h: ['نقاط الأثر', 'Impact points'], w: 7 }, { h: ['نتيجة الكود', 'Code score'], w: 9, fmt: NUM }, { h: ['الفجوة المرجحة', 'Weighted gap'], w: 9, fmt: NUM }, { h: ['المتطلبات غير المستوفاة', 'Unmet requirements'], w: 60 }, { h: ['المشروع الرئيسي', 'Primary project'], w: 24 }, { h: ['المُسند إليه', 'Assignee'], w: 18 }, { h: ['حالة الكود', 'State'], w: 12 }, { h: ['يُحتسب رسمياً', 'Counts officially'], w: 9 }],
     facts.filter(f => f.score !== null && f.score < 100 && (f.complete || f.e.state === 'approved')).sort((a, b) => (b.w - a.w) || (a.score! - b.score!)).map(f => [cycleId, order.get(f.c.id), Number(f.c.pillar), nm(pillarById.get(f.c.pillar)!), f.c.id, desc(f.c), L(IMP_T, f.imp), f.w, Math.round(f.score! * 10) / 10, Math.round((100 - f.score!) * f.w * 10) / 10,
       f.c.requirements.filter(r => { const s0 = f.a?.items[String(r.n)]?.status; return s0 === 'no' || s0 === 'partial' }).map(r => `${r.n}. ${txt(r)} (${L(STATUS_T, f.a!.items[String(r.n)].status)})`).join('\n'), pname(f.primary), uname(f.assignee) || H('غير مُسند', 'Unassigned'), L(STATE_T, f.e.state), YN(f.e.state === 'approved')]))
 
@@ -245,7 +245,7 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
     [H('عام', 'General'), H('الإدارة المسؤولة', 'Responsible department'), H('الوحدة التنظيمية المسؤولة عن الكود وفق الهيكل التنظيمي (قرار 18 لسنة 2023)، أو اختيار مالك الكود إن عدّلها. على مستوى المتطلب تُورَّث من الكود ما لم يحددها المالك.', 'Organisational unit responsible for the code per the structure decision 18/2023, or the owner\'s own choice when adjusted. At requirement level it is inherited from the code unless the owner sets one.')],
     [H('عام', 'General'), H('الترتيب', 'Order'), H('رقم تسلسلي للكود بترتيب المستند (1.9 قبل 1.10)؛ استخدمه للفرز بدل معرّف الكود النصي.', 'Sequential number of the code in document order (1.9 before 1.10); sort by it instead of the text ID.')],
     [H('عام', 'General'), H('المُسند إليه / المقيّم', 'Assignee / Evaluator'), H('المُسند إليه هو المسؤول عن الكود في الدورة؛ المقيّم هو من كتب الإجابة المعتمدة (عادة الشخص نفسه).', 'Assignee owns the code in this cycle; Evaluator wrote the effective answer (usually the same person).')],
-    [H('الأكواد', 'Codes'), H('النقاط المرجحة', 'Weighted points'), H('نتيجة الكود × وزن الأثر. مجموعها ÷ مجموع الأوزان = الامتثال المرجح.', 'Code score × impact weight. Sum ÷ sum of weights = weighted compliance.')],
+    [H('الأكواد', 'Codes'), H('نقاط الكود المحققة', 'Code points earned'), H('نتيجة الكود × نقاط أثره (كود عالي الأثر نتيجته 50% = 15 من 30). مجموعها ÷ مجموع نقاط الأكواد = الامتثال.', 'Code score × its impact points (a high-impact code scoring 50% = 15 of 30). Their sum ÷ the sum of the codes\' points = compliance.')],
     [H('الأكواد', 'Codes'), H('يُحتسب رسمياً', 'Counts officially'), H('نعم فقط للأكواد المعتمدة من المراجع. الأرقام الرسمية تُحسب من هذه الأكواد.', 'Yes only for reviewer-approved codes. Official numbers use these codes only.')],
     [H('الأكواد', 'Codes'), H('المقيّم / المُسند إليه', 'Evaluator / Assignee'), H('المقيّم هو من كتب الإجابة المعتمدة؛ المُسند إليه هو المسؤول الحالي عن الكود في الدورة.', 'Evaluator wrote the effective answer; Assignee is who currently owns the code in this cycle.')],
     [H('الأدلة', 'Evidence'), H('الرابط', 'Link'), H('رابط المجلد أو الملف على المجلد المشترك (الأدلة \\ رقم المحور \\ رقم الكود). الملفات نفسها تبقى على المجلد المشترك ولا تُرفع إلى الأداة.', 'Link to the folder or file on the shared drive (Evidence \\ pillar \\ code). The files themselves stay on the shared drive and are not uploaded to the tool.')],

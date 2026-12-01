@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useApp } from '../store/state'
-import { master, effective, effectiveImpact, codeScore, isComplete, fulfilRows, rollup } from '../store/scoring'
+import { master, effective, effectiveImpact, codeScore, codePoints, isComplete, fulfilRows, rollup } from '../store/scoring'
 import type { Code, Impact } from '../types'
 import { InfoTip } from './ui'
 
@@ -18,25 +18,24 @@ export type CalcKey =
 export function Calc({ k, codes, approvedOnly = false, live, now, className, children }: { k: CalcKey; /** the codes the figure covers; the whole Code when omitted */ codes?: Code[]; /** the page's "approved only" switch */ approvedOnly?: boolean;
   /** the page's own working, for figures only it can work out */ live?: ReactNode | (() => ReactNode); now?: ReactNode; className?: string; /** when given, the figure itself opens the note */ children?: ReactNode }) {
   const { lang, snap, t, cycleId } = useApp(); const L = (ar: string, en: string) => lang === 'ar' ? ar : en
-  const st = snap!.config.settings; const S = st.scores, W = st.weights, P = st.points || { high: 30, medium: 20, low: 10 }
+  const st = snap!.config.settings; const S = st.scores, P = st.points || { high: 30, medium: 20, low: 10, none: 20 }
   const N = master.codes.length
   /* numbers used by the worked examples, derived from the settings */
   const csEx = (S.yes + S.yes + S.partial) / 3                                   // code score example: yes, yes, partial, N/A
-  const ovNum = 100 * W.high + 50 * W.medium, ovDen = W.high + W.medium + W.low   // overall example: A high 100 approved, B medium 50 approved, C low not approved
+  const ovNum = P.high + P.medium / 2, ovDen = P.high + P.medium + P.low        // overall example: A high 100% approved, B medium 50% approved, C low not approved
   const fEarn = P.high + P.high / 2, fPos = P.high * 3                            // fulfilment example: one high-impact code, yes / partial / no
   type Note = { title: string; what: string; how: string; ex: ReactNode }
   const notes: Record<CalcKey, Note> = {
     overall: { title: t('overallCompliance'),
-      what: L(`مدى امتثال الهيئة للكود كله (${N} كودًا)، وليس فقط لما أُنجز حتى الآن.`, `How compliant the entity is with the whole Code (${N} codes), not only with what has been done so far.`),
-      how: L('مجموع (نتيجة الكود × وزن أثره) ÷ مجموع أوزان كل الأكواد. الكود المعتمد يدخل بنتيجته، وغير المعتمد يدخل بصفر.', 'Sum of (code score × its impact weight) ÷ the sum of the weights of all codes. An approved code counts with its score; a code not yet approved counts as zero.'),
-      ex: <>{L(`ثلاثة أكواد: «أ» أثره عالٍ (وزن ${W.high}) معتمد ونتيجته 100%، «ب» أثره متوسط (وزن ${W.medium}) معتمد ونتيجته 50%، «ج» أثره منخفض (وزن ${W.low}) لم يُعتمد بعد فيُحسب 0.`, `Three codes: A is high impact (weight ${W.high}), approved, scoring 100%; B is medium (weight ${W.medium}), approved, scoring 50%; C is low (weight ${W.low}), not approved yet, so it counts as 0.`)}
-        <bdi dir="ltr" className="calc">(100×{W.high} + 50×{W.medium} + 0×{W.low}) ÷ ({W.high}+{W.medium}+{W.low}) = {ovNum} ÷ {ovDen} = {Math.round(ovNum / ovDen)}%</bdi></> },
+      what: L(`مدى امتثال الهيئة للكود كله (${N} كودًا)، محسوبًا بالنقاط، وليس فقط لما أُنجز حتى الآن.`, `How compliant the entity is with the whole Code (${N} codes), counted in points, not only with what has been done so far.`),
+      how: L(`عاملان: (1) نقاط الكود حسب أثره: عالي ${P.high}، متوسط ${P.medium}، منخفض ${P.low}. (2) نتيجة الكود من إجاباته: نعم ${S.yes}%، جزئي ${S.partial}%، لا ${S.no}%. الكود يكسب نتيجته × نقاطه بعد اعتماده، وغير المعتمد يكسب صفرًا. الامتثال الكلي = مجموع النقاط المحققة ÷ مجموع نقاط كل الأكواد.`, `Two factors: (1) the code's points by impact: High ${P.high}, Medium ${P.medium}, Low ${P.low}. (2) the code's score from its answers: Yes ${S.yes}%, Partial ${S.partial}%, No ${S.no}%. A code earns its score × its points once approved; a code not yet approved earns zero. Overall compliance = points earned ÷ the points of all codes.`),
+      ex: <>{L(`ثلاثة أكواد: «أ» عالي الأثر (${P.high} نقطة) معتمد ونتيجته 100%، «ب» متوسط (${P.medium} نقطة) معتمد ونتيجته 50%، «ج» منخفض (${P.low} نقاط) لم يُعتمد بعد.`, `Three codes: A is high impact (${P.high} points), approved, scoring 100%; B is medium (${P.medium} points), approved, scoring 50%; C is low (${P.low} points), not approved yet.`)}
+        <bdi dir="ltr" className="calc">(100%×{P.high} + 50%×{P.medium} + 0×{P.low}) ÷ ({P.high}+{P.medium}+{P.low}) = {ovNum} ÷ {ovDen} = {Math.round(ovNum / ovDen * 100)}%</bdi></> },
     assessed: { title: t('evaluatedScore'),
       what: L('مستوى الامتثال في الأكواد التي تم تقييمها فقط، دون احتساب ما لم يُقيَّم بعد.', 'The compliance level of the codes that have been assessed, leaving out what is not assessed yet.'),
-      how: L('نفس معادلة الامتثال الكلي، لكن على الأكواد المقيّمة فقط (المكتملة الإجابة، أو المعتمدة فقط حسب المفتاح أعلى الصفحة).', 'The same formula as overall compliance, but over the assessed codes only (fully answered, or approved only, following the switch at the top of the page).'),
-      ex: <>{L(`نفس المثال دون الكود «ج» لأنه لم يُقيَّم:`, `The same example without code C, because it is not assessed:`)}
-        <bdi dir="ltr" className="calc">(100×{W.high} + 50×{W.medium}) ÷ ({W.high}+{W.medium}) = {ovNum} ÷ {W.high + W.medium} = {Math.round(ovNum / (W.high + W.medium))}%</bdi>
-        {L(`لذلك يكون هذا الرقم دائمًا أعلى من الامتثال الكلي أو مساويًا له.`, `So this figure is always equal to or higher than overall compliance.`)}</> },
+      how: L(`نفس طريقة الامتثال الكلي بالنقاط (عالي ${P.high}، متوسط ${P.medium}، منخفض ${P.low})، لكن على الأكواد المقيّمة فقط: النقاط المحققة ÷ نقاط الأكواد المقيّمة.`, `The same points method as overall compliance (High ${P.high}, Medium ${P.medium}, Low ${P.low}), but over the assessed codes only: points earned ÷ the points of the assessed codes.`),
+      ex: <>{L(`كودان مقيّمان: عالي الأثر (${P.high} نقطة) نتيجته 100%، ومتوسط (${P.medium} نقطة) نتيجته 50%.`, `Two assessed codes: high impact (${P.high} points) scoring 100% and medium (${P.medium} points) scoring 50%.`)}
+        <bdi dir="ltr" className="calc">(100%×{P.high} + 50%×{P.medium}) ÷ ({P.high}+{P.medium}) = {ovNum} ÷ {P.high + P.medium} = {Math.round(ovNum / (P.high + P.medium) * 100)}%</bdi></> },
     codeScore: { title: L('نتيجة الكود', 'Code score'),
       what: L('مدى استيفاء الكود الواحد، من 0% إلى 100%.', 'How far a single code is met, from 0% to 100%.'),
       how: L(`متوسط درجات متطلباته: نعم = ${S.yes}، جزئي = ${S.partial}، لا = ${S.no}. المتطلب «لا ينطبق» يُستبعد من المتوسط.`, `The average of its requirement scores: Yes = ${S.yes}, Partial = ${S.partial}, No = ${S.no}. A "Not applicable" requirement is left out of the average.`),
@@ -128,20 +127,20 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, chi
       ex: <>{L(`إدارة عليها 74 كودًا.`, `A department has 74 codes.`)}<bdi dir="ltr" className="calc">74 ÷ {N} = {Math.round(74 / N * 100)}%</bdi></> },
     tiles: { title: L('أرقام البطاقات', 'The numbers on the cards'),
       what: L('كل بطاقة تعرض ثلاثة أرقام لأكوادها: المعتمد من الإجمالي، شريط نسبة الاعتماد، ونتيجة الامتثال لما تم تقييمه.', 'Each card shows three numbers for its codes: approved out of the total, a bar of the approval share, and the compliance score of what was assessed.'),
-      how: L('المعتمد = الأكواد المعتمدة / أكواد البطاقة. النسبة الملوّنة = نتيجة الامتثال المرجّحة بالأثر على الأكواد المكتملة الإجابة فقط.', 'Approved = approved codes / the card\'s codes. The coloured percentage = the impact-weighted compliance score over fully answered codes only.'),
+      how: L('المعتمد = الأكواد المعتمدة / أكواد البطاقة. النسبة الملوّنة = نتيجة الامتثال المحسوبة بنقاط الأثر على الأكواد المكتملة الإجابة فقط.', 'Approved = approved codes / the card\'s codes. The coloured percentage = the counted in impact points compliance score over fully answered codes only.'),
       ex: <>{L(`محور فيه 54 كودًا، اعتُمد منها 12، فيُكتب «12/54» ويمتلئ الشريط بنسبة:`, `A pillar has 54 codes and 12 are approved, so it reads "12/54" and the bar fills to:`)}<bdi dir="ltr" className="calc">12 ÷ 54 = 22%</bdi>{L('وإذا كانت نتيجة أكواده المكتملة 80% فتظهر «80%» بجانبه.', 'And if its completed codes score 80%, "80%" is shown beside it.')}</> },
     heat: { title: L('خريطة المحاور الفرعية', 'Sub-pillar heat map'),
       what: L('نتيجة الامتثال لكل محور فرعي. اللون يبيّن المستوى بنظرة واحدة.', 'The compliance score of each sub-pillar. The colour shows the level at a glance.'),
-      how: L('لكل محور فرعي: نتيجة ما تم تقييمه من أكواده (مرجّحة بالأثر). أخضر 80% فأكثر، أصفر 50–79%، أحمر أقل من 50%، ورمادي لم يُقيَّم بعد.', 'For each sub-pillar: the score of its assessed codes (impact-weighted). Green 80%+, amber 50–79%, red below 50%, grey not assessed yet.'),
-      ex: <>{L(`محور فرعي فيه كودان مقيّمان: عالي الأثر (وزن ${W.high}) نتيجته 100%، ومنخفض (وزن ${W.low}) نتيجته 0%.`, `A sub-pillar has two assessed codes: high impact (weight ${W.high}) scoring 100% and low (weight ${W.low}) scoring 0%.`)}<bdi dir="ltr" className="calc">(100×{W.high} + 0×{W.low}) ÷ ({W.high}+{W.low}) = {Math.round(100 * W.high / (W.high + W.low))}%</bdi></> },
+      how: L('لكل محور فرعي: نتيجة ما تم تقييمه من أكواده (محسوبة بنقاط الأثر). أخضر 80% فأكثر، أصفر 50–79%، أحمر أقل من 50%، ورمادي لم يُقيَّم بعد.', 'For each sub-pillar: the score of its assessed codes (counted in impact points). Green 80%+, amber 50–79%, red below 50%, grey not assessed yet.'),
+      ex: <>{L(`محور فرعي فيه كودان مقيّمان: عالي الأثر (${P.high} نقطة) نتيجته 100%، ومنخفض (${P.low} نقاط) نتيجته 0%.`, `A sub-pillar has two assessed codes: high impact (${P.high} points) scoring 100% and low (${P.low} points) scoring 0%.`)}<bdi dir="ltr" className="calc">(100%×{P.high} + 0×{P.low}) ÷ ({P.high}+{P.low}) = {Math.round(100 * P.high / (P.high + P.low))}%</bdi></> },
     trend: { title: L('الاتجاه عبر الدورات', 'Trend across cycles'),
       what: L('كيف تغيّرت الجاهزية والامتثال من دورة إلى أخرى.', 'How readiness and compliance changed from one cycle to the next.'),
-      how: L('لكل دورة مغلقة وللدورة الحالية: الجاهزية = المعتمد ÷ كل الأكواد، والامتثال = نتيجة الأكواد المعتمدة مرجّحة بالأثر.', 'For each closed cycle and the current one: readiness = approved ÷ all codes, and compliance = the impact-weighted score of approved codes.'),
+      how: L('لكل دورة مغلقة وللدورة الحالية: الجاهزية = المعتمد ÷ كل الأكواد، والامتثال = نتيجة الأكواد المعتمدة محسوبة بنقاط الأثر.', 'For each closed cycle and the current one: readiness = approved ÷ all codes, and compliance = the counted in impact points score of approved codes.'),
       ex: <>{L(`الدورة الأولى: اعتُمد 111 من ${N}. الدورة الثانية: اعتُمد 200.`, `First cycle: 111 of ${N} approved. Second cycle: 200 approved.`)}<bdi dir="ltr" className="calc">{Math.round(111 / N * 100)}% → {Math.round(200 / N * 100)}%</bdi></> },
     byProject: { title: L('النتيجة حسب المشروع', 'Score by project'),
       what: L('نتيجة الامتثال للأكواد المرتبطة بكل مشروع.', 'The compliance score of the codes linked to each project.'),
-      how: L('نتيجة ما تم تقييمه من أكواد المشروع، مرجّحة بالأثر. الكود المرتبط بأكثر من مشروع يُحسب في كل واحد منها.', 'The score of the project\'s assessed codes, impact-weighted. A code linked to several projects counts in each.'),
-      ex: <>{L(`مشروع له كودان مقيّمان: عالي الأثر نتيجته 100% ومتوسط نتيجته 50%.`, `A project has two assessed codes: high impact scoring 100% and medium scoring 50%.`)}<bdi dir="ltr" className="calc">(100×{W.high} + 50×{W.medium}) ÷ ({W.high}+{W.medium}) = {Math.round(ovNum / (W.high + W.medium))}%</bdi></> },
+      how: L('نتيجة ما تم تقييمه من أكواد المشروع، محسوبة بنقاط الأثر. الكود المرتبط بأكثر من مشروع يُحسب في كل واحد منها.', 'The score of the project\'s assessed codes, counted in impact points. A code linked to several projects counts in each.'),
+      ex: <>{L(`مشروع له كودان مقيّمان: عالي الأثر نتيجته 100% ومتوسط نتيجته 50%.`, `A project has two assessed codes: high impact scoring 100% and medium scoring 50%.`)}<bdi dir="ltr" className="calc">(100%×{P.high} + 50%×{P.medium}) ÷ ({P.high}+{P.medium}) = {Math.round(ovNum / (P.high + P.medium) * 100)}%</bdi></> },
     evCoverage: { title: t('evidenceCoverage'),
       what: L('نسبة المتطلبات المُجابة التي أُرفق لها دليل.', 'The share of answered requirements that have evidence attached.'),
       how: L('المتطلبات المُجابة التي لها دليل ÷ كل المتطلبات المُجابة («لا ينطبق» خارج الحساب).', 'Answered requirements with evidence ÷ all answered requirements (Not applicable is left out).'),
@@ -167,19 +166,22 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, chi
   const IMP: [Impact | 'none', string][] = [['high', t('high')], ['medium', t('medium')], ['low', t('low')], ['none', L('غير محدد', 'Unspecified')]]
   const Eq = ({ children: c, res }: { children: ReactNode; res?: boolean }) => <bdi dir="ltr" className={`calc ${res ? 'res' : ''}`}>{c}</bdi>
   const none = (msg: string) => <ul><li>{msg}</li></ul>
-  const facts = () => cs.map(c => { const e = effective(snap!, cy, c.id); const imp = effectiveImpact(c, cfg) as Impact | 'none'; return { c, e, imp, w: W[imp], s: codeScore(e.answer, c, cfg) } })
+  const facts = () => cs.map(c => { const e = effective(snap!, cy, c.id); const imp = effectiveImpact(c, cfg) as Impact | 'none'; return { c, e, imp, w: codePoints(cfg, imp), s: codeScore(e.answer, c, cfg) } })
   const states = () => { const m = { approved: 0, submitted: 0, returned: 0, draft: 0, none: 0 }; for (const c of cs) m[effective(snap!, cy, c.id).state]++; return m }
-  /* weighted score: Σ(score × weight) ÷ Σ(weight), shown per impact level. `zeroRest`: codes outside `take` count as zero (overall); otherwise they are left out (assessed). */
+  /* compliance in points: every code is worth its impact points and earns score × points. Shown per impact level, with one real code as the pattern.
+     `zeroRest`: codes outside `take` earn zero but still count in the possible points (overall); otherwise they are left out (assessed). */
   const weighted = (take: (f: ReturnType<typeof facts>[number]) => boolean, zeroRest: boolean) => {
-    const F = facts(); const rowsI = IMP.map(([imp, label]) => { const g = F.filter(f => f.imp === imp); const inn = g.filter(f => take(f) && f.s !== null); const base = zeroRest ? g.filter(f => !take(f) || f.s !== null) : inn
-      return { label, w: W[imp], n: base.length, k: inn.length, sum: inn.reduce((a, f) => a + (f.s as number), 0) } }).filter(r => r.n > 0 || r.k > 0)
-    const top = rowsI.reduce((a, r) => a + r.sum * r.w, 0), bot = rowsI.reduce((a, r) => a + r.n * r.w, 0)
+    const F = facts(); const rowsI = IMP.map(([imp, label]) => { const g = F.filter(f => f.imp === imp); const inn = g.filter(f => take(f) && f.s !== null); const base = zeroRest ? g.filter(f => !take(f) || f.s !== null) : inn; const pts = codePoints(cfg, imp)
+      return { label, pts, n: base.length, k: inn.length, earned: inn.reduce((a, f) => a + (f.s as number) / 100 * pts, 0), possible: base.length * pts } }).filter(r => r.n > 0 || r.k > 0)
+    const top = rowsI.reduce((a, r) => a + r.earned, 0), bot = rowsI.reduce((a, r) => a + r.possible, 0)
     if (!bot) return none(L('لا توجد أكواد تدخل في هذا الحساب بعد.', 'No codes enter this calculation yet.'))
-    return <><table><thead><tr><th>{t('impact')}</th><th>{L('الوزن', 'Weight')}</th><th>{zeroRest ? L('كل الأكواد', 'All codes') : L('أكواد مقيّمة', 'Assessed')}</th>{zeroRest && <th>{t('approved')}</th>}<th>{L('مجموع نتائجها', 'Sum of scores')}</th></tr></thead>
-      <tbody>{rowsI.map(r => <tr key={r.label}><td>{r.label}</td><td className="num">{r.w}</td><td className="num">{r.n}</td>{zeroRest && <td className="num">{r.k}</td>}<td className="num">{num(r.sum)}</td></tr>)}</tbody></table>
-      <ul><li>{L('مجموع (النتائج × الوزن):', 'Sum of (scores × weight):')}</li></ul><Eq>{rowsI.map(r => `${num(r.sum)}×${r.w}`).join(' + ')} = {num(top)}</Eq>
-      <ul><li>{zeroRest ? L('مجموع أوزان كل الأكواد (عدد الأكواد × الوزن)، كل كود من 100:', 'Sum of the weights of all codes (codes × weight), each code out of 100:') : L('مجموع أوزان الأكواد المقيّمة (العدد × الوزن)، كل كود من 100:', 'Sum of the weights of the assessed codes (count × weight), each code out of 100:')}</li></ul><Eq>{rowsI.map(r => `${r.n}×${r.w}`).join(' + ')} = {num(bot)}</Eq>
-      <Eq res>{num(top)} ÷ {num(bot)} = {pct(top, bot * 100)}</Eq></> }
+    const inAll = F.filter(f => take(f) && f.s !== null); const one = inAll.find(f => (f.s as number) > 0 && (f.s as number) < 100) || inAll[0]
+    return <><table><thead><tr><th>{t('impact')}</th><th>{L('نقاط الكود', 'Points per code')}</th><th>{zeroRest ? L('كل الأكواد', 'All codes') : L('أكواد مقيّمة', 'Assessed')}</th>{zeroRest && <th>{t('approved')}</th>}<th>{L('النقاط المحققة', 'Points earned')}</th><th>{L('النقاط الممكنة', 'Points possible')}</th></tr></thead>
+      <tbody>{rowsI.map(r => <tr key={r.label}><td>{r.label}</td><td className="num">{r.pts}</td><td className="num">{r.n}</td>{zeroRest && <td className="num">{r.k}</td>}<td className="num">{num(r.earned)}</td><td className="num">{num(r.possible)}</td></tr>)}</tbody></table>
+      {one && <><ul><li>{L('كل كود يكسب نتيجته × نقاطه. مثلًا الكود', 'Each code earns its score × its points. For instance code')} <b className="num">{one.c.id}</b> ({IMP.find(x => x[0] === one.imp)![1]}{L('، نتيجته', ', scoring')} <span className="num">{num(one.s as number)}%</span>):</li></ul><Eq>{num(one.s as number)}% × {one.w} = {num((one.s as number) / 100 * one.w)}</Eq></>}
+      <ul><li>{L('مجموع النقاط المحققة:', 'Total points earned:')}</li></ul><Eq>{rowsI.map(r => num(r.earned)).join(' + ')} = {num(top)}</Eq>
+      <ul><li>{zeroRest ? L('مجموع نقاط كل الأكواد (العدد × النقاط):', 'Total points of all codes (count × points):') : L('مجموع نقاط الأكواد المقيّمة (العدد × النقاط):', 'Total points of the assessed codes (count × points):')}</li></ul><Eq>{rowsI.map(r => `${r.n}×${r.pts}`).join(' + ')} = {num(bot)}</Eq>
+      <Eq res>{num(top)} ÷ {num(bot)} = {pct(top, bot)}</Eq></> }
   /* points: Σ earned ÷ Σ possible, shown per points value of a requirement */
   const points = (ao: boolean, answeredOnly: boolean) => { const R = fulfilRows(snap!, cy, ao, cs).filter(r => r.counted && (!answeredOnly || r.status))
     const vals = [...new Set(R.map(r => r.pts))].sort((a, b) => b - a); const g = vals.map(v => { const x = R.filter(r => r.pts === v); const y = x.filter(r => r.status === 'yes').length, pa = x.filter(r => r.status === 'partial').length; return { v, n: x.length, y, pa, z: x.length - y - pa } })

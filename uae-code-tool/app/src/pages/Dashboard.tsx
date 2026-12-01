@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { FilterChip } from '../components/filters'
 import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
-import { master, rollup, effective, codeScore, effectiveImpact, sortIds, isComplete, departmentOf, resolveDept, clarStatus, workdaysUntil, fulfilRows, fulfilSum, assigneeOf, evPartsPending, type FulfilRow } from '../store/scoring'
+import { master, rollup, codePoints, effective, codeScore, effectiveImpact, sortIds, isComplete, departmentOf, resolveDept, clarStatus, workdaysUntil, fulfilRows, fulfilSum, assigneeOf, evPartsPending, type FulfilRow } from '../store/scoring'
 import { pick, pickDesc } from '../i18n'
 import { ImpactPill, PageHeader, fmtPct, tone, PrintHeader, Avatar, fmtDay, Pill, CountUp, RefreshButton } from '../components/ui'
 import { Bars, Columns, Donut, Heatmap, Stacked, Trend, TipRow, STATE_COLOR, Ring } from '../components/charts'
@@ -55,7 +55,7 @@ export default function Dashboard() {
   const deptEvidence = useMemo(() => { const m = new Map<string, { with: number; without: number }>(); for (const x of codesAnswered) { const k = x.dept || '_none'; const y = m.get(k) || { with: 0, without: 0 }; if (x.hasEv) y.with++; else y.without++; m.set(k, y) }
     return [...m.entries()].map(([k, y]) => ({ key: k, label: deptName2(k === '_none' ? null : k), text: deptName2(k === '_none' ? null : k), values: { with: y.with, without: y.without } })).sort((a, b) => (b.values.with + b.values.without) - (a.values.with + a.values.without)) }, [codesAnswered, cfg, lang]) // eslint-disable-line react-hooks/exhaustive-deps
   const gaps = useMemo(() => master.codes.map(c => ({ c, e: effective(snap!, cy, c.id) })).map(x => ({ ...x, s: codeScore(x.e.answer, x.c, cfg) })).filter(x => x.s !== null && x.s < 100 && (approvedOnly ? x.e.state === 'approved' : isComplete(x.e.answer, x.c)))
-    .sort((a, b) => { const w = cfg.settings.weights; return (w[effectiveImpact(b.c, cfg)] - w[effectiveImpact(a.c, cfg)]) || (a.s! - b.s!) || sortIds(a.c.id, b.c.id) }), [snap, cy, cfg, approvedOnly])
+    .sort((a, b) => { return (codePoints(cfg, effectiveImpact(b.c, cfg)) - codePoints(cfg, effectiveImpact(a.c, cfg))) || (a.s! - b.s!) || sortIds(a.c.id, b.c.id) }), [snap, cy, cfg, approvedOnly])
   const trendCycles = useMemo(() => cfg.cycles.filter(c => c.status === 'closed' || c.id === cy).sort((a, b) => a.start.localeCompare(b.start)), [cfg, cy])
   const trend = useMemo(() => trendCycles.map(c => { const r = rollup(snap!, c.id, master.codes, true); return { readiness: r.total ? r.approved / r.total * 100 : 0, score: r.score } }), [trendCycles, snap])
   const cname = (c: { name: string; name_en?: string }) => lang === 'ar' ? c.name : (c.name_en || c.name)
@@ -124,7 +124,7 @@ export default function Dashboard() {
         <div className="results-head"><div className="min-w-0"><div className="eyebrow">{t('resultsEyebrow')}</div><h2 id="res-title" className="sec-title !m-0">{t('resultsTitle')}</h2><p className="card-hint measure">{t('resultsHint')}</p></div>{cmp && <span className="pill pill-muted shrink-0"><Icon name="calendar" style={{ width: 12, height: 12 }} />{t('compareWith')}: {cmpName}</span>}</div>
         <div className="results-grid">
           <div className="hero-kpi"><Ring value={all.overall} size={136} tone="accent" sub={t('overallShort')} />
-            <div className="min-w-0"><div className="hero-label">{t('overallCompliance')}<Calc k="overall" /> {vs2(all.overall, cmpAll?.overall)}</div><div className="hero-sub">{t('overallOn')} <b className="num">{all.total}</b> {t('codesCount')}</div>
+            <div className="min-w-0"><div className="hero-label">{t('overallCompliance')}<Calc k="overall" /> {vs2(all.overall, cmpAll?.overall)}</div><div className="hero-sub">{t('pointsEarned')} <bdi dir="ltr" className="num"><b>{Math.round(all.earned).toLocaleString('en')}</b> / {Math.round(all.possible).toLocaleString('en')}</bdi></div>
               <dl className="hero-dl"><div><dt>{t('evaluatedScore')}<Calc k="assessed" approvedOnly={approvedOnly} /></dt><dd className={`num text-${tone(all.score)}-ink`}>{fmtPct(all.score)}</dd></div><div><dt>{t('codesAssessed')}</dt><dd className="num">{all.scored}</dd></div><div><dt>{t('gaps')}<Calc k="gaps" approvedOnly={approvedOnly} /></dt><dd className="num">{all.gaps}</dd></div></dl></div></div>
           <div className="hero-kpi"><Ring value={fOverall.pct} size={136} tone="info" sub={t('overallShort')} />
             <div className="min-w-0"><div className="hero-label">{t('overallFulfilment')}<Calc k="fulfil" /> {vs2(fOverall.pct, fCmp?.pct)}</div><div className="hero-sub">{t('pointsEarned')} <bdi dir="ltr" className="num"><b>{Math.round(fOverall.earned).toLocaleString('en')}</b> / {Math.round(fOverall.possible).toLocaleString('en')}</bdi></div>
