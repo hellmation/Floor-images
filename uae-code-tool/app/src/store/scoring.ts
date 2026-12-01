@@ -169,7 +169,7 @@ export function isComplete(answer: CodeAnswer | null, code: Code): boolean {
 /** The points a code is worth by its impact (High 30 · Medium 20 · Low 10 unless changed in the settings). Compliance and fulfilment both count in these points. */
 export const codePoints = (cfg: Config, imp: Impact | 'none'): number => (cfg.settings.points || { high: 30, medium: 20, low: 10, none: 20 })[imp]
 /** `overall` = points earned ÷ points of all codes; `earned` / `possible` are those two sums. A code earns its score × its points once it is approved. */
-export interface Rollup { total: number; answered: number; submitted: number; approved: number; scored: number; score: number | null; weight: number; gaps: number; clarifications: number; overall: number | null; earned: number; possible: number }
+export interface Rollup { total: number; answered: number; submitted: number; approved: number; scored: number; score: number | null; weight: number; gaps: number; clarifications: number; overall: number | null; earned: number; possible: number; /** points earned and possible over the assessed codes (what `score` is made of) */ scoredEarned: number; scoredPossible: number }
 export function rollup(snap: Snapshot, cycleId: string, codes: Code[], approvedOnly: boolean): Rollup {
   const cfg = snap.config
   let answered = 0, submitted = 0, approved = 0, scored = 0, wsum = 0, wtot = 0, gaps = 0, clar = 0, onum = 0, oden = 0
@@ -188,7 +188,7 @@ export function rollup(snap: Snapshot, cycleId: string, codes: Code[], approvedO
       if (s !== null) { const w = codePoints(cfg, effectiveImpact(c, cfg)); wsum += s * w; wtot += w; scored++; if (s < 100) gaps++ }
     }
   }
-  return { total: codes.length, answered, submitted, approved, scored, score: wtot ? wsum / wtot : null, weight: wtot, gaps, clarifications: clar, overall: oden ? onum / oden : null, earned: onum / 100, possible: oden }
+  return { total: codes.length, answered, submitted, approved, scored, score: wtot ? wsum / wtot : null, weight: wtot, gaps, clarifications: clar, overall: oden ? onum / oden : null, earned: onum / 100, possible: oden, scoredEarned: wsum / 100, scoredPossible: wtot }
 }
 
 export interface Standing { userId: string; rank: number; points: number; approvedPct: number; score: number | null; total: number; approved: number; answered: number }

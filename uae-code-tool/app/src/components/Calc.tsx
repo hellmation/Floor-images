@@ -15,8 +15,8 @@ export type CalcKey =
   | 'stDone' | 'stProgress' | 'stPending' | 'reqAnswers' | 'pctOfCodes' | 'daysLeft' | 'pace' | 'progress' | 'evQuestions'
   | 'points' | 'approvalRate' | 'share' | 'tiles' | 'heat' | 'trend' | 'byProject' | 'evCoverage' | 'evVerdict' | 'evFolders' | 'myProgress' | 'answerMix' | 'fulfilPct'
 
-export function Calc({ k, codes, approvedOnly = false, live, now, className, children }: { k: CalcKey; /** the codes the figure covers; the whole Code when omitted */ codes?: Code[]; /** the page's "approved only" switch */ approvedOnly?: boolean;
-  /** the page's own working, for figures only it can work out */ live?: ReactNode | (() => ReactNode); now?: ReactNode; className?: string; /** when given, the figure itself opens the note */ children?: ReactNode }) {
+export function Calc({ k, codes, approvedOnly = false, live, now, className, scope, children }: { k: CalcKey; /** the codes the figure covers; the whole Code when omitted */ codes?: Code[]; /** the page's "approved only" switch */ approvedOnly?: boolean;
+  /** the page's own working, for figures only it can work out */ live?: ReactNode | (() => ReactNode); now?: ReactNode; className?: string; /** names what `codes` are, shown beside the working's title */ scope?: ReactNode; /** when given, the figure itself opens the note */ children?: ReactNode }) {
   const { lang, snap, t, cycleId } = useApp(); const L = (ar: string, en: string) => lang === 'ar' ? ar : en
   const st = snap!.config.settings; const S = st.scores, P = st.points || { high: 30, medium: 20, low: 10, none: 20 }
   const N = master.codes.length
@@ -127,19 +127,19 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, chi
       ex: <>{L(`إدارة عليها 74 كودًا.`, `A department has 74 codes.`)}<bdi dir="ltr" className="calc">74 ÷ {N} = {Math.round(74 / N * 100)}%</bdi></> },
     tiles: { title: L('أرقام البطاقات', 'The numbers on the cards'),
       what: L('كل بطاقة تعرض ثلاثة أرقام لأكوادها: المعتمد من الإجمالي، شريط نسبة الاعتماد، ونتيجة الامتثال لما تم تقييمه.', 'Each card shows three numbers for its codes: approved out of the total, a bar of the approval share, and the compliance score of what was assessed.'),
-      how: L('المعتمد = الأكواد المعتمدة / أكواد البطاقة. النسبة الملوّنة = نتيجة الامتثال المحسوبة بنقاط الأثر على الأكواد المكتملة الإجابة فقط.', 'Approved = approved codes / the card\'s codes. The coloured percentage = the counted in impact points compliance score over fully answered codes only.'),
+      how: L('المعتمد = الأكواد المعتمدة / أكواد البطاقة. النسبة الملوّنة = نتيجة الامتثال المحسوبة بنقاط الأثر على الأكواد المكتملة الإجابة فقط.', 'Approved = approved codes / the card\'s codes. The coloured percentage = the compliance score in impact points over fully answered codes only.'),
       ex: <>{L(`محور فيه 54 كودًا، اعتُمد منها 12، فيُكتب «12/54» ويمتلئ الشريط بنسبة:`, `A pillar has 54 codes and 12 are approved, so it reads "12/54" and the bar fills to:`)}<bdi dir="ltr" className="calc">12 ÷ 54 = 22%</bdi>{L('وإذا كانت نتيجة أكواده المكتملة 80% فتظهر «80%» بجانبه.', 'And if its completed codes score 80%, "80%" is shown beside it.')}</> },
     heat: { title: L('خريطة المحاور الفرعية', 'Sub-pillar heat map'),
       what: L('نتيجة الامتثال لكل محور فرعي. اللون يبيّن المستوى بنظرة واحدة.', 'The compliance score of each sub-pillar. The colour shows the level at a glance.'),
-      how: L('لكل محور فرعي: نتيجة ما تم تقييمه من أكواده (محسوبة بنقاط الأثر). أخضر 80% فأكثر، أصفر 50–79%، أحمر أقل من 50%، ورمادي لم يُقيَّم بعد.', 'For each sub-pillar: the score of its assessed codes (counted in impact points). Green 80%+, amber 50–79%, red below 50%, grey not assessed yet.'),
+      how: L('لكل محور فرعي: النقاط المحققة ÷ نقاط أكواده المقيّمة. أخضر 80% فأكثر، أصفر 50–79%، أحمر أقل من 50%، ورمادي لم يُقيَّم بعد. مرّر المؤشر على أي خلية لترى حسابها هي.', 'For each sub-pillar: points earned ÷ the points of its assessed codes. Green 80%+, amber 50–79%, red below 50%, grey not assessed yet. Hover any cell to see its own working.'),
       ex: <>{L(`محور فرعي فيه كودان مقيّمان: عالي الأثر (${P.high} نقطة) نتيجته 100%، ومنخفض (${P.low} نقاط) نتيجته 0%.`, `A sub-pillar has two assessed codes: high impact (${P.high} points) scoring 100% and low (${P.low} points) scoring 0%.`)}<bdi dir="ltr" className="calc">(100%×{P.high} + 0×{P.low}) ÷ ({P.high}+{P.low}) = {Math.round(100 * P.high / (P.high + P.low))}%</bdi></> },
     trend: { title: L('الاتجاه عبر الدورات', 'Trend across cycles'),
       what: L('كيف تغيّرت الجاهزية والامتثال من دورة إلى أخرى.', 'How readiness and compliance changed from one cycle to the next.'),
-      how: L('لكل دورة مغلقة وللدورة الحالية: الجاهزية = المعتمد ÷ كل الأكواد، والامتثال = نتيجة الأكواد المعتمدة محسوبة بنقاط الأثر.', 'For each closed cycle and the current one: readiness = approved ÷ all codes, and compliance = the counted in impact points score of approved codes.'),
+      how: L('لكل دورة مغلقة وللدورة الحالية: الجاهزية = المعتمد ÷ كل الأكواد، والامتثال = النقاط المحققة ÷ نقاط الأكواد المعتمدة. مرّر المؤشر على أي نقطة في الرسم لترى حسابها.', 'For each closed cycle and the current one: readiness = approved ÷ all codes, and compliance = points earned ÷ the points of the approved codes. Hover any point on the chart to see its working.'),
       ex: <>{L(`الدورة الأولى: اعتُمد 111 من ${N}. الدورة الثانية: اعتُمد 200.`, `First cycle: 111 of ${N} approved. Second cycle: 200 approved.`)}<bdi dir="ltr" className="calc">{Math.round(111 / N * 100)}% → {Math.round(200 / N * 100)}%</bdi></> },
     byProject: { title: L('النتيجة حسب المشروع', 'Score by project'),
       what: L('نتيجة الامتثال للأكواد المرتبطة بكل مشروع.', 'The compliance score of the codes linked to each project.'),
-      how: L('نتيجة ما تم تقييمه من أكواد المشروع، محسوبة بنقاط الأثر. الكود المرتبط بأكثر من مشروع يُحسب في كل واحد منها.', 'The score of the project\'s assessed codes, counted in impact points. A code linked to several projects counts in each.'),
+      how: L('نتيجة ما تم تقييمه من أكواد المشروع، محسوبة بنقاط الأثر. الكود المرتبط بأكثر من مشروع يُحسب في كل واحد منها.', 'The score of the project\'s assessed codes, in impact points. A code linked to several projects counts in each.'),
       ex: <>{L(`مشروع له كودان مقيّمان: عالي الأثر نتيجته 100% ومتوسط نتيجته 50%.`, `A project has two assessed codes: high impact scoring 100% and medium scoring 50%.`)}<bdi dir="ltr" className="calc">(100%×{P.high} + 50%×{P.medium}) ÷ ({P.high}+{P.medium}) = {Math.round(ovNum / (P.high + P.medium) * 100)}%</bdi></> },
     evCoverage: { title: t('evidenceCoverage'),
       what: L('نسبة المتطلبات المُجابة التي أُرفق لها دليل.', 'The share of answered requirements that have evidence attached.'),
@@ -196,7 +196,7 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, chi
   const built: Partial<Record<CalcKey, () => ReactNode>> = {
     overall: () => weighted(f => f.e.state === 'approved', true),
     assessed: () => weighted(f => approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c), false),
-    heat: undefined, byProject: undefined,
+    heat: () => weighted(f => approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c), false), byProject: undefined,
     gaps: () => { const F = facts().filter(f => (approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c)) && f.s !== null); const full = F.filter(f => (f.s as number) >= 100).length
       return <><ul><li>{L('أكواد مقيّمة', 'Assessed codes')}: <b className="num">{F.length}</b></li><li>{L('منها نتيجتها 100%', 'Of them scoring 100%')}: <b className="num">{full}</b></li></ul><Eq res>{F.length} − {full} = {F.length - full}</Eq></> },
     codeScore: () => { const f = facts()[0]; if (!f || !f.e.answer) return none(L('لم يُجب عن هذا الكود بعد.', 'This code is not answered yet.'))
@@ -233,7 +233,7 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, chi
   const body = () => <>
     <p className="what">{n.what}</p>
     <div className="row"><b>{L('طريقة الحساب', 'How it is calculated')}</b><span>{n.how}</span></div>
-    {working ? <div className="live"><b>{L('حساب الرقم الظاهر الآن', 'The working of the figure on screen now')}{codes && !live && codes.length !== N && <span className="scope"> · {codes.length === 1 ? `${L('الكود', 'Code')} ${codes[0].id}` : `${codes.length} ${L('كودًا يغطيها هذا الرقم', 'codes covered by this figure')}`}</span>}</b>{typeof working === 'function' ? working() : working}</div>
+    {working ? <div className="live"><b>{L('حساب الرقم الظاهر الآن', 'The working of the figure on screen now')}{scope ? <span className="scope"> · {scope}</span> : codes && !live && codes.length !== N && <span className="scope"> · {codes.length === 1 ? `${L('الكود', 'Code')} ${codes[0].id}` : `${codes.length} ${L('كودًا يغطيها هذا الرقم', 'codes covered by this figure')}`}</span>}</b>{typeof working === 'function' ? working() : working}</div>
       : <div className="ex"><b>{L('مثال', 'Example')}</b><span>{n.ex}</span></div>}
   </>
   return <InfoTip title={n.title} className={className} label={children}>{body}</InfoTip>

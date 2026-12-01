@@ -120,7 +120,7 @@ export function Heatmap({ rows, fill, fmt = (v: number | null) => v === null ? '
 }
 
 /** Trend lines across cycles with a crosshair tooltip listing every series at that cycle, end labels and a legend. */
-export function Trend({ series, labels, height = 180, fmt = (v: number) => `${Math.round(v)}%` }: { series: { name: string; color: string; values: (number | null)[] }[]; labels: string[]; height?: number; fmt?: (v: number) => string }) {
+export function Trend({ series, labels, height = 180, fmt = (v: number) => `${Math.round(v)}%`, more }: { series: { name: string; color: string; values: (number | null)[] }[]; labels: string[]; height?: number; fmt?: (v: number) => string; /** extra lines under the values of the hovered point, e.g. how they were worked out */ more?: (i: number) => ReactNode }) {
   const { box, show, hide, Tip } = useTip()
   const [hi, setHi] = useState<number | null>(null)
   const w = 600, h = height, padL = 36, padR = 56, padT = 14, padB = 26
@@ -128,7 +128,7 @@ export function Trend({ series, labels, height = 180, fmt = (v: number) => `${Ma
   const x = (i: number) => padL + (n === 1 ? (w - padL - padR) / 2 : (i / (n - 1)) * (w - padL - padR))
   const y = (v: number) => padT + (1 - v / 100) * (h - padT - padB)
   const area = (s: typeof series[number]) => { const pts = s.values.map((v, i) => v === null ? null : [x(i), y(v)] as [number, number]).filter(Boolean) as [number, number][]; if (pts.length < 2) return ''; return `M${pts[0][0]},${y(0)} ` + pts.map(p => `L${p[0]},${p[1]}`).join(' ') + ` L${pts[pts.length - 1][0]},${y(0)} Z` }
-  const onMove = (e: RPE<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width * w; let best = 0; for (let i = 1; i < n; i++) if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; setHi(best); show(e, <div className="flex flex-col gap-1"><div className="font-semibold">{labels[best]}</div>{series.map(s => <TipRow key={s.name} label={s.name} value={s.values[best] === null ? '—' : fmt(s.values[best]!)} color={s.color} />)}</div>) }
+  const onMove = (e: RPE<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width * w; let best = 0; for (let i = 1; i < n; i++) if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; setHi(best); show(e, <div className="flex flex-col gap-1"><div className="font-semibold">{labels[best]}</div>{series.map(s => <TipRow key={s.name} label={s.name} value={s.values[best] === null ? '—' : fmt(s.values[best]!)} color={s.color} />)}{more && more(best)}</div>) }
   return <div ref={box} className="relative">
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" style={{ direction: 'ltr' }} role="img" aria-label={series.map(s => s.name).join(' · ')} onPointerMove={onMove} onPointerLeave={() => { setHi(null); hide() }}>
       {[0, 25, 50, 75, 100].map(g => <g key={g}><line x1={padL} x2={w - padR} y1={y(g)} y2={y(g)} stroke="var(--line)" /><text x={padL - 6} y={y(g) + 3.5} fontSize="10" textAnchor="end" fill="var(--muted)">{g}%</text></g>)}

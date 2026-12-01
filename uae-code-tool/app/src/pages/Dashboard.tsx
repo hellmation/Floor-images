@@ -57,7 +57,7 @@ export default function Dashboard() {
   const gaps = useMemo(() => master.codes.map(c => ({ c, e: effective(snap!, cy, c.id) })).map(x => ({ ...x, s: codeScore(x.e.answer, x.c, cfg) })).filter(x => x.s !== null && x.s < 100 && (approvedOnly ? x.e.state === 'approved' : isComplete(x.e.answer, x.c)))
     .sort((a, b) => { return (codePoints(cfg, effectiveImpact(b.c, cfg)) - codePoints(cfg, effectiveImpact(a.c, cfg))) || (a.s! - b.s!) || sortIds(a.c.id, b.c.id) }), [snap, cy, cfg, approvedOnly])
   const trendCycles = useMemo(() => cfg.cycles.filter(c => c.status === 'closed' || c.id === cy).sort((a, b) => a.start.localeCompare(b.start)), [cfg, cy])
-  const trend = useMemo(() => trendCycles.map(c => { const r = rollup(snap!, c.id, master.codes, true); return { readiness: r.total ? r.approved / r.total * 100 : 0, score: r.score } }), [trendCycles, snap])
+  const trend = useMemo(() => trendCycles.map(c => { const r = rollup(snap!, c.id, master.codes, true); return { readiness: r.total ? r.approved / r.total * 100 : 0, score: r.score, r } }), [trendCycles, snap])
   const cname = (c: { name: string; name_en?: string }) => lang === 'ar' ? c.name : (c.name_en || c.name)
   const cmpName = cmp ? cname(cfg.cycles.find(c => c.id === cmp) || { name: cmp }) : ''
   const readiness = all.total ? (all.approved / all.total) * 100 : 0
@@ -80,6 +80,17 @@ export default function Dashboard() {
   const pillarResults = useMemo(() => byPillar.map(x => ({ ...x, ...resultOf(master.codes.filter(c => c.pillar === x.p.id)), r: x.r })), [byPillar, snap, cy, approvedOnly]) // eslint-disable-line react-hooks/exhaustive-deps
   const vs2 = (a: number | null, b: number | null | undefined) => b === null || b === undefined || a === null ? null : <span className={`delta num ${a - b >= 0 ? 'up' : 'down'}`} title={cmpName}>{a - b >= 0 ? '▲' : '▼'} {Math.abs(Math.round(a - b))}</span>
   const L2 = (ar: string, en: string) => lang === 'ar' ? ar : en
+  const f1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en')
+  /* live working for the heat map (per cell) and the trend chart (per cycle) */
+  const subR = useMemo(() => new Map(bySub.map(x => [x.s.id, x])), [bySub])
+  const heatLow = useMemo(() => bySub.filter(x => x.r.score !== null).sort((a, b) => (a.r.score as number) - (b.r.score as number))[0] || null, [bySub])
+  const heatTip = (c: { key: string; label: string; value: number | null }) => { const x = subR.get(c.key); const r = x?.r
+    return <div className="flex flex-col gap-0.5"><div className="font-semibold">{c.key} {c.label}</div>{r && <>
+      <TipRow label={L2('أكواد مقيّمة', 'Codes assessed')} value={`${r.scored} / ${r.total}`} /><TipRow label={t('approved')} value={`${r.approved} / ${r.total}`} />
+      {r.score === null ? <TipRow label={t('evaluatedScore')} value="—" /> : <><TipRow label={L2('النقاط المحققة', 'Points earned')} value={f1(r.scoredEarned)} /><TipRow label={L2('نقاط الأكواد المقيّمة', 'Points of assessed codes')} value={f1(r.scoredPossible)} />
+        <div className="num font-bold mt-0.5 heat-calc" dir="ltr">{f1(r.scoredEarned)} ÷ {f1(r.scoredPossible)} = {fmtPct(r.score)}</div></>}</>}</div> }
+  const trendMore = (i: number) => { const r = trend[i]?.r; if (!r) return null
+    return <><div className="num text-xs trend-calc" dir="ltr">{r.approved} ÷ {r.total} = {fmtPct(r.total ? r.approved / r.total * 100 : 0)}</div>{r.score !== null && <div className="num text-xs trend-calc" dir="ltr">{f1(r.scoredEarned)} ÷ {f1(r.scoredPossible)} = {fmtPct(r.score)}</div>}</> }
   const MiniBar = ({ v, k = 'accent', label }: { v: number | null; k?: string; label?: ReactNode }) => <span className="mbar-cell"><span className="mbar"><i style={{ width: `${Math.max(0, Math.min(100, v ?? 0))}%`, background: `var(--${k})` }} /></span><b className="num" dir="ltr">{label ?? fmtPct(v)}</b></span>
   const legend = <span className="flex items-center gap-3 text-xs text-muted shrink-0"><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--ok-soft)' }} />≥80</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--warn-soft)' }} />50–79</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--bad-soft)' }} />&lt;50</span></span>
 
@@ -193,8 +204,8 @@ export default function Dashboard() {
           <Columns color="var(--info)" height={220} items={lostByPillar.map(({ p, lost }) => ({ key: p.id, label: p.id, value: Math.round(lost), text: `${p.id}. ${pick(lang, p)}` }))} />
         </Card>
       </div>
-      <Card icon="grid" title={<>{t('subpillar')}<Calc k="heat" /></>} hint={t('heatHint')} right={legend} className="mb-4">
-        <Heatmap fill={heat} rows={master.pillars.map(p => ({ key: p.id, label: <><span className="code-id me-2">{p.id}</span>{pick(lang, p)}</>, cells: bySub.filter(x => x.s.pillar === p.id).map(({ s, r }) => ({ key: s.id, label: pick(lang, s), value: r.score, sub: `${r.approved}/${r.total} ${t('approved')}`, href: '#/browse?p=' + p.id })) }))} />
+      <Card icon="grid" title={<>{t('subpillar')}<Calc k="heat" approvedOnly={approvedOnly} codes={heatLow ? master.codes.filter(c => c.sub === heatLow.s.id) : []} scope={heatLow ? <>{L2('الأدنى حاليًا', 'Lowest now')}: {heatLow.s.id} {pick(lang, heatLow.s)}</> : undefined} /></>} hint={t('heatHint')} right={legend} className="mb-4">
+        <Heatmap fill={heat} tip={heatTip} rows={master.pillars.map(p => ({ key: p.id, label: <><span className="code-id me-2">{p.id}</span>{pick(lang, p)}</>, cells: bySub.filter(x => x.s.pillar === p.id).map(({ s, r }) => ({ key: s.id, label: pick(lang, s), value: r.score, sub: `${r.approved}/${r.total} ${t('approved')}`, href: '#/browse?p=' + p.id })) }))} />
       </Card>
 
       {/* 5. More analytics, collapsed by default */}
@@ -202,8 +213,10 @@ export default function Dashboard() {
         <summary className="cursor-pointer list-none flex items-center gap-2 select-none"><Icon name="chart" className="text-accent-ink" /><span className="font-semibold">{t('moreAnalytics')}</span><span className="text-xs text-muted hidden sm:inline">· {t('moreAnalyticsHint')}</span><span className="seg ms-auto text-xs" onClick={e => e.preventDefault()}><button aria-pressed={mode === 'count'} onClick={() => setMode('count')}>{t('showCounts')}</button><button aria-pressed={mode === 'pct'} onClick={() => setMode('pct')}>{t('showPct')}</button></span><Icon name="chevronD" className="text-muted transition-transform group-open:rotate-180" /></summary>
         <div className="mt-5 flex flex-col gap-4">
           <div className="grid lg:grid-cols-2 gap-4">
-            <Card icon="chart" title={<>{t('trend')}<Calc k="trend" /></>} hint={trendCycles.length < 2 ? t('noClosedCycles') : undefined}>
-              <Trend labels={trendCycles.map(c => c.id)} series={[{ name: t('readiness'), color: 'var(--accent)', values: trend.map(x => x.readiness) }, { name: t('compliance'), color: 'var(--ok)', values: trend.map(x => x.score) }]} />
+            <Card icon="chart" title={<>{t('trend')}<Calc k="trend" live={() => <><table><thead><tr><th>{L2('الدورة', 'Cycle')}</th><th>{t('readiness')}</th><th>{t('compliance')}</th></tr></thead><tbody>{trendCycles.map((c, i) => { const r = trend[i].r
+                return <tr key={c.id}><td><bdi dir="ltr">{c.id}</bdi></td><td className="num" dir="ltr">{r.approved} ÷ {r.total} = {fmtPct(r.total ? r.approved / r.total * 100 : 0)}</td><td className="num" dir="ltr">{r.score === null ? '—' : <>{f1(r.scoredEarned)} ÷ {f1(r.scoredPossible)} = {fmtPct(r.score)}</>}</td></tr> })}</tbody></table>
+              <ul><li>{L2('الجاهزية: أكواد معتمدة ÷ كل الأكواد. الامتثال: نقاط محققة ÷ نقاط الأكواد المعتمدة.', 'Readiness: approved codes ÷ all codes. Compliance: points earned ÷ points of the approved codes.')}</li></ul></>} /></>} hint={trendCycles.length < 2 ? t('noClosedCycles') : undefined}>
+              <Trend more={trendMore} labels={trendCycles.map(c => c.id)} series={[{ name: t('readiness'), color: 'var(--accent)', values: trend.map(x => x.readiness) }, { name: t('compliance'), color: 'var(--ok)', values: trend.map(x => x.score) }]} />
             </Card>
             <Card icon="target" title={<>{t('byImpact')}<Calc k="answerMix" approvedOnly={approvedOnly} /></>} hint={t('answerMix')}>
               <Stacked mode={mode} labelW="22%" rows={byImpact} parts={[{ key: 'yes', label: t('yes'), color: ANSWER_COLOR.yes }, { key: 'partial', label: t('partial'), color: ANSWER_COLOR.partial }, { key: 'no', label: t('no'), color: ANSWER_COLOR.no }, { key: 'unanswered', label: t('unanswered'), color: ANSWER_COLOR.unanswered }, { key: 'na', label: t('na'), color: ANSWER_COLOR.na }]} />
