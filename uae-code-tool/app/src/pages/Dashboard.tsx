@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { FilterChip } from '../components/filters'
+import { FilterChip, FilterTabs } from '../components/filters'
 import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
 import { master, rollup, codePoints, effective, codeScore, effectiveImpact, sortIds, isComplete, departmentOf, resolveDept, clarStatus, workdaysUntil, fulfilRows, fulfilSum, assigneeOf, evPartsPending, type FulfilRow } from '../store/scoring'
@@ -26,7 +26,7 @@ function Card({ icon, title, hint, right, children, className = '' }: { icon: Ic
 
 export default function Dashboard() {
   const { t, lang, snap, cycleId, isAdmin } = useApp(); const cfg = snap!.config; const cy = cycleId!
-  const [vs, setVs] = useViewState('dashboard', { approvedOnly: false, cmp: '', allGaps: false, mode: 'count' as 'count' | 'pct', more: false }); const { approvedOnly, cmp, allGaps, mode } = vs
+  const [vs, setVs] = useViewState('dashboard', { approvedOnly: false, cmp: '', allGaps: false, mode: 'count' as 'count' | 'pct', more: false, deptView: 'answers' as 'answers' | 'scores' }); const { approvedOnly, cmp, allGaps, mode } = vs
   const setApprovedOnly = (v: boolean) => setVs({ approvedOnly: v }), setCmp = (v: string) => setVs({ cmp: v }), setAllGaps = (v: boolean) => setVs({ allGaps: v }), setMode = (v: 'count' | 'pct') => setVs({ mode: v })
   const all = useMemo(() => rollup(snap!, cy, master.codes, approvedOnly), [snap, cy, approvedOnly])
   const cmpAll = useMemo(() => cmp ? rollup(snap!, cmp, master.codes, approvedOnly) : null, [snap, cmp, approvedOnly])
@@ -83,6 +83,12 @@ export default function Dashboard() {
   const f1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en')
   /* live working for the heat map (per cell) and the trend chart (per cycle) */
   const subR = useMemo(() => new Map(bySub.map(x => [x.s.id, x])), [bySub])
+  /* results per department: how the requirements of its codes were answered. "No evidence" = answered Yes or Partial with nothing attached. */
+  const deptAns = useMemo(() => { const by = new Map<string, typeof evFacts>(); for (const f of evFacts) { const a = by.get(f.code); if (a) a.push(f); else by.set(f.code, [f]) }
+    const count = (codes: Code[]) => { const z = { reqs: 0, yes: 0, partial: 0, no: 0, na: 0, unanswered: 0, noEv: 0 }
+      for (const c of codes) for (const f of by.get(c.id) || []) { z.reqs++; if (f.status === 'yes') z.yes++; else if (f.status === 'partial') z.partial++; else if (f.status === 'no') z.no++; else if (f.status === 'na') z.na++; else z.unanswered++
+        if ((f.status === 'yes' || f.status === 'partial') && !f.hasEv) z.noEv++ } return z }
+    return { rows: deptResults.map(d => ({ key: d.key, label: d.label, codes: d.codes.length, ...count(d.codes) })), total: { codes: master.codes.length, ...count(master.codes) } } }, [evFacts, deptResults])
   const heatLow = useMemo(() => bySub.filter(x => x.r.score !== null).sort((a, b) => (a.r.score as number) - (b.r.score as number))[0] || null, [bySub])
   const heatTip = (c: { key: string; label: string; value: number | null }) => { const x = subR.get(c.key); const r = x?.r
     return <div className="flex flex-col gap-0.5"><div className="font-semibold">{c.key} {c.label}</div>{r && <>
@@ -91,6 +97,17 @@ export default function Dashboard() {
         <div className="num font-bold mt-0.5 heat-calc" dir="ltr">{f1(r.scoredEarned)} ÷ {f1(r.scoredPossible)} = {fmtPct(r.score)}</div></>}</>}</div> }
   const trendMore = (i: number) => { const r = trend[i]?.r; if (!r) return null
     return <><div className="num text-xs trend-calc" dir="ltr">{r.approved} ÷ {r.total} = {fmtPct(r.total ? r.approved / r.total * 100 : 0)}</div>{r.score !== null && <div className="num text-xs trend-calc" dir="ltr">{f1(r.scoredEarned)} ÷ {f1(r.scoredPossible)} = {fmtPct(r.score)}</div>}</> }
+  type AK = 'yes' | 'partial' | 'no' | 'na' | 'unanswered' | 'noEv'
+  const ANS: { k: AK; label: string; color: string; tone: string; tip: string }[] = [
+    { k: 'yes', label: t('yes'), color: ANSWER_COLOR.yes, tone: 'ok', tip: L2('متطلبات إجابتها «نعم»', 'Requirements answered Yes') },
+    { k: 'partial', label: t('partial'), color: ANSWER_COLOR.partial, tone: 'warn', tip: L2('متطلبات إجابتها «جزئي»', 'Requirements answered Partial') },
+    { k: 'no', label: t('no'), color: ANSWER_COLOR.no, tone: 'bad', tip: L2('متطلبات إجابتها «لا»', 'Requirements answered No') },
+    { k: 'na', label: t('na'), color: ANSWER_COLOR.na, tone: 'muted', tip: L2('متطلبات إجابتها «لا ينطبق». تُستبعد من الحساب.', 'Requirements answered Not applicable. They are left out of the calculation.') },
+    { k: 'unanswered', label: L2('لم يُقيَّم', 'Not evaluated'), color: ANSWER_COLOR.unanswered, tone: 'muted', tip: L2('متطلبات لم يُجب عنها بعد. تُحتسب صفرًا في الامتثال الكلي، مثل «لا».', 'Requirements not answered yet. They count as zero in overall compliance, like No.') },
+    { k: 'noEv', label: t('withoutEvidence'), color: 'var(--flag, var(--bad))', tone: 'bad', tip: L2('إجابات «نعم» أو «جزئي» لم يُرفق لها دليل. هي جزء من عمودي «نعم» و«جزئي».', 'Yes or Partial answers with no evidence attached. They are part of the Yes and Partial columns.') }]
+  const AnsCell = ({ n, of, label, tone: tn }: { n: number; of: number; label: string; tone: string }) => <span className="ans-cell"><b className={n ? `text-${tn}-ink` : 'text-muted'}>{n.toLocaleString('en')}</b>
+    <small><Calc k="answerMix" live={() => <><ul><li>{label}: <b className="num">{n.toLocaleString('en')}</b></li><li>{L2('متطلبات أكواد هذا الصف', 'Requirements of this row\'s codes')}: <b className="num">{of.toLocaleString('en')}</b></li></ul><bdi dir="ltr" className="calc res">{n.toLocaleString('en')} ÷ {of.toLocaleString('en')} = {fmtPct(of ? n / of * 100 : 0)}</bdi></>}>{fmtPct(of ? n / of * 100 : 0)}</Calc></small></span>
+  const AnsBar = ({ d }: { d: { yes: number; partial: number; no: number; unanswered: number; na: number } }) => <span className="stackbar" role="img" aria-label={`${t('yes')} ${d.yes} · ${t('partial')} ${d.partial} · ${t('no')} ${d.no} · ${L2('لم يُقيَّم', 'Not evaluated')} ${d.unanswered}`}>{(['yes', 'partial', 'no', 'unanswered', 'na'] as const).map(k => d[k] > 0 && <i key={k} style={{ flex: d[k], background: ANSWER_COLOR[k] }} title={`${k === 'unanswered' ? L2('لم يُقيَّم', 'Not evaluated') : t(k)}: ${d[k]}`} />)}</span>
   const MiniBar = ({ v, k = 'accent', label }: { v: number | null; k?: string; label?: ReactNode }) => <span className="mbar-cell"><span className="mbar"><i style={{ width: `${Math.max(0, Math.min(100, v ?? 0))}%`, background: `var(--${k})` }} /></span><b className="num" dir="ltr">{label ?? fmtPct(v)}</b></span>
   const legend = <span className="flex items-center gap-3 text-xs text-muted shrink-0"><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--ok-soft)' }} />≥80</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--warn-soft)' }} />50–79</span><span className="flex items-center gap-1"><i className="chart-swatch" style={{ background: 'var(--bad-soft)' }} />&lt;50</span></span>
 
@@ -152,10 +169,16 @@ export default function Dashboard() {
       </section>
 
       {/* 2. Results by department */}
-      <Card icon="users" title={t('resultsByDept')} hint={t('resultsByDeptHint')} className="mb-4 overflow-x-auto">
-        <table className="tbl res-tbl"><thead><tr><th>{t('department')}</th><th className="num">{t('codes')}</th><th>{t('approved')}<Calc k="approvedOf" /></th><th>{t('overallCompliance')}<Calc k="overall" /></th><th>{t('evaluatedScore')}<Calc k="assessed" approvedOnly={approvedOnly} /></th><th>{t('overallFulfilment')}<Calc k="fulfil" /></th></tr></thead>
+      <Card icon="users" title={t('resultsByDept')} hint={vs.deptView === 'answers' ? L2('لكل إدارة مسؤولة: كم متطلبًا من أكوادها إجابته نعم أو جزئي أو لا، وكم لم يُقيَّم بعد، وكم إجابة «نعم» أو «جزئي» بلا دليل مرفق.', 'For each responsible department: how many requirements of its codes are answered Yes, Partial or No, how many are not evaluated yet, and how many Yes or Partial answers have no evidence attached.') : t('resultsByDeptHint')} className="mb-4 overflow-x-auto"
+        right={<span className="no-print shrink-0"><FilterTabs label={t('resultsByDept')} value={vs.deptView} onChange={k => setVs({ deptView: k })} tabs={[{ k: 'answers', label: L2('نتائج الإجابات', 'Answer results') }, { k: 'scores', label: L2('الامتثال والاستيفاء', 'Compliance and fulfilment') }]} /></span>}>
+        {vs.deptView === 'answers' && <table className="tbl res-tbl ans-tbl"><thead><tr><th>{t('department')}</th><th className="num">{t('codes')}</th><th className="num">{t('requirements')}</th>
+          {ANS.map(a => <th key={a.k} className="num" title={a.tip}><i className="chart-swatch me-1" style={{ background: a.color }} />{a.label}</th>)}<th style={{ minWidth: '9rem' }}>{L2('التوزيع', 'Split')}</th></tr></thead>
+          <tbody>{deptAns.rows.map(d => <tr key={d.key}><td>{d.key === '_none' ? <span className="text-muted">{d.label}</span> : <a className="no-underline text-fg font-medium" href={'#/browse?dep=' + d.key}>{d.label}</a>}</td><td className="num">{d.codes}</td><td className="num">{d.reqs}</td>
+            {ANS.map(a => <td key={a.k} className="num"><AnsCell n={d[a.k]} of={d.reqs} label={a.label} tone={a.tone} /></td>)}<td><AnsBar d={d} /></td></tr>)}</tbody>
+          <tfoot><tr><td>{t('total')}</td><td className="num">{deptAns.total.codes}</td><td className="num">{deptAns.total.reqs}</td>{ANS.map(a => <td key={a.k} className="num"><AnsCell n={deptAns.total[a.k]} of={deptAns.total.reqs} label={a.label} tone={a.tone} /></td>)}<td><AnsBar d={deptAns.total} /></td></tr></tfoot></table>}
+        {vs.deptView === 'scores' && <table className="tbl res-tbl"><thead><tr><th>{t('department')}</th><th className="num">{t('codes')}</th><th>{t('approved')}<Calc k="approvedOf" /></th><th>{t('overallCompliance')}<Calc k="overall" /></th><th>{t('evaluatedScore')}<Calc k="assessed" approvedOnly={approvedOnly} /></th><th>{t('overallFulfilment')}<Calc k="fulfil" /></th></tr></thead>
           <tbody>{deptResults.map(({ key, label, r, fo, codes }) => <tr key={key}><td>{key === '_none' ? <span className="text-muted">{label}</span> : <a className="no-underline text-fg font-medium" href={'#/browse?dep=' + key}>{label}</a>}</td><td className="num">{r.total}</td><td><MiniBar v={r.total ? r.approved / r.total * 100 : 0} k="ok" label={<Calc k="approvedOf" codes={codes}>{`${r.approved}/${r.total}`}</Calc>} /></td><td><MiniBar v={r.overall} label={<Calc k="overall" codes={codes}>{fmtPct(r.overall)}</Calc>} /></td><td className={`num font-semibold text-${tone(r.score)}-ink`}><Calc k="assessed" codes={codes} approvedOnly={approvedOnly}>{fmtPct(r.score)}</Calc></td><td><MiniBar v={fo} k="info" label={<Calc k="fulfil" codes={codes}>{fmtPct(fo)}</Calc>} /></td></tr>)}</tbody>
-          <tfoot><tr><td>{t('total')}</td><td className="num">{all.total}</td><td><MiniBar v={readiness} k="ok" label={<Calc k="approvedOf">{`${all.approved}/${all.total}`}</Calc>} /></td><td><MiniBar v={all.overall} label={<Calc k="overall">{fmtPct(all.overall)}</Calc>} /></td><td className={`num text-${tone(all.score)}-ink`}><Calc k="assessed" approvedOnly={approvedOnly}>{fmtPct(all.score)}</Calc></td><td><MiniBar v={fOverall.pct} k="info" label={<Calc k="fulfil">{fmtPct(fOverall.pct)}</Calc>} /></td></tr></tfoot></table>
+          <tfoot><tr><td>{t('total')}</td><td className="num">{all.total}</td><td><MiniBar v={readiness} k="ok" label={<Calc k="approvedOf">{`${all.approved}/${all.total}`}</Calc>} /></td><td><MiniBar v={all.overall} label={<Calc k="overall">{fmtPct(all.overall)}</Calc>} /></td><td className={`num text-${tone(all.score)}-ink`}><Calc k="assessed" approvedOnly={approvedOnly}>{fmtPct(all.score)}</Calc></td><td><MiniBar v={fOverall.pct} k="info" label={<Calc k="fulfil">{fmtPct(fOverall.pct)}</Calc>} /></td></tr></tfoot></table>}
       </Card>
 
       {/* 3. Compliance by pillar (the Code's eight sections) */}

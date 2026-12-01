@@ -552,7 +552,8 @@ table.ev-list td { vertical-align: top; } .ev-code { min-width: 11rem; max-width
 .mbar-cell > b { font-size: .85rem; min-width: 3.2rem; text-align: end; }
 .mbar { display: block; flex: 1; height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .mbar > i { display: block; height: 100%; border-radius: 999px; transition: width .8s var(--ease-out); }
-.res-tbl td { vertical-align: middle; } .res-tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line-2); background: var(--surface-2); }
+.res-tbl td { vertical-align: middle; }
+.ans-cell { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; } .ans-cell b { font-size: 1rem; } .ans-cell small { font-size: .72rem; color: var(--muted); } .ans-tbl th.num, .ans-tbl td.num { text-align: center; white-space: nowrap; } .res-tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line-2); background: var(--surface-2); }
 .ptiles { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); }
 .ptile { display: flex; flex-direction: column; gap: .75rem; padding: .95rem 1rem 1rem; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-decoration: none; transition: border-color .2s, box-shadow .2s, transform .2s var(--ease-out); }
 .ptile:hover { border-color: var(--accent); box-shadow: var(--shadow-hover); transform: translateY(-2px); }
