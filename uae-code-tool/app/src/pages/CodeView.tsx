@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState , type ReactNode } from 'react'
 import { originOfCode, originPage } from '../store/viewState'
 import { useApp } from '../store/state'
+import { AuditLog } from '../components/AuditLog'
+import { auditCodes } from '../store/auditDiff'
 import { codeById, subById, pillarById, assigneeOf, effective, effectiveImpact, master, sortIds, uid, now, departmentOf, resolveDept, supportDepartments, deptName, evPartsPending, evPartsAnswered, criteriaOf } from '../store/scoring'
 import { pick, pickDesc, pickText } from '../i18n'
 import { ImpactPill, Pill, StatePill, StatusPill, Modal, Empty, useToast, fmtDate, errMsg, fmtDay, Req, Opt } from '../components/ui'
@@ -14,10 +16,11 @@ const emptyItem = (): ItemAnswer => ({ status: null, evidence: [], clarify: { fl
 
 const BACK_LABEL: Record<string, 'browse' | 'review' | 'dashboard' | 'fulfilment' | 'notes' | 'home' | 'mapping' | 'standings' | 'admin' | 'cycles'> = { browse: 'browse', review: 'review', dashboard: 'dashboard', fulfil: 'fulfilment', notes: 'notes', home: 'home', mapping: 'mapping', standings: 'standings', admin: 'admin', cycles: 'cycles' }
 export default function CodeView({ id }: { id: string }) {
-  const { t, lang, snap, user, isAdmin, cycleId, saveMyAnswer, saveMyNote, saveMyDepartment, saveConfig, saveReviews } = useApp()
+  const { t, lang, snap, user, isAdmin, canReview, cycleId, saveMyAnswer, saveMyNote, saveMyDepartment, saveConfig, saveReviews } = useApp()
   const toast = useToast()
   const code = codeById.get(id)
   const cfg = snap!.config; const cy = cycleId!
+  const codeLog = useMemo(() => (isAdmin || canReview) ? snap!.audit.filter(e => auditCodes(e).includes(id)) : [], [snap, id, isAdmin, canReview])
   const cycle = cfg.cycles.find(c => c.id === cy)
   const assignee = code ? assigneeOf(code.id, cy, cfg) : null
   const eff = code ? effective(snap!, cy, code.id) : null
@@ -203,6 +206,8 @@ export default function CodeView({ id }: { id: string }) {
             </section>
           })}
           <NoteCard key={code.id} codeId={code.id} value={snap!.answers[user!.id]?.notes?.[code.id]?.text || ''} onSave={saveMyNote} />
+          {(isAdmin || canReview) && <details className="card pad aud-code"><summary className="cursor-pointer list-none flex items-center gap-2 select-none"><Icon name="clock" className="text-accent-ink" /><span className="font-semibold">{lang === 'ar' ? 'سجل تغييرات هذا الكود' : 'Change log of this code'}</span><span className="pill pill-muted num">{codeLog.length}</span></summary>
+            <div className="mt-3"><AuditLog entries={codeLog} compact /></div></details>}
         </div>
         <aside className="flex flex-col gap-3 lg:sticky lg:top-20">
           <div className="card pad flex flex-col gap-3">

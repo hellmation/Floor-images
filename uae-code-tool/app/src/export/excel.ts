@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { AUDIT_GROUP, auditField, auditGroupOf, auditSubject, auditValue } from '../store/auditDiff'
 import type { Lang, Snapshot, Code } from '../types'
 import { master, criteriaOf, codePoints, effective, codeScore, effectiveImpact, assigneeOf, rollup, standings, sortIds, subById, pillarById, departmentOf, resolveDept, supportDepartments, fulfilRows, fulfilSum, type FulfilRow } from '../store/scoring'
 
@@ -231,8 +232,10 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
   /* ---------- 12. Mapping / 13. Users / 14. Audit ---------- */
   table(['ربط المشاريع', 'Project mapping'], 'Mapping', [CY, { h: ['الكود', 'Code ID'], w: 9 }, { h: ['المحور الفرعي', 'Sub-pillar'], w: 34 }, { h: ['المشروع', 'Project'], w: 36 }, { h: ['معرّف المشروع', 'Project ID'], w: 9 }, { h: ['مالك المشروع', 'Project owner'], w: 20 }, { h: ['المُسند إليه فعلياً', 'Effective assignee'], w: 20 }, { h: ['إسناد يدوي', 'Manual override'], w: 9 }],
     facts.flatMap(f => (f.links.length ? f.links : [null]).map(pid => [cycleId, f.c.id, nm(subById.get(f.c.sub)!), pid ? pname(pid) : H('— بدون مشروع', '— no project'), pid || '', uname(pid ? cfg.projects.find(p => p.id === pid)?.ownerId : null), uname(f.assignee) || H('غير مُسند', 'Unassigned'), YN(!!cfg.overrides[cycleId]?.[f.c.id])])))
-  table(['السجل', 'Audit log'], 'Audit', [{ h: ['الوقت', 'Time'], w: 17, fmt: DATE }, { h: ['بواسطة', 'By'], w: 20 }, { h: ['الإجراء', 'Action'], w: 12 }, { h: ['الهدف', 'Target'], w: 30 }],
-    [...snap.audit].reverse().map(a => [iso(a.at), uname(a.by) || a.by, a.action, a.target]))
+  table(['السجل', 'Audit log'], 'Audit', [{ h: ['الوقت', 'Time'], w: 17, fmt: DATE }, { h: ['بواسطة', 'By'], w: 20 }, { h: ['النوع', 'Type'], w: 14 }, { h: ['الإجراء', 'Action'], w: 12 }, { h: ['الكود / العنصر', 'Code / item'], w: 16 }, { h: ['الحقل', 'Field'], w: 24 }, { h: ['من', 'From'], w: 30 }, { h: ['إلى', 'To'], w: 30 }, { h: ['الصفحة', 'Page'], w: 12 }, { h: ['ملاحظة النظام', 'System note'], w: 30 }],
+    [...snap.audit].reverse().flatMap(a => { const base = [iso(a.at), uname(a.by) || a.by, AUDIT_GROUP[auditGroupOf(a)][rtl ? 0 : 1], a.action]
+      if (!a.changes?.length) return [[...base, '', '', '', '', a.page || '', a.target]]
+      return a.changes.map(c => { const sj = auditSubject(c, rtl ? 'ar' : 'en', cfg); return [...base, sj.code ? sj.code + (sj.req ? '.' + sj.req : '') : sj.text || '', auditField(c, rtl ? 'ar' : 'en'), auditValue(c, 'from', rtl ? 'ar' : 'en', cfg), auditValue(c, 'to', rtl ? 'ar' : 'en', cfg), a.page || '', a.target] }) }))
 
   /* ---------- 15. Dictionary ---------- */
   const d = wb.addWorksheet(SN('دليل الأعمدة', 'Dictionary')); d.views = [{ rightToLeft: rtl }]; d.columns = [{ width: 24 }, { width: 30 }, { width: 90 }]

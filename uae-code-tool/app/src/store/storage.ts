@@ -197,7 +197,7 @@ export class FolderAdapter implements StorageAdapter {
   }
   async appendAudit(entries: AuditEntry[], userId: string) {
     const au = await (await this.data()).getDirectoryHandle('audit', { create: true }); const name = `${userId || 'unknown'}.json`
-    const cur = (await readJson<AuditEntry[]>(au, name)) || []; await writeJson(au, name, [...cur, ...entries].slice(-2000))
+    const cur = (await readJson<AuditEntry[]>(au, name)) || []; await writeJson(au, name, [...cur, ...entries].slice(-6000))
   }
 }
 
@@ -225,7 +225,7 @@ export class LocalAdapter implements StorageAdapter {
   async saveConfig(c: Config) { const s = this.read(); s.config = c; this.write(s) }
   async saveAnswers(a: AnswersFile, base?: AnswersFile | null) { const s = this.read(); const m = mergeAnswers(s.answers[a.userId] || null, a, base); s.answers[a.userId] = m; this.write(s); return m }
   async saveReviews(r: ReviewsFile) { const s = this.read(); s.reviews = r; this.write(s) }
-  async appendAudit(e: AuditEntry[]) { const s = this.read(); s.audit = [...s.audit, ...e].slice(-5000); this.write(s) }
+  async appendAudit(e: AuditEntry[]) { const s = this.read(); s.audit = [...s.audit, ...e].slice(-8000); this.write(s) }
   exportAll(): string { return JSON.stringify(this.read(), null, 1) }
   importAll(json: string) { this.write(JSON.parse(json)); this.cache = null }
 }

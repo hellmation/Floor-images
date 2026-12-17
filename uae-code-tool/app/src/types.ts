@@ -115,7 +115,11 @@ export interface ReviewsFile {
   cycles: Record<string, Record<string, Review>>                      // cycleId -> codeId -> review
   clarifications: Record<string, Record<string, Record<string, Clarification>>> // cycleId -> codeId -> reqN -> answer
 }
-export interface AuditEntry { at: string; by: string; action: string; target: string; detail?: string }
+/** One recorded difference: field `f`, on subject `on` (c:<code>[#<requirement>], u:<user>, p:<project>, d:<department>, y:<cycle>, or a setting path),
+ *  from one value to another. `k` says how to read the values; `fl` / `tl` are the names the values had at that moment; `cy` the cycle when it matters. */
+export interface AuditChange { f: string; on?: string; from?: string | null; to?: string | null; k?: string; fl?: string; tl?: string; cy?: string; note?: string }
+/** A change-log entry: who (`by`), when (`at`), what kind (`action`), on what (`target`), from which screen (`page`), and every difference (`changes`). */
+export interface AuditEntry { at: string; by: string; action: string; target: string; detail?: string; page?: string; changes?: AuditChange[] }
 
 export interface Snapshot {
   config: Config

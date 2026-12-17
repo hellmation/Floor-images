@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AnswersFile, AuditEntry, CodeAnswer, Config, Lang, ReviewsFile, Snapshot, User } from '../types'
 import { FolderAdapter, LocalAdapter, ConflictError, ReadOnlyError, mergeAnswers, hasFolderApi, loadHandle, storeHandle, type StorageAdapter } from './storage'
-import { now } from './scoring'
+import { now, effective, departmentOf } from './scoring'
+import { diffConfig, diffAnswer, diffReviews } from './auditDiff'
 import { t as tr, type Key } from '../i18n'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -137,13 +138,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const audit = useCallback(async (entries: AuditEntry[]) => { if (!adapter) return; try { await enqueue(() => adapter.appendAudit(entries, userId || 'unknown')); setSnap(s => s ? { ...s, audit: [...s.audit, ...entries] } : s) } catch { /* the log is informational; never block a save */ } }, [adapter, userId, enqueue])
 
+  /* Every save below records what changed, from what to what, worked out here from the stored copy (see auditDiff). */
+  const where = () => { try { return (location.hash.replace(/^#\/?/, '').split('?')[0] || 'home') } catch { return '' } }
   const saveConfig = useCallback(async (c: Config, a?: string) => {
     if (!adapter) return; const expected = snap?.config.updatedAt; c.updatedAt = now()
+    const changes = snap ? diffConfig(snap.config, c) : []
     try { await enqueue(() => adapter.saveConfig(c, expected)) }
     catch (e) { if (e instanceof ConflictError) { await load(adapter); throw new Error(tr(lang, 'configConflict')) } if (e instanceof ReadOnlyError) { setError(e.message); throw new Error(tr(lang, 'readOnlyData')) } throw e }
     setSnap(s => s ? { ...s, config: c } : s)
-    if (a) await audit([{ at: now(), by: userId || '?', action: 'config', target: a }])
-  }, [adapter, audit, userId, snap?.config.updatedAt, enqueue, load, lang])
+    if (a || changes.length) await audit([{ at: now(), by: userId || '?', action: 'config', target: a || '', page: where(), ...(changes.length ? { changes } : {}) }])
+  }, [adapter, audit, userId, snap, enqueue, load, lang])
 
   /** Write the current person's file: build from the latest known copy, merge on disk, then publish the merged result. */
   const snapRef = useRef<Snapshot | null>(null); snapRef.current = snap
@@ -166,22 +170,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [writeMine])
 
   const saveMyDepartment = useCallback(async (codeId: string, deptId: string | null) => {
-    await writeMine(file => { const departments = { ...(file.departments || {}) }; if (deptId) departments[codeId] = deptId; else delete departments[codeId]; return { ...file, updatedAt: now(), departments } })
-  }, [writeMine])
+    const s0 = snapRef.current; const cy0 = effCycle || s0?.config.currentCycleId || ''; const before = s0 ? departmentOf(s0, cy0, codeId) : null
+    const merged = await writeMine(file => { const departments = { ...(file.departments || {}) }; if (deptId) departments[codeId] = deptId; else delete departments[codeId]; return { ...file, updatedAt: now(), departments } })
+    const after = s0 && userId ? departmentOf({ ...s0, answers: { ...s0.answers, [userId]: merged } }, cy0, codeId) : deptId
+    if (s0 && (before || '') !== (after || '')) { const nm = (id?: string | null) => s0.config.departments.find(d => d.id === id)?.name_ar
+      void audit([{ at: now(), by: userId || '?', action: 'department', target: codeId, page: where(), changes: [{ f: 'code.dept', on: 'c:' + codeId, from: before || null, to: after || null, k: 'dept', fl: nm(before), tl: nm(after) }] }]) }
+  }, [writeMine, audit, userId, effCycle])
 
   const saveMyAnswer = useCallback(async (cy: string, codeId: string, a: CodeAnswer, action?: string) => {
+    const s0 = snapRef.current; const mineBefore = (myFileRef.current || (userId ? s0?.answers[userId] : null))?.cycles?.[cy]?.[codeId] || null
+    const before = s0 ? effective(s0, cy, codeId).state : 'none'
+    const changes = s0 ? diffAnswer(codeId, mineBefore, a, before, s0.config) : []
     const merged = await writeMine(file => ({ ...file, updatedAt: now(), cycles: { ...file.cycles, [cy]: { ...(file.cycles[cy] || {}), [codeId]: a } } }))
-    void audit([{ at: now(), by: userId || '?', action: action || (a.state === 'submitted' ? 'submit' : 'save'), target: `${cy}/${codeId}` }]) // informational; never delays the save
+    if (changes.length || action || a.state === 'submitted') void audit([{ at: now(), by: userId || '?', action: action || (a.state === 'submitted' ? 'submit' : 'save'), target: `${cy}/${codeId}`, page: where(), ...(changes.length ? { changes } : {}) }]) // never delays the save; a save that changed nothing is not logged
     return merged.cycles?.[cy]?.[codeId]
   }, [writeMine, audit, userId])
 
   const saveReviews = useCallback(async (r: ReviewsFile, a?: string) => {
     if (!adapter) return; const expected = snap?.reviews.updatedAt ?? ''; r.updatedAt = now()
+    const changes = snap ? diffReviews(snap, r) : []
     try { await enqueue(() => adapter.saveReviews(r, expected)) }
     catch (e) { if (e instanceof ConflictError) { await load(adapter); throw new Error(tr(lang, 'reviewConflict')) } if (e instanceof ReadOnlyError) { setError(e.message); throw new Error(tr(lang, 'readOnlyData')) } throw e }
     setSnap(s => s ? { ...s, reviews: r } : s)
-    if (a) await audit([{ at: now(), by: userId || '?', action: 'review', target: a }])
-  }, [adapter, audit, userId, enqueue, snap?.reviews.updatedAt, load, lang])
+    if (a || changes.length) await audit([{ at: now(), by: userId || '?', action: 'review', target: a || '', page: where(), ...(changes.length ? { changes } : {}) }])
+  }, [adapter, audit, userId, enqueue, snap, load, lang])
 
   const value: Ctx = {
     lang, setLang: setLangS, t: (k) => tr(lang, k), theme, setTheme: setThemeS,

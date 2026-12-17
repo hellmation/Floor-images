@@ -3,9 +3,9 @@ import { EvidenceCheck } from '../components/EvidenceCheck'
 import { useViewState } from '../store/viewState'
 import type React from 'react'
 import { useApp } from '../store/state'
+import { AuditLog } from '../components/AuditLog'
 import { master, uid, assigneeOf, deptName, workdaysUntil, DEFAULT_WEEKEND } from '../store/scoring'
-import { pick } from '../i18n'
-import { Avatar, PageHeader, fmtDate, useToast, errMsg, Empty, Modal, Req, Opt, fmtDay } from '../components/ui'
+import { Avatar, PageHeader, useToast, errMsg, Modal, Req, Opt, fmtDay } from '../components/ui'
 import { makePassword } from '../store/password'
 import { DEFAULT_EVIDENCE_ROOT } from '../store/evidenceFolder'
 import { Icon } from '../components/icons'
@@ -24,7 +24,6 @@ function DraftInput({ value, onCommit, number, min, ...rest }: { value: string |
   const commit = () => { let out = v.trim(); if (number) { const n = Number(out); if (out === '' || Number.isNaN(n) || (min !== undefined && n < min)) { setV(last.current); return } out = String(n) } if (out !== last.current) { last.current = out; onCommit(out) } else setV(out) }
   return <input className="input" {...rest} type={number ? 'number' : rest.type} value={v} onChange={e => setV(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
 }
-const AUDIT_ACTION: Record<string, [string, string]> = { config: ['إعدادات', 'Settings'], save: ['حفظ', 'Save'], submit: ['إرسال', 'Submit'], review: ['مراجعة', 'Review'] }
 export default function Admin() {
   const { t, lang, snap, saveConfig, user, cycleId } = useApp(); const cfg = snap!.config
   const admins = cfg.users.filter(u => u.active && u.role === 'admin').length
@@ -134,8 +133,7 @@ export default function Admin() {
           </>}
         </div>
       </div>}
-      {tab === 'audit' && (snap!.audit.length === 0 ? <Empty icon="clock" /> : <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>{t('at')}</th><th>{t('by')}</th><th>{t('action')}</th><th>{t('target')}</th></tr></thead><tbody>
-        {[...snap!.audit].reverse().slice(0, 300).map((a, i) => <tr key={i}><td className="whitespace-nowrap text-sm">{fmtDate(a.at, lang)}</td><td>{pick(lang, cfg.users.find(u => u.id === a.by) || { name_ar: a.by })}</td><td><span className="pill pill-muted">{AUDIT_ACTION[a.action] ? AUDIT_ACTION[a.action][lang === 'ar' ? 0 : 1] : a.action}</span></td><td className="code-id">{a.target}</td></tr>)}</tbody></table></div>)}
+      {tab === 'audit' && <AuditLog entries={snap!.audit} />}
     </div>
   )
 }
