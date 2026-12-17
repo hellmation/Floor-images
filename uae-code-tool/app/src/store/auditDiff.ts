@@ -123,6 +123,7 @@ const F: Record<string, [string, string]> = {
   'user.add': ['إضافة مستخدم', 'User added'], 'user.remove': ['حذف مستخدم', 'User deleted'], 'user.name': ['اسم المستخدم', 'User name'], 'user.nameEn': ['اسم المستخدم (إنجليزي)', 'User name (English)'], 'user.role': ['دور المستخدم', 'User role'], 'user.active': ['تفعيل المستخدم', 'User active'], 'user.email': ['البريد', 'Email'], 'user.password': ['كلمة المرور', 'Password'], 'user.photo': ['الصورة', 'Photo'],
   'project.add': ['إضافة مشروع', 'Project added'], 'project.remove': ['حذف مشروع', 'Project deleted'], 'project.name': ['اسم المشروع', 'Project name'], 'project.nameEn': ['اسم المشروع (إنجليزي)', 'Project name (English)'], 'project.owner': ['مالك المشروع', 'Project owner'], 'project.active': ['تفعيل المشروع', 'Project active'],
   'cycle.add': ['إضافة دورة', 'Cycle added'], 'cycle.remove': ['حذف دورة', 'Cycle deleted'], 'cycle.name': ['اسم الدورة', 'Cycle name'], 'cycle.nameEn': ['اسم الدورة (إنجليزي)', 'Cycle name (English)'], 'cycle.start': ['بداية الدورة', 'Cycle start'], 'cycle.end': ['نهاية الدورة', 'Cycle end'], 'cycle.due': ['تاريخ الاستحقاق', 'Due date'], 'cycle.status': ['حالة الدورة', 'Cycle status'], 'cycle.prefill': ['ترحيل من دورة', 'Carried from cycle'],
+  'folder.add': ['ملف جديد في المجلد', 'New file in the folder'], 'folder.late': ['ملف أُضيف بعد اعتماد الكود', 'File added after the code was approved'], 'folder.remove': ['ملف حُذف أو نُقل', 'File removed or moved'], 'folder.modify': ['ملف تغيّر (الحجم · تاريخ التعديل)', 'File changed (size · modified time)'], 'folder.more': ['تغييرات أخرى لم تُفصَّل', 'More changes not itemised'], 'folder.rename': ['إعادة تسمية ملف', 'File renamed'], 'folder.move': ['نقل ملف', 'File moved'], 'folder.back': ['ملف حُذف ثم أُعيد (الملف نفسه)', 'File removed, then put back (same file)'], 'folder.backNew': ['ملف حُذف ثم وُضع مكانه ملف مختلف بالاسم نفسه', 'File removed, then a different file put back under the same name'],
   currentCycle: ['الدورة الحالية', 'Current cycle'], 'entity.name': ['اسم الجهة', 'Entity name'], setting: ['إعداد', 'Setting'],
 }
 const SETTING: Record<string, [string, string]> = { 'scores.yes': ['درجة «نعم»', 'Score for Yes'], 'scores.partial': ['درجة «جزئي»', 'Score for Partial'], 'scores.no': ['درجة «لا»', 'Score for No'], 'points.high': ['نقاط الأثر العالي', 'High impact points'], 'points.medium': ['نقاط الأثر المتوسط', 'Medium impact points'], 'points.low': ['نقاط الأثر المنخفض', 'Low impact points'], 'points.none': ['نقاط الأثر غير المحدد', 'Unspecified impact points'],
@@ -134,7 +135,8 @@ const V: Record<string, Record<string, [string, string]>> = {
   role: { admin: ['مدير', 'Administrator'], reviewer: ['مراجع', 'Reviewer'], evaluator: ['مقيّم', 'Evaluator'], viewer: ['مشاهد', 'Viewer'] }, rating: { strong: ['قوي', 'Strong'], weak: ['ضعيف', 'Weak'] },
   text: { set: ['تم التعيين', 'Set'], changed: ['تم التغيير', 'Changed'], conclusive: ['قاطع', 'Conclusive'], editable: ['قابل للتعديل', 'Editable'], open: ['مفتوحة', 'Open'], closed: ['مغلقة', 'Closed'], planning: ['تخطيط', 'Planning'], review: ['قيد المراجعة', 'In review'] },
 }
-export const auditField = (c: AuditChange, lang: 'ar' | 'en') => { const i = lang === 'ar' ? 0 : 1; if (c.f === 'setting' && c.on && SETTING[c.on]) return SETTING[c.on][i]; return (F[c.f] || [c.f, c.f])[i] + (c.f === 'setting' && c.on ? ` (${c.on})` : '') }
+export const auditField = (c: AuditChange, lang: 'ar' | 'en') => { const i = lang === 'ar' ? 0 : 1; if (c.f === 'folder.late') return F[c.f][i] + (c.note ? (lang === 'ar' ? ` (اعتُمد ${c.note})` : ` (approved ${c.note})`) : '')
+  if (c.f === 'setting' && c.on && SETTING[c.on]) return SETTING[c.on][i]; return (F[c.f] || [c.f, c.f])[i] + (c.f === 'setting' && c.on ? ` (${c.on})` : '') }
 /** The from / to value as text. `side`: which of the two. Empty values read as "—" (or as the natural default where there is one). */
 export function auditValue(c: AuditChange, side: 'from' | 'to', lang: 'ar' | 'en', cfg: Config): string {
   const v = side === 'from' ? c.from : c.to; const kept = side === 'from' ? c.fl : c.tl; const i = lang === 'ar' ? 0 : 1; const k = c.k || 'text'
@@ -157,13 +159,14 @@ export function auditSubject(c: AuditChange, lang: 'ar' | 'en', cfg: Config): { 
   if (on.startsWith('d:')) return { text: pickName(cfg.departments) || (c.f === 'dept.add' ? '' : id) }; if (on.startsWith('y:')) return { text: id }
   return {}
 }
-export type AuditGroup = 'answers' | 'review' | 'distribution' | 'departments' | 'users' | 'projects' | 'cycles' | 'settings' | 'other'
+export type AuditGroup = 'folder' | 'answers' | 'review' | 'distribution' | 'departments' | 'users' | 'projects' | 'cycles' | 'settings' | 'other'
 export const auditGroupOf = (e: AuditEntry): AuditGroup => { const f = e.changes?.[0]?.f || ''
+  if (e.action === 'evidence-folder' || f.startsWith('folder.')) return 'folder'
   if (f.startsWith('answer.') || f.startsWith('req.') || f === 'code.deptConfirmed') return 'answers'; if (f.startsWith('review.') || f.startsWith('clarify.') || f.startsWith('evidence.')) return 'review'
   if (f.startsWith('code.')) return 'distribution'; if (f.startsWith('dept.')) return 'departments'; if (f.startsWith('user.')) return 'users'; if (f.startsWith('project.')) return 'projects'
   if (f.startsWith('cycle.') || f === 'currentCycle') return 'cycles'; if (f === 'setting' || f.startsWith('entity.')) return 'settings'
   return e.action === 'save' || e.action === 'submit' || e.action.startsWith('evidence-') ? 'answers' : e.action === 'review' ? 'review' : 'other' }
-export const AUDIT_GROUP: Record<AuditGroup, [string, string]> = { answers: ['الإجابات', 'Answers'], review: ['المراجعة', 'Review'], distribution: ['توزيع الأكواد', 'Code distribution'], departments: ['الإدارات', 'Departments'], users: ['المستخدمون', 'Users'], projects: ['المشاريع', 'Projects'], cycles: ['الدورات', 'Cycles'], settings: ['الإعدادات', 'Settings'], other: ['أخرى', 'Other'] }
+export const AUDIT_GROUP: Record<AuditGroup, [string, string]> = { folder: ['مجلد الأدلة', 'Evidence folder'], answers: ['الإجابات', 'Answers'], review: ['المراجعة', 'Review'], distribution: ['توزيع الأكواد', 'Code distribution'], departments: ['الإدارات', 'Departments'], users: ['المستخدمون', 'Users'], projects: ['المشاريع', 'Projects'], cycles: ['الدورات', 'Cycles'], settings: ['الإعدادات', 'Settings'], other: ['أخرى', 'Other'] }
 /** The codes an entry touches (for filtering and for a code's own history). */
 export const auditCodes = (e: AuditEntry): string[] => { const s = new Set<string>(); for (const c of e.changes || []) if (c.on?.startsWith('c:')) s.add(c.on.slice(2).split('#')[0])
   if (!e.changes?.length) { const m = /(\d+\.\d+\.\d+[a-z]?)/.exec(e.target || ''); if (m) s.add(m[1]) } return [...s] }

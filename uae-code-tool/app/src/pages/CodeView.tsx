@@ -20,7 +20,7 @@ export default function CodeView({ id }: { id: string }) {
   const toast = useToast()
   const code = codeById.get(id)
   const cfg = snap!.config; const cy = cycleId!
-  const codeLog = useMemo(() => (isAdmin || canReview) ? snap!.audit.filter(e => auditCodes(e).includes(id)) : [], [snap, id, isAdmin, canReview])
+  const codeLog = useMemo(() => (isAdmin || canReview) ? snap!.audit.filter(e => auditCodes(e).includes(id)).map(e => e.changes && auditCodes(e).length > 1 ? { ...e, changes: e.changes.filter(c => !c.on?.startsWith('c:') || c.on.slice(2).split('#')[0] === id) } : e) : [], [snap, id, isAdmin, canReview])   // from a bulk or folder entry, only this code's lines
   const cycle = cfg.cycles.find(c => c.id === cy)
   const assignee = code ? assigneeOf(code.id, cy, cfg) : null
   const eff = code ? effective(snap!, cy, code.id) : null

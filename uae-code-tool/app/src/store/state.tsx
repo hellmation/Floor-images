@@ -3,6 +3,8 @@ import type { AnswersFile, AuditEntry, CodeAnswer, Config, Lang, ReviewsFile, Sn
 import { FolderAdapter, LocalAdapter, ConflictError, ReadOnlyError, mergeAnswers, hasFolderApi, loadHandle, storeHandle, type StorageAdapter } from './storage'
 import { now, effective, departmentOf } from './scoring'
 import { diffConfig, diffAnswer, diffReviews } from './auditDiff'
+import { diffInventory, type FolderDiff } from './evidenceLog'
+import type { ScanResult } from './evidenceFolder'
 import { t as tr, type Key } from '../i18n'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -22,6 +24,8 @@ interface Ctx {
   /** The owner's choice of responsible department for a code they are assigned to (null clears it back to the configured default). */
   saveMyDepartment: (codeId: string, deptId: string | null) => Promise<void>
   saveReviews: (r: ReviewsFile, audit?: string) => Promise<void>
+  /** Compares a reading of the evidence folder with the shared previous one, logs what appeared, disappeared or changed, and keeps the new reading. */
+  recordFolderScan: (r: ScanResult) => Promise<FolderDiff | null>
   myAnswers: AnswersFile | null
 }
 const C = createContext<Ctx>(null as unknown as Ctx)
@@ -195,11 +199,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (a || changes.length) await audit([{ at: now(), by: userId || '?', action: 'review', target: a || '', page: where(), ...(changes.length ? { changes } : {}) }])
   }, [adapter, audit, userId, enqueue, snap, load, lang])
 
+  const recordFolderScan = useCallback(async (r: ScanResult): Promise<FolderDiff | null> => {
+    const s0 = snapRef.current; if (!adapter || !s0) return null
+    try {
+      const d = await enqueue(async () => { const all = await adapter.readInventories(); const d0 = diffInventory(all[r.root] || null, r, s0, effCycle || s0.config.currentCycleId || '')
+        if (!adapter.readOnly) await adapter.writeInventories({ ...all, [r.root]: d0.inv }); return { d0, prevAt: all[r.root]?.at || '' } })
+      if (d.d0.changes.length && !adapter.readOnly) await audit([{ at: r.at, by: userId || '?', action: 'evidence-folder', target: r.root, detail: d.prevAt, page: 'evidence', changes: d.d0.changes }])
+      return d.d0
+    } catch { return null }   // the folder log is informational: a failed write never breaks the archive
+  }, [adapter, audit, userId, enqueue, effCycle])
+
   const value: Ctx = {
     lang, setLang: setLangS, t: (k) => tr(lang, k), theme, setTheme: setThemeS,
     adapter, snap, loading, error, lastSync, user, setUserId: (id) => { setUserIdS(id); ss.set('userId', id || ''); if (id) ls.set('lastUserId', id) },
     cycleId: effCycle, setCycleId: (id) => { setCycleIdS(id); ls.set('cycleId', id) }, isAdmin, canReview,
-    connectFolder, reconnect, useLocal, refresh, needsReconnect, saveConfig, saveMyAnswer, saveMyNote, saveMyDepartment, saveReviews,
+    connectFolder, reconnect, useLocal, refresh, needsReconnect, saveConfig, saveMyAnswer, saveMyNote, saveMyDepartment, saveReviews, recordFolderScan,
     myAnswers: userId && snap ? snap.answers[userId] || null : null,
   }
   return <C.Provider value={value}>{children}</C.Provider>

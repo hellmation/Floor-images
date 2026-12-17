@@ -3,7 +3,8 @@ import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
 import { DeptFolders } from '../components/DeptFolders'
 import { useViewState } from '../store/viewState'
-import { master, departmentOf, deptName, sortIds } from '../store/scoring'
+import { master, departmentOf, deptName, sortIds, effective } from '../store/scoring'
+import { AuditLog } from '../components/AuditLog'
 import { evidenceSupported, linkEvidenceRoot, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
 import { pick, pickDesc } from '../i18n'
 import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp } from '../components/ui'
@@ -19,7 +20,12 @@ import { norm } from '../components/Shell'
 let lastScan: ScanResult | null = null
 /* The folder of the last scan, kept for this tab, so the automatic refresh re-reads the same folder (the linked root or another one). */
 let lastDir: FileSystemDirectoryHandle | null = null
+/* when each file was first seen by the shared folder log (file key -> time), from the last comparison made in this tab */
+let lastSeen: Map<string, string> | null = null
 let scanning = false
+const OWNER_PS = [`$out = Join-Path ([Environment]::GetFolderPath('Desktop')) ('evidence-file-owners_' + (Get-Date -Format 'yyyy-MM-dd_HHmm') + '.csv')`,
+  `Get-ChildItem -LiteralPath (Get-Location) -Recurse -File | Select-Object @{n='Folder';e={$_.DirectoryName.Substring((Get-Location).Path.Length).TrimStart('\\')}}, Name, @{n='Owner (copied by)';e={(Get-Acl -LiteralPath $_.FullName).Owner}}, @{n='Copied here (created)';e={$_.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')}}, @{n='Last modified';e={$_.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')}}, @{n='Size (bytes)';e={$_.Length}} | Sort-Object 'Copied here (created)' -Descending | Export-Csv -LiteralPath $out -NoTypeInformation -Encoding UTF8`,
+  `Write-Host ('Saved: ' + $out)`].join('\r\n')
 const AUTO_KEY = 'uae-code-tool:evidence-auto', AUTO_EVERY = 3 * 60 * 1000
 const autoPref = () => { try { return localStorage.getItem(AUTO_KEY) !== '0' } catch { return true } }
 
@@ -35,7 +41,7 @@ type Flag = 'has' | 'empty' | 'nofolder'
 const PAGE = 250
 
 export default function Evidence() {
-  const { t, lang, snap, cycleId } = useApp(); const cfg = snap!.config; const cy = cycleId!; const toast = useToast()
+  const { t, lang, snap, cycleId, recordFolderScan } = useApp(); const cfg = snap!.config; const cy = cycleId!; const toast = useToast()
   const L = (ar: string, en: string) => lang === 'ar' ? ar : en
   const [scan, setScan] = useState<ScanResult | null>(lastScan); const [busy, setBusy] = useState<{ n: number; dir: string } | null>(null); const stop = useRef({ now: false })
   /* Automatic refresh: on opening the page, when coming back to the window, and every few minutes while the page is open.
@@ -44,11 +50,16 @@ export default function Evidence() {
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const setAuto = (v: boolean) => { setAutoRaw(v); try { localStorage.setItem(AUTO_KEY, v ? '1' : '0') } catch { /* this visit only */ } }
   const alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  const apply = (r: ScanResult, prev: ScanResult | null, announce: boolean) => {
-    lastScan = r; void rememberScan(r); if (!alive.current) return
-    if (prev && prev.root === r.root) { const old = new Set(prev.files.map(scanFileKey)); const added = r.files.filter(f => !old.has(scanFileKey(f)))
-      if (added.length) { setFresh(s => new Set([...s, ...added.map(scanFileKey)])); if (announce) toast(`${L('ملفات جديدة في مجلد الأدلة', 'New files in the evidence folder')}: ${added.length}`, 'ok') } } else setFresh(new Set())
-    setScan(r)
+  const [seen, setSeen] = useState<Map<string, string> | null>(lastSeen)
+  /* a finished reading is shown at once, then compared with the shared previous reading: what appeared, disappeared or changed is written to the change log */
+  const apply = (r: ScanResult, _prev: ScanResult | null, announce: boolean) => {
+    lastScan = r; void rememberScan(r); if (alive.current) setScan(r)
+    void recordFolderScan(r).then(d => { if (!d) return
+      lastSeen = new Map(d.inv.files.filter(f => f.seen).map(f => [scanFileKey(f), f.seen as string])); if (!alive.current) return
+      setSeen(lastSeen); if (d.first) { setFresh(new Set()); return }
+      if (d.added.length) setFresh(x => new Set([...x, ...d.added.map(scanFileKey)]))
+      const n = d.added.length + d.removed.length + d.modified.length
+      if (n && announce) toast(`${L('تغيّر مجلد الأدلة', 'The evidence folder changed')}: ${[d.added.length && `+${d.added.length} ${L('ملف جديد', 'new')}`, d.removed.length && `−${d.removed.length} ${L('محذوف', 'removed')}`, d.modified.length && `${d.modified.length} ${L('معدّل', 'modified')}`].filter(Boolean).join(' · ')} — ${L('سُجّل في سجل التغييرات', 'recorded in the change log')}`, 'ok') })
   }
   const refresh = async () => {
     if (scanning || document.hidden) return
@@ -70,10 +81,10 @@ export default function Evidence() {
     const seen = () => { if (!document.hidden && (!lastScan || Date.now() - new Date(lastScan.at).getTime() > 60000)) void refreshRef.current() }
     document.addEventListener('visibilitychange', seen); window.addEventListener('focus', seen)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', seen); window.removeEventListener('focus', seen) } }, [auto])
-  const [vs, setVs] = useViewState('evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '' })
-  const { p, dep, st, q } = vs
+  const [vs, setVs] = useViewState('evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late' })
+  const { p, dep, st, q, al } = vs
   const [limit, setLimit] = useState(PAGE)
-  useEffect(() => { setLimit(PAGE) }, [p, dep, st, q])
+  useEffect(() => { setLimit(PAGE) }, [p, dep, st, q, al])
   const day = (ms: number) => ms ? new Date(ms).toLocaleDateString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
   const n0 = (x: number) => x.toLocaleString('en')
   const kindName = (k: FileKind) => { const x = KIND.get(k)!; return lang === 'ar' ? x.ar : x.en }
@@ -85,7 +96,7 @@ export default function Evidence() {
       if (scanning) return
       scanning = true; setNeed(false); stop.current = { now: false }; setBusy({ n: 0, dir: '' }); let last = 0
       const r = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id), (n, d) => { const now = Date.now(); if (now - last > 120) { last = now; setBusy({ n, dir: d }) } }, stop.current)
-      lastDir = dir; apply(r, lastScan, false); setAutoErr(false)
+      lastDir = dir; apply(r, lastScan, true); setAutoErr(false)
       toast(`${L('تم الفحص', 'Scan complete')}: ${n0(r.files.length)} ${L('ملف في', 'files in')} ${n0(r.folders)} ${L('مجلد', 'folders')}`, 'ok')
     } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') } finally { scanning = false; setBusy(null) }
   }
@@ -95,8 +106,11 @@ export default function Evidence() {
     const by = new Map<string, ScanFile[]>(); if (scan) for (const f of scan.files) if (f.codeId) { const a = by.get(f.codeId); if (a) a.push(f); else by.set(f.codeId, [f]) }
     return master.codes.map(c => { const files = (by.get(c.id) || []).slice().sort((a, b) => a.dir.localeCompare(b.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }))
       const folder = scan?.codeFolders[c.id] || ''; const flag: Flag = files.length ? 'has' : folder ? 'empty' : 'nofolder'
-      return { c, dept: departmentOf(snap!, cy, c.id) || '', files, size: files.reduce((s, f) => s + f.size, 0), folder: folder || files[0]?.dir || '', flag } }).sort((a, b) => sortIds(a.c.id, b.c.id))
-  }, [scan, snap, cy])
+      const e = effective(snap!, cy, c.id); const approvedAt = e.state === 'approved' ? (e.review?.reviewedAt || '') : ''
+      const late = approvedAt && seen ? files.filter(f => { const sn = seen.get(scanFileKey(f)); return !!sn && sn > approvedAt }) : []
+      return { c, dept: departmentOf(snap!, cy, c.id) || '', files, size: files.reduce((s, f) => s + f.size, 0), folder: folder || files[0]?.dir || '', flag, approvedAt, approvedEmpty: !!approvedAt && files.length === 0, late: new Set(late.map(scanFileKey)) } }).sort((a, b) => sortIds(a.c.id, b.c.id))
+  }, [scan, snap, cy, seen])
+  const alerts = useMemo(() => ({ approvedEmpty: rows.filter(r => r.approvedEmpty).length, late: rows.filter(r => r.late.size).length, lateFiles: rows.reduce((n, r) => n + r.late.size, 0) }), [rows])
   const loose = useMemo(() => scan ? scan.files.filter(f => !f.codeId) : [], [scan])
   type G = { has: number; empty: number; nofolder: number; files: number }
   const count = (list: typeof rows): G => { const g = { has: 0, empty: 0, nofolder: 0, files: 0 }; for (const r of list) { g[r.flag]++; g.files += r.files.length } return g }
@@ -107,11 +121,12 @@ export default function Evidence() {
   const depName = (id: string) => id === '_none' ? L('بدون إدارة', 'No department') : deptName(cfg, id, lang) || id
 
   const hit = (s: string) => !q || norm(s).includes(norm(q))
-  const shown = useMemo(() => rows.filter(r => (!p || r.c.pillar === p) && (!dep || (dep === '_none' ? !r.dept : r.dept === dep)) && (!st || r.flag === st)
-    && (hit(r.c.id + ' ' + r.c.desc_ar + ' ' + r.c.desc_en) || r.files.some(f => hit(f.name)))), [rows, p, dep, st, q])
+  const shown = useMemo(() => rows.filter(r => (!p || r.c.pillar === p) && (!dep || (dep === '_none' ? !r.dept : r.dept === dep)) && (!st || r.flag === st) && (!al || (al === 'late' ? r.late.size > 0 : r.approvedEmpty))
+    && (hit(r.c.id + ' ' + r.c.desc_ar + ' ' + r.c.desc_en) || r.files.some(f => hit(f.name)))), [rows, p, dep, st, q, al])
   const inScope = useMemo(() => count(rows.filter(r => (!p || r.c.pillar === p) && (!dep || (dep === '_none' ? !r.dept : r.dept === dep)))), [rows, p, dep])
-  const active = [p, dep, st, q].filter(Boolean).length; const clear = () => setVs({ p: '', dep: '', st: '', q: '' })
-  const goList = (patch: Partial<typeof vs>) => { setVs({ p: '', dep: '', st: '', q: '', ...patch }); setTimeout(() => document.getElementById('ev-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }
+  const folderLog = useMemo(() => snap!.audit.filter(e => e.action === 'evidence-folder' && (!scan || e.target === scan.root)), [snap, scan]); const [own, setOwn] = useState(false)
+  const active = [p, dep, st, q, al].filter(Boolean).length; const clear = () => setVs({ p: '', dep: '', st: '', q: '', al: '' })
+  const goList = (patch: Partial<typeof vs>) => { setVs({ p: '', dep: '', st: '', q: '', al: '', ...patch }); setTimeout(() => document.getElementById('ev-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }
 
   const exportCsv = () => {
     const esc = (v: string | number) => { const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
@@ -171,7 +186,9 @@ export default function Evidence() {
               <span className="ev-tile-n num"><CountUp value={tot[f]} /></span>
               <span className="ev-tile-s"><bdi dir="ltr" className="num">{fmtPct(tot[f] / master.codes.length * 100)}</bdi> {L('من', 'of')} <span className="num">{master.codes.length}</span> {t('codesCount')}{f === 'has' && <> · <span className="num">{n0(tot.files)}</span> {L('ملف', 'files')}</>}</span>
             </button>)}
-              <div className="ev-tile-bar"><Split g={tot} /><span className="stack-legend"><span><Calc k="evFolders" now={<>{tot.has} + {tot.empty} + {tot.nofolder} = {master.codes.length} · {tot.has} ÷ {master.codes.length} = {fmtPct(tot.has / master.codes.length * 100)}</>} />{t('howCalc')}</span><span><i className="s-has" />{FLAG.has[1]}</span><span><i className="s-empty" />{FLAG.empty[1]}</span><span><i className="s-none" />{FLAG.nofolder[1]}</span></span></div></div>
+              <div className="ev-tile-bar"><Split g={tot} /><span className="stack-legend"><span><Calc k="evFolders" now={<>{tot.has} + {tot.empty} + {tot.nofolder} = {master.codes.length} · {tot.has} ÷ {master.codes.length} = {fmtPct(tot.has / master.codes.length * 100)}</>} />{t('howCalc')}</span><span><i className="s-has" />{FLAG.has[1]}</span><span><i className="s-empty" />{FLAG.empty[1]}</span><span><i className="s-none" />{FLAG.nofolder[1]}</span></span></div>
+              <div className="ev-alerts"><button type="button" className={`ev-match ${alerts.approvedEmpty ? 'ev-bad' : ''}`} onClick={() => goList({ al: 'approvedEmpty' })} title={L('أكواد اعتُمدت ومجلدها لا يحتوي أي ملف', 'Codes that are approved while their folder holds no file')}><span>{L('معتمد والمجلد بلا ملفات', 'Approved, folder without files')}</span><b className="num">{alerts.approvedEmpty}</b></button>
+                <button type="button" className={`ev-match ${alerts.late ? 'ev-warn' : ''}`} onClick={() => goList({ al: 'late' })} title={L('ملفات ظهرت في المجلد بعد تاريخ اعتماد الكود', 'Files that appeared in the folder after the code was approved')}><span>{L('ملفات أضيفت بعد الاعتماد', 'Files added after approval')}</span><b className="num">{alerts.lateFiles}{alerts.late ? <small> · {alerts.late} {t('codesCount')}</small> : null}</b></button></div></div>
           </div>
         </section>
 
@@ -189,6 +206,7 @@ export default function Evidence() {
             tabs={<FilterTabs label={L('حالة المجلد', 'Folder state')} value={st} onChange={k => setVs({ st: k })} tabs={[{ k: '' as '' | Flag, label: t('all'), n: inScope.has + inScope.empty + inScope.nofolder }, { k: 'has', label: L('فيها أدلة', 'With evidence'), n: inScope.has }, { k: 'empty', label: L('فارغة', 'Empty'), n: inScope.empty }, { k: 'nofolder', label: FLAG.nofolder[1], n: inScope.nofolder }]} />}>
             <FilterChip label={t('pillar')} icon="layers" value={p} onChange={v => setVs({ p: v })}><option value="">{t('all')}</option>{master.pillars.map(x => <option key={x.id} value={x.id}>{x.id} · {pick(lang, x)}</option>)}</FilterChip>
             <FilterChip label={t('department')} icon="users" value={dep} onChange={v => setVs({ dep: v })}><option value="">{t('all')}</option>{byDept.map(([id]) => <option key={id} value={id}>{depName(id)}</option>)}</FilterChip>
+            <FilterChip label={L('تنبيهات', 'Alerts')} icon="alert" value={al} onChange={v => setVs({ al: v as typeof al })}><option value="">{t('all')}</option><option value="approvedEmpty">{L('معتمد والمجلد بلا ملفات', 'Approved, folder without files')} ({alerts.approvedEmpty})</option><option value="late">{L('ملفات أضيفت بعد الاعتماد', 'Files added after approval')} ({alerts.late})</option></FilterChip>
             <FilterSearch value={q} onChange={v => setVs({ q: v })} placeholder={L('ابحث باسم الملف أو رقم الكود', 'Search by file name or code number')} />
           </FilterBar>
           {shown.length === 0 ? <Empty icon="search" title={t('noMatches')}><button className="btn btn-sm mt-2" onClick={clear}>{t('resetFilters')}</button></Empty> :
@@ -196,15 +214,25 @@ export default function Evidence() {
               <tbody>{shown.slice(0, limit).map(r => <tr key={r.c.id} className={`ev-r-${r.flag}`}>
                 <td className="ev-code"><a className="code-id no-underline" href={'#/code/' + r.c.id}>{r.c.id}</a><span className="ev-clip" title={pickDesc(lang, r.c)}>{pickDesc(lang, r.c)}</span></td>
                 <td className="text-sm ev-wide">{deptName(cfg, r.dept, lang) || '—'}</td>
-                <td><span className={`pill pill-${FLAG[r.flag][0]}`} title={FLAG[r.flag][2]}>{FLAG[r.flag][1]}</span>{r.folder && <div className="ev-dir mt-1 ev-wide" dir="auto">{r.folder}</div>}</td>
+                <td><span className={`pill pill-${FLAG[r.flag][0]}`} title={FLAG[r.flag][2]}>{FLAG[r.flag][1]}</span>{r.approvedEmpty && <span className="pill pill-bad ms-1" title={`${L('اعتُمد الكود في', 'The code was approved on')} ${day(new Date(r.approvedAt).getTime())}`}>{L('معتمد بلا ملفات', 'Approved, no files')}</span>}{r.folder && <div className="ev-dir mt-1 ev-wide" dir="auto">{r.folder}</div>}</td>
                 <td className="num text-center font-bold">{r.files.length || <span className="text-muted font-normal">0</span>}</td>
                 <td>{r.files.length === 0 ? <span className="text-muted text-sm">{r.flag === 'empty' ? L('لا توجد ملفات في المجلد', 'No files in the folder') : L('لا يوجد مجلد لهذا الكود', 'This code has no folder')}</span> :
                   <ol className="ev-names">{r.files.map(f => { const sub = f.dir === r.folder ? '' : f.dir.startsWith(r.folder + ' / ') ? f.dir.slice(r.folder.length + 3) : f.dir
-                    return <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} />{fresh.has(scanFileKey(f)) && <span className="pill pill-ok ev-new">{L('جديد', 'New')}</span>}{sub && <span className="ev-dir" dir="auto"> · {sub}</span>}</span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li> })}</ol>}</td></tr>)}</tbody></table>
+                    return <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} />{fresh.has(scanFileKey(f)) && <span className="pill pill-ok ev-new">{L('جديد', 'New')}</span>}{r.late.has(scanFileKey(f)) && <span className="pill pill-warn ev-new" title={`${L('رُصد أول مرة', 'First seen')} ${fmtDate(seen!.get(scanFileKey(f)), lang)} · ${L('اعتُمد الكود', 'code approved')} ${fmtDate(r.approvedAt, lang)}`}>{L('بعد الاعتماد', 'After approval')}</span>}{sub && <span className="ev-dir" dir="auto"> · {sub}</span>}</span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li> })}</ol>}</td></tr>)}</tbody></table>
               {shown.length > limit && <div className="p-3 text-center"><button className="btn btn-sm" onClick={() => setLimit(limit + PAGE)}>{L('عرض المزيد', 'Show more')} ({shown.length - limit})</button></div>}</div>}
         </div>
 
         {/* 4. files that sit outside any code folder */}
+        <details className="card pad mt-4 aud-code" id="ev-log"><summary className="cursor-pointer list-none flex flex-wrap items-center gap-2 select-none"><Icon name="clock" className="text-accent-ink" /><span className="font-semibold">{L('سجل تغييرات مجلد الأدلة', 'Change log of the evidence folder')}</span><span className="pill pill-muted num">{folderLog.length}</span>
+            <span className="text-xs text-muted">{L('كل ملف ظهر أو حُذف أو تغيّر بين قراءة للمجلد والقراءة التي قبلها', 'Every file that appeared, was removed or changed between one reading of the folder and the one before')}</span></summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-muted m-0">{L('المتصفح يرى اسم الملف وحجمه وتاريخ تعديله فقط، ولا يرى من نسخه. لذلك يسجّل السجل وقت رصد التغيير ومن كانت أداته مفتوحة وقتها. لمعرفة من نسخ الملف ومتى بالضبط استخدم سكربت «مالك الملفات» أدناه: يقرأ ذلك من Windows نفسه.', 'A browser sees a file\'s name, size and modified time only, not who copied it. So the log records when the change was noticed and whose tool was open then. To learn who copied a file and exactly when, use the "file owners" script below: it reads that from Windows itself.')}</p>
+            <AuditLog entries={folderLog} compact />
+            <div><button className="btn btn-sm" onClick={() => setOwn(o => !o)}><Icon name="copy" />{L('سكربت مالك الملفات (PowerShell)', 'File owners script (PowerShell)')}</button>
+              {own && <div className="mt-2"><div className="label">{L('افتح PowerShell داخل مجلد الأدلة والصق هذا. ينشئ على سطح المكتب ملف Excel (CSV) فيه لكل ملف: المالك (من نسخه)، تاريخ النسخ، وتاريخ التعديل.', 'Open PowerShell inside the evidence folder and paste this. It creates a CSV on the desktop listing, for every file: the owner (who copied it), the time it was copied, and the modified time.')}</div>
+                <textarea className="textarea font-mono text-xs" dir="ltr" rows={5} readOnly value={OWNER_PS} onFocus={e => e.currentTarget.select()} /></div>}</div>
+          </div></details>
+
         {loose.length > 0 && <section className="card pad mt-4"><h2 className="card-title"><Icon name="alert" className="text-warn-ink" />{L('ملفات خارج مجلدات الأكواد', 'Files outside the code folders')} <span className="pill pill-warn num">{loose.length}</span></h2>
           <p className="card-hint mb-3">{L('ملفات ليست داخل مجلد يحمل رقم كود، فلا تُحسب لأي كود. انقلها إلى مجلد الكود الصحيح.', 'Files that are not inside a folder carrying a code number, so they count for no code. Move them into the right code folder.')}</p>
           <ol className="ev-names">{loose.slice(0, 200).map(f => <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} /><span className="ev-dir" dir="auto"> · {f.dir || '/'}</span></span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li>)}</ol></section>}

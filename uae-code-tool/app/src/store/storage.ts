@@ -1,4 +1,5 @@
 import type { AnswersFile, Config, ReviewsFile, AuditEntry, Snapshot } from '../types'
+import type { Inventories } from './evidenceLog'
 import { defaultConfig, emptyReviews, migrateConfig, ensureAdmin } from './defaults'
 
 /** Moves data stored under a renamed cycle id to the new id. Returns true when something changed. */
@@ -24,6 +25,9 @@ export interface StorageAdapter {
   saveAnswers(a: AnswersFile, base?: AnswersFile | null): Promise<AnswersFile>
   saveReviews(r: ReviewsFile, expectedUpdatedAt?: string): Promise<void>
   appendAudit(entries: AuditEntry[], userId: string): Promise<void>
+  /** The last reading of each evidence folder (by folder name), shared so that everyone compares a new reading with the same one. */
+  readInventories(): Promise<Inventories>
+  writeInventories(v: Inventories): Promise<void>
   /** Set when the stored data belongs to a newer app version: every write is refused so an old file cannot damage it. */
   readOnly?: string
 }
@@ -199,6 +203,8 @@ export class FolderAdapter implements StorageAdapter {
     const au = await (await this.data()).getDirectoryHandle('audit', { create: true }); const name = `${userId || 'unknown'}.json`
     const cur = (await readJson<AuditEntry[]>(au, name)) || []; await writeJson(au, name, [...cur, ...entries].slice(-6000))
   }
+  async readInventories() { return (await readJson<Inventories>(await this.data(), 'evidence-inventory.json')) || {} }
+  async writeInventories(v: Inventories) { this.guard(); await writeJson(await this.data(), 'evidence-inventory.json', v, false) }
 }
 
 /* ---------- local adapter ---------- */
@@ -226,6 +232,8 @@ export class LocalAdapter implements StorageAdapter {
   async saveAnswers(a: AnswersFile, base?: AnswersFile | null) { const s = this.read(); const m = mergeAnswers(s.answers[a.userId] || null, a, base); s.answers[a.userId] = m; this.write(s); return m }
   async saveReviews(r: ReviewsFile) { const s = this.read(); s.reviews = r; this.write(s) }
   async appendAudit(e: AuditEntry[]) { const s = this.read(); s.audit = [...s.audit, ...e].slice(-8000); this.write(s) }
+  async readInventories(): Promise<Inventories> { try { return JSON.parse(localStorage.getItem(LS + ':inventory') || '{}') as Inventories } catch { return {} } }
+  async writeInventories(v: Inventories) { try { localStorage.setItem(LS + ':inventory', JSON.stringify(v)) } catch { /* too large for this browser: the comparison then starts again from the next reading */ } }
   exportAll(): string { return JSON.stringify(this.read(), null, 1) }
   importAll(json: string) { this.write(JSON.parse(json)); this.cache = null }
 }

@@ -373,6 +373,10 @@ th .info-tip, dt .info-tip, .label .info-tip, .card-title .info-tip { margin-inl
 .aud-f { color: var(--fg-2); font-weight: 600; } .aud-subj { font-weight: 700; }
 .aud-from { color: var(--fg-2); overflow-wrap: anywhere; } .aud-w { font-size: .72rem; color: var(--muted); }
 .aud-to { font-weight: 700; color: var(--fg); overflow-wrap: anywhere; } .aud-arrow { color: var(--accent-ink); font-weight: 700; }
+.aud-facts { margin-inline: .35rem; padding: 0 .35rem; border-radius: 5px; background: var(--surface); border: 1px solid var(--line); font-size: .76rem; font-weight: 500; color: var(--fg-2); white-space: nowrap; }
+.aud-span { margin-top: .4rem; font-size: .8rem; color: var(--fg-2); } .aud[data-g="folder"] { --g: var(--ok); }
+.ev-alerts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } .ev-match.ev-warn b { color: var(--warn-ink); } .ev-match.ev-warn:hover { border-color: var(--warn); } .ev-match b small { font-size: .72rem; font-weight: 500; color: var(--muted); }
+@media (max-width: 640px) { .ev-alerts { grid-template-columns: 1fr; } }
 .aud-legacy { margin-top: .45rem; font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .aud-more { margin-top: .4rem; padding: .15rem .5rem; border: 0; border-radius: 6px; background: transparent; color: var(--accent-ink); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; } .aud-more:hover { background: var(--accent-soft); }
 .aud-compact .aud { padding: .55rem .7rem; } .aud-compact .aud-ch { font-size: .8rem; } .aud-code > summary::-webkit-details-marker { display: none; }
