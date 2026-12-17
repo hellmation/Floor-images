@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
+import { DeptFolders } from '../components/DeptFolders'
 import { useViewState } from '../store/viewState'
 import { master, departmentOf, deptName, sortIds } from '../store/scoring'
 import { evidenceSupported, linkEvidenceRoot, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
@@ -141,7 +142,7 @@ export default function Evidence() {
   return (
     <div>
       <PageHeader eyebrow={t('insights')} title={t('evArchive')} sub={L('كم مجلدًا فيه أدلة وكم مجلدًا ما زال فارغًا، وأسماء الملفات الموجودة في مجلد كل كود.', 'How many folders hold evidence and how many are still empty, and the names of the files in each code folder.')}
-        actions={<><button className="btn btn-sm" disabled={!scan || !!busy} onClick={exportCsv} title={L('الجدول الظاهر مع أسماء الملفات كملف CSV يفتح في Excel', 'The listed table with the file names as a CSV file that opens in Excel')}><Icon name="download" />{L('تصدير الجرد', 'Export inventory')}</button>
+        actions={<><DeptFolders /><button className="btn btn-sm" disabled={!scan || !!busy} onClick={exportCsv} title={L('الجدول الظاهر مع أسماء الملفات كملف CSV يفتح في Excel', 'The listed table with the file names as a CSV file that opens in Excel')}><Icon name="download" />{L('تصدير الجرد', 'Export inventory')}</button>
           <button className="btn btn-sm" disabled={!!busy} onClick={() => run(true)} title={L('فحص أي مجلد آخر، مثل مجلد منسقي الإدارات، دون تغيير المجلد المربوط', 'Scan any other folder, such as the focal points folder, without changing the linked one')}><Icon name="folder" />{L('فحص مجلد آخر', 'Scan another folder')}</button>
           <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => run(false)}><Icon name="refresh" />{scan ? L('إعادة الفحص', 'Scan again') : L('فحص مجلد الأدلة', 'Scan the evidence folder')}</button></>} />
 
