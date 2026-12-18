@@ -5,6 +5,7 @@ import { now, effective, departmentOf } from './scoring'
 import { diffConfig, diffAnswer, diffReviews } from './auditDiff'
 import { diffInventory, type FolderDiff } from './evidenceLog'
 import type { ScanResult } from './evidenceFolder'
+import { emptyIntake, mergeIntake, type IntakeFile, type IntakeShared } from './intake'
 import { t as tr, type Key } from '../i18n'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -25,7 +26,12 @@ interface Ctx {
   saveMyDepartment: (codeId: string, deptId: string | null) => Promise<void>
   saveReviews: (r: ReviewsFile, audit?: string) => Promise<void>
   /** Compares a reading of the evidence folder with the shared previous one, logs what appeared, disappeared or changed, and keeps the new reading. */
-  recordFolderScan: (r: ScanResult) => Promise<FolderDiff | null>
+  recordFolderScan: (r: ScanResult, role?: 'focal') => Promise<FolderDiff | null>
+  /** The focal points' files taken over so far and the last shared reading of their folder. Read on demand by the pages that show it, never at start-up. */
+  intake: IntakeShared | null
+  loadIntake: (maxAgeMs?: number) => Promise<IntakeShared | null>
+  /** Records files copied from the focal points' folder (`from`) into the team's folder (`to`) and writes them to the change log. */
+  recordIntake: (add: Record<string, IntakeFile[]>, from: string, to: string) => Promise<void>
   myAnswers: AnswersFile | null
 }
 const C = createContext<Ctx>(null as unknown as Ctx)
@@ -199,21 +205,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (a || changes.length) await audit([{ at: now(), by: userId || '?', action: 'review', target: a || '', page: where(), ...(changes.length ? { changes } : {}) }])
   }, [adapter, audit, userId, enqueue, snap, load, lang])
 
-  const recordFolderScan = useCallback(async (r: ScanResult): Promise<FolderDiff | null> => {
+  const recordFolderScan = useCallback(async (r: ScanResult, role?: 'focal'): Promise<FolderDiff | null> => {
     const s0 = snapRef.current; if (!adapter || !s0) return null
     try {
       const d = await enqueue(async () => { const all = await adapter.readInventories(); const d0 = diffInventory(all[r.root] || null, r, s0, effCycle || s0.config.currentCycleId || '')
-        if (!adapter.readOnly) await adapter.writeInventories({ ...all, [r.root]: d0.inv }); return { d0, prevAt: all[r.root]?.at || '' } })
+        if (role) d0.inv.role = role
+        if (!adapter.readOnly) await adapter.writeInventories({ ...all, [r.root]: d0.inv }); if (role) setIntake(v => v ? { ...v, focal: d0.inv } : v); return { d0, prevAt: all[r.root]?.at || '' } })
       if (d.d0.changes.length && !adapter.readOnly) await audit([{ at: r.at, by: userId || '?', action: 'evidence-folder', target: r.root, detail: d.prevAt, page: where(), changes: d.d0.changes }])
       return d.d0
     } catch { return null }   // the folder log is informational: a failed write never breaks the archive
   }, [adapter, audit, userId, enqueue, effCycle])
 
+  const [intake, setIntake] = useState<IntakeShared | null>(null)
+  const intakeRead = useRef<{ at: number; v: IntakeShared | null }>({ at: 0, v: null })
+  const loadIntake = useCallback(async (maxAgeMs = 0): Promise<IntakeShared | null> => {
+    if (!adapter) return null
+    if (maxAgeMs && intakeRead.current.v && Date.now() - intakeRead.current.at < maxAgeMs) return intakeRead.current.v
+    try { const v = await enqueue(async () => { const [rec, all] = await Promise.all([adapter.readIntake(), adapter.readInventories()])
+        const focal = Object.values(all).filter(x => x.role === 'focal').sort((a, b) => b.at.localeCompare(a.at))[0] || null
+        return { intake: rec && rec.codes ? rec : emptyIntake(), focal } })
+      intakeRead.current = { at: Date.now(), v }; setIntake(v); return v } catch { return null }
+  }, [adapter, enqueue])
+  const recordIntake = useCallback(async (add: Record<string, IntakeFile[]>, from: string, to: string) => {
+    if (!adapter) return; const at = now()
+    const merged = await enqueue(async () => { const m = mergeIntake(await adapter.readIntake(), add, at); await adapter.writeIntake(m); return m })
+    setIntake(v => ({ intake: merged, focal: v?.focal || null }))
+    const facts = (f: IntakeFile) => { const d = new Date(f.modified); const p = (n: number) => String(n).padStart(2, '0'); const b = f.size
+      return `${b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B'} · ${f.modified ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` : '—'}` }
+    const changes = Object.entries(add).flatMap(([code, list]) => list.map(f => ({ f: f.already ? 'intake.same' : 'intake.copy', on: 'c:' + code, from: `${f.name}  [${facts(f)}]`, to: `${f.to} / ${f.savedAs}` })))
+    if (changes.length) await audit([{ at, by: userId || '?', action: 'evidence-intake', target: from, detail: to, page: where(), changes: changes.length > 400 ? [...changes.slice(0, 400), { f: 'folder.more', to: String(changes.length - 400) }] : changes }])
+  }, [adapter, audit, userId, enqueue])
+
   const value: Ctx = {
     lang, setLang: setLangS, t: (k) => tr(lang, k), theme, setTheme: setThemeS,
     adapter, snap, loading, error, lastSync, user, setUserId: (id) => { setUserIdS(id); ss.set('userId', id || ''); if (id) ls.set('lastUserId', id) },
     cycleId: effCycle, setCycleId: (id) => { setCycleIdS(id); ls.set('cycleId', id) }, isAdmin, canReview,
-    connectFolder, reconnect, useLocal, refresh, needsReconnect, saveConfig, saveMyAnswer, saveMyNote, saveMyDepartment, saveReviews, recordFolderScan,
+    connectFolder, reconnect, useLocal, refresh, needsReconnect, saveConfig, saveMyAnswer, saveMyNote, saveMyDepartment, saveReviews, recordFolderScan, intake, loadIntake, recordIntake,
     myAnswers: userId && snap ? snap.answers[userId] || null : null,
   }
   return <C.Provider value={value}>{children}</C.Provider>

@@ -10,18 +10,24 @@ import { Icon } from '../components/icons'
 import { EvidenceRate } from '../components/EvidenceRate'
 import { EvidenceDrop } from '../components/EvidenceDrop'
 import { EvidencePartsEdit, EvidencePartsView, partsAnswered } from '../components/EvidenceParts'
+import { intakeOf } from '../store/intake'
 import type { AnswerStatus, CodeAnswer, ItemAnswer, EvidenceStrength, ReviewsFile, Code } from '../types'
 
 const emptyItem = (): ItemAnswer => ({ status: null, evidence: [], clarify: { flag: false, question: '' } })
 
 const BACK_LABEL: Record<string, 'browse' | 'review' | 'dashboard' | 'fulfilment' | 'notes' | 'home' | 'mapping' | 'standings' | 'admin' | 'cycles'> = { browse: 'browse', review: 'review', dashboard: 'dashboard', fulfil: 'fulfilment', notes: 'notes', home: 'home', mapping: 'mapping', standings: 'standings', admin: 'admin', cycles: 'cycles' }
 export default function CodeView({ id }: { id: string }) {
-  const { t, lang, snap, user, isAdmin, canReview, cycleId, saveMyAnswer, saveMyNote, saveMyDepartment, saveConfig, saveReviews } = useApp()
+  const { t, lang, snap, user, isAdmin, canReview, cycleId, saveMyAnswer, saveMyNote, saveMyDepartment, saveConfig, saveReviews, intake, loadIntake } = useApp()
   const toast = useToast()
   const code = codeById.get(id)
   const cfg = snap!.config; const cy = cycleId!
   const codeLog = useMemo(() => (isAdmin || canReview) ? snap!.audit.filter(e => auditCodes(e).includes(id)).map(e => e.changes && auditCodes(e).length > 1 ? { ...e, changes: e.changes.filter(c => !c.on?.startsWith('c:') || c.on.slice(2).split('#')[0] === id) } : e) : [], [snap, id, isAdmin, canReview])   // from a bulk or folder entry, only this code's lines
   const cycle = cfg.cycles.find(c => c.id === cy)
+  /* what the department's focal point left for this code: files still waiting in their folder (as of its last shared reading) and files already copied to the team folder */
+  useEffect(() => { void loadIntake(120000) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const focalEv = useMemo(() => { if (!intake) return null; const all = intake.intake.codes[id] || []; const rec = [...new Map(all.map(x => [x.to + '/' + x.savedAs, x])).values()];   // a file taken over again (a re-saved copy) is listed once, with its latest transfer
+    const v = intakeOf((intake.focal?.files || []).filter(f => f.codeId === id), all)
+    return rec.length || v.waiting.length ? { rec, waiting: v.waiting, readAt: intake.focal?.at || '' } : null }, [intake, id])
   const assignee = code ? assigneeOf(code.id, cy, cfg) : null
   const eff = code ? effective(snap!, cy, code.id) : null
   const myOwn = code ? snap!.answers[user!.id]?.cycles?.[cy]?.[code.id] : undefined
@@ -173,6 +179,15 @@ export default function CodeView({ id }: { id: string }) {
             {carried && <div className="text-sm text-info-ink bg-info-soft rounded-lg px-3 py-2 flex items-center gap-2"><Icon name="clock" />{t('carried')} (<bdi dir="ltr">{carried}</bdi>)</div>}
             {eff!.review && (eff!.state === 'returned' || eff!.state === 'approved' || (eff!.state === 'draft' && eff!.review.state === 'returned' && (!eff!.review.userId || eff!.review.userId === eff!.userId))) && <div className={`text-sm rounded-lg px-3 py-2 ${eff!.state === 'approved' ? 'bg-ok-soft text-ok-ink' : 'bg-bad-soft text-bad-ink'}`}><b>{t('reviewerComment')}</b> ({userName(eff!.review.reviewedBy)}, {fmtDate(eff!.review.reviewedAt, lang)}): {eff!.review.comment === 'reopened' ? t('reopen') : (eff!.review.comment || '—')}</div>}
           </div>
+          {focalEv && <section className="card pad intake-card flex flex-col gap-3">
+            <h2 className="card-title !m-0"><Icon name="users" className="text-accent-ink" />{lang === 'ar' ? 'أدلة منسق الإدارة لهذا الكود' : 'Evidence from the department\'s focal point'}</h2>
+            {focalEv.waiting.length > 0 && <div><h3><span className="pill pill-warn">{lang === 'ar' ? 'بانتظار القبول والنقل' : 'Waiting to be accepted'} · <span className="num">{focalEv.waiting.length}</span></span>{user!.role !== 'viewer' && <a className="btn btn-primary btn-sm no-underline" href={'#/focal?q=' + code.id}><Icon name="download" />{lang === 'ar' ? 'فتح أرشيف المنسقين لقبولها ونقلها' : 'Open the focal points archive to accept them'}</a>}</h3>
+              <ol className="ev-names">{focalEv.waiting.map(f => <li key={f.dir + '/' + f.name}><span /><span className="ev-name min-w-0" dir="auto">{f.name}</span><span /><span className="ev-meta num">{f.modified ? fmtDay(new Date(f.modified).toISOString(), lang) : ''}</span></li>)}</ol>
+              {focalEv.readAt && <p className="text-xs text-muted m-0 mt-2">{lang === 'ar' ? 'حسب آخر قراءة لمجلد المنسقين' : 'As of the last reading of the focal points\' folder'}: <bdi className="num">{fmtDate(focalEv.readAt, lang)}</bdi></p>}</div>}
+            {focalEv.rec.length > 0 && <div><h3><span className="pill pill-ok">{lang === 'ar' ? 'نُقلت إلى مجلد الكود لدى الفريق' : 'Transferred to the team\'s code folder'} · <span className="num">{focalEv.rec.length}</span></span></h3>
+              <ol className="ev-names">{focalEv.rec.map((f, k) => <li key={k}><span /><span className="min-w-0"><span className="ev-name" dir="auto">{f.savedAs}</span></span><span className="ev-meta">{userName(f.by)}</span><span className="ev-meta num">{fmtDate(f.at, lang)}</span></li>)}</ol>
+              <p className="text-xs text-muted m-0 mt-2">{lang === 'ar' ? 'المجلد' : 'Folder'}: <bdi dir="auto">{focalEv.rec[focalEv.rec.length - 1].to}</bdi> · {lang === 'ar' ? 'نقل الملفات لا يجيب عن الكود: قيّم الدليل وأجب عن كل متطلب كالمعتاد.' : 'Transferring the files does not answer the code: assess the evidence and answer each requirement as usual.'}</p></div>}
+          </section>}
           {code.requirements.map((r, i) => {
             const it = items[String(r.n)] || emptyItem(); const ca = clarAnswers[String(r.n)]
             const projOpts = [...linked.map(p => p!), ...cfg.projects.filter(p => p.active && !linked.some(l => l!.id === p.id))]

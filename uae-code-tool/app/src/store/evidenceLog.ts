@@ -11,7 +11,7 @@ import { effective } from './scoring'
  * before that; the file appeared somewhere between the two. */
 export interface InvFile { name: string; dir: string; size: number; modified: number; codeId: string | null; /** when the tool first saw the file; absent for files already there at the first reading */ seen?: string }
 /** `gone`: files that were removed, kept with the time their removal was noticed, so a file that comes back later is recognised as a return. */
-export interface Inventory { root: string; at: string; firstAt: string; files: InvFile[]; gone?: (InvFile & { goneAt: string })[] }
+export interface Inventory { root: string; at: string; firstAt: string; /** set on the focal points' folder, so its last reading can be found without knowing the folder's name */ role?: 'focal'; files: InvFile[]; gone?: (InvFile & { goneAt: string })[] }
 export type Inventories = Record<string, Inventory>
 export const invKey = (f: { dir: string; name: string }) => f.dir + '/' + f.name
 const MAX = 400

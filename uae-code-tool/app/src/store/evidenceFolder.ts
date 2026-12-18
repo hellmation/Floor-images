@@ -74,10 +74,10 @@ export const isPillarFolder = (name: string, id: string) => { const n = latin(na
 export const startsWithId = (name: string, id: string) => new RegExp('^\\s*(?:الكود|كود|المحور الفرعي|Code|Sub-?pillar)?\\s*[-_#]?\\s*' + esc(id) + NUM_END, 'i').test(latin(name))
 
 export interface SaveResult { segments: string[]; saved: string[]; createdCode: boolean; createdPillar: boolean }
-/** Saves files into the code's folder under the evidence root, creating the folder when it does not exist. With no
- *  files it only makes sure the folder is there. The code folder is looked for by its number inside the pillar folder,
- *  directly or one level down inside a sub-pillar folder; a code folder sitting directly in the root is used too. */
-export async function saveEvidenceFiles(rootDir: Dir, pillar: { id: string; name: string }, subId: string, codeId: string, files: File[], cache?: DirCache): Promise<SaveResult> {
+/** Finds the code's folder under the evidence root, creating it when it does not exist. The folder is looked for by its
+ *  number inside the pillar folder, directly or one level down inside a sub-pillar folder; a code folder sitting directly
+ *  in the root is used too. */
+async function locateCodeDir(rootDir: Dir, pillar: { id: string; name: string }, subId: string, codeId: string, cache?: DirCache): Promise<{ dir: Dir; segments: string[]; createdCode: boolean; createdPillar: boolean }> {
   const top = await dirs(rootDir, cache)
   let segments: string[] | null = null; let codeDir: Dir | null = null; let createdPillar = false, createdCode = false
   const atRoot = top.find(([n]) => startsWithId(n, codeId))
@@ -95,14 +95,42 @@ export async function saveEvidenceFiles(rootDir: Dir, pillar: { id: string; name
     if (!codeDir) { const parent = subEntry ? subEntry[1] : pDir; codeDir = await parent.getDirectoryHandle(codeId, { create: true }); segments = subEntry ? [pName, subEntry[0], codeId] : [pName, codeId]; createdCode = true
       const list = cache?.get(parent); if (list) list.push([codeId, codeDir]) }
   }
+  return { dir: codeDir, segments: segments!, createdCode, createdPillar }
+}
+/** Saves files into the code's folder under the evidence root, creating the folder when it does not exist. With no
+ *  files it only makes sure the folder is there. */
+export async function saveEvidenceFiles(rootDir: Dir, pillar: { id: string; name: string }, subId: string, codeId: string, files: File[], cache?: DirCache): Promise<SaveResult> {
+  const { dir: codeDir, segments, createdCode, createdPillar } = await locateCodeDir(rootDir, pillar, subId, codeId, cache)
   const saved: string[] = []
   for (const f of files) {
     let name = safeFile(f.name); const dot = name.lastIndexOf('.'); const stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : ''
     for (let i = 2; i < 200 && await exists(codeDir, name); i++) name = `${stem} (${i})${ext}` // never overwrite an existing evidence file
     const fh = await codeDir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(f); await w.close(); saved.push(name)
   }
-  return { segments: segments!, saved, createdCode, createdPillar }
+  return { segments, saved, createdCode, createdPillar }
 }
+/* ---------- Taking over the focal points' files: a copy into the same code's folder in the team's evidence folder ---------- */
+export interface CopyItem { file: File; /** sub-folders below the code folder, kept as they were */ sub: string[] }
+export interface CopyResult { segments: string[]; createdCode: boolean; files: { savedAs: string; to: string; already: boolean }[] }
+/** Copies files into the code's folder (and the same sub-folders below it). Nothing is ever overwritten: a file with the
+ *  same name and the same size is taken to be the same file and left alone; a different file with that name is saved
+ *  beside it as "name (2)". A copy that fails half-way is removed again. */
+export async function copyIntoCodeFolder(rootDir: Dir, pillar: { id: string; name: string }, subId: string, codeId: string, items: CopyItem[], cache?: DirCache): Promise<CopyResult> {
+  const { dir: codeDir, segments, createdCode } = await locateCodeDir(rootDir, pillar, subId, codeId, cache)
+  const out: CopyResult['files'] = []
+  for (const it of items) {
+    let d = codeDir; const path = [...segments]
+    for (const seg of it.sub) { const n = safeName(seg) || '_'; d = await d.getDirectoryHandle(n, { create: true }); path.push(n) }
+    const base = safeFile(it.file.name); const dot = base.lastIndexOf('.'); const stem = dot > 0 ? base.slice(0, dot) : base, ext = dot > 0 ? base.slice(dot) : ''
+    let name = base, already = false
+    for (let i = 2; i < 200; i++) { const size = await sizeOf(d, name); if (size === null) break; if (size === it.file.size) { already = true; break } name = `${stem} (${i})${ext}` }
+    if (!already) { const fh = await d.getFileHandle(name, { create: true })
+      try { const w = await fh.createWritable(); await w.write(it.file); await w.close() } catch (e) { try { await d.removeEntry(name) } catch { /* nothing usable was left */ } throw e } }
+    out.push({ savedAs: name, to: path.join(' / '), already })
+  }
+  return { segments, createdCode, files: out }
+}
+async function sizeOf(d: Dir, name: string): Promise<number | null> { try { return (await (await d.getFileHandle(name)).getFile()).size } catch { return null } }
 const safeFile = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'file'
 async function exists(d: Dir, name: string) { try { await d.getFileHandle(name); return true } catch { return false } }
 
@@ -175,6 +203,8 @@ export async function openScannedFile(f: { dir: string; name: string }, root: st
   const h = scanHandles.get(root)?.get(scanFileKey(f)); if (!h) return false
   const file = await h.getFile(); const url = URL.createObjectURL(file); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); return true
 }
+/** The file itself, read from the folder it was scanned in (this tab only). */
+export async function scannedFile(f: { dir: string; name: string }, root: string): Promise<File | null> { const h = scanHandles.get(root)?.get(scanFileKey(f)); if (!h) return null; return await h.getFile() }
 export const canOpenScanned = (f: { dir: string; name: string }, root: string) => !!scanHandles.get(root)?.has(scanFileKey(f))
 /** Reads the whole folder tree (read only) and lists every file with its type, size and date. A file belongs to the code
  *  whose numbered folder it sits under, at any depth and in any layout (pillar › sub-pillar › code, department › code, or

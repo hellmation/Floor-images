@@ -9,7 +9,7 @@ import { norm } from './Shell'
 
 /* The change log, read as a flight recorder: every entry says who, when, on what, and lists each difference as
  * "field: from → to". Used in full on the administration page (with filters and export) and compact on a code's page. */
-const ACTION: Record<string, [string, string]> = { config: ['تعديل', 'Change'], save: ['حفظ مسودة', 'Draft saved'], submit: ['إرسال للمراجعة', 'Submitted for review'], review: ['مراجعة', 'Review'], department: ['تغيير الإدارة', 'Department changed'], 'evidence-files': ['إضافة ملفات أدلة', 'Evidence files added'], 'evidence-questions': ['أسئلة الدليل', 'Evidence questions'], 'evidence-folder': ['رصد تغيّر', 'Change detected'] }
+const ACTION: Record<string, [string, string]> = { config: ['تعديل', 'Change'], save: ['حفظ مسودة', 'Draft saved'], submit: ['إرسال للمراجعة', 'Submitted for review'], review: ['مراجعة', 'Review'], department: ['تغيير الإدارة', 'Department changed'], 'evidence-files': ['إضافة ملفات أدلة', 'Evidence files added'], 'evidence-questions': ['أسئلة الدليل', 'Evidence questions'], 'evidence-folder': ['رصد تغيّر', 'Change detected'], 'evidence-intake': ['قبول ونقل أدلة المنسقين', 'Focal points\' evidence accepted and transferred'] }
 const PAGE: Record<string, [string, string]> = { home: ['الرئيسية', 'Home'], my: ['أعمالي', 'My work'], browse: ['تصفح الكود', 'Browse'], code: ['صفحة الكود', 'Code page'], review: ['المراجعة', 'Review'], mapping: ['ربط المشاريع', 'Project mapping'], cycles: ['الدورات', 'Cycles'], admin: ['الإدارة', 'Administration'], dashboard: ['لوحة المتابعة', 'Dashboard'], evidence: ['أرشيف الأدلة - تطوير الخدمات', 'Evidence archive - Service Development'], focal: ['أرشيف الأدلة - منسقو الإدارات', 'Evidence archive - FTA Focal points'], brief: ['ملخص للإدارة', 'Management brief'] }
 const STEP = 150, FOLD = 6
 
@@ -27,7 +27,7 @@ export function AuditLog({ entries, compact }: { entries: AuditEntry[]; compact?
   const key = (e: AuditEntry, n: number) => e.at + e.by + n
   /* a file line mixes an Arabic or Latin name with "[size · time]": each part keeps its own direction so neither scrambles the other */
   const Val = ({ c, side }: { c: AuditChange; side: 'from' | 'to' }) => { const v = auditValue(c, side, lang, cfg); const cls = side === 'from' ? 'aud-from' : 'aud-to'
-    if (!c.f.startsWith('folder.')) return <bdi className={cls}>{v}</bdi>
+    if (!c.f.startsWith('folder.') && !c.f.startsWith('intake.')) return <bdi className={cls}>{v}</bdi>
     return <span className={cls}>{v.split(/(\[[^\]]*\])/).filter(x => x.trim()).map((part, n) => part.startsWith('[') ? <bdi key={n} dir="ltr" className="num aud-facts">{part.slice(1, -1)}</bdi> : <bdi key={n} dir="auto">{part.trim()}</bdi>)}</span> }
   const Change = ({ c }: { c: AuditChange }) => { const s = auditSubject(c, lang, cfg); const single = /\.(add|remove)$/.test(c.f) || c.f === 'folder.late' || c.f === 'folder.more'
     return <li className="aud-ch">
@@ -55,13 +55,14 @@ export function AuditLog({ entries, compact }: { entries: AuditEntry[]; compact?
     {shown.length === 0 ? <Empty icon="search" title={L('لا توجد نتائج', 'No matches')} /> : <ol className="aud-list">{shown.slice(0, limit).map((e, n) => { const k = key(e, n); const ch = e.changes || []; const codes = auditCodes(e); const isOpen = open.has(k); const list = isOpen ? ch : ch.slice(0, FOLD); const g = auditGroupOf(e)
       return <li key={k} className="aud" data-g={g}>
         <div className="aud-head">
-          <span className="aud-who"><Avatar name={uname(e.by)} photo={cfg.users.find(u => u.id === e.by)?.photo} />{g === 'folder' && <span className="aud-w">{L('رُصد من أداة', 'noticed by the tool of')}</span>}<b>{uname(e.by)}</b></span>
+          <span className="aud-who"><Avatar name={uname(e.by)} photo={cfg.users.find(u => u.id === e.by)?.photo} />{e.action === 'evidence-folder' && <span className="aud-w">{L('رُصد من أداة', 'noticed by the tool of')}</span>}<b>{uname(e.by)}</b></span>
           <span className={`pill aud-pill aud-${g}`}>{AUDIT_GROUP[g][i]} · {(ACTION[e.action] || [e.action, e.action])[i]}</span>
           {ch.length > 1 && <span className="pill pill-muted num">{L('التغييرات', 'Changes')}: {ch.length}{codes.length > 1 ? ` · ${L('الأكواد', 'Codes')}: ${codes.length}` : ''}</span>}
           <time className="aud-at num" dateTime={e.at}>{when(e.at)}</time>
           {e.page && !compact && <span className="aud-page">{L('من صفحة', 'from')} {(PAGE[e.page.split('/')[0]] || [e.page, e.page])[i]}</span>}
         </div>
-        {g === 'folder' && <div className="aud-span">{e.detail ? <>{L('حدث التغيير بين القراءة السابقة', 'The change happened between the previous reading')} <b className="num">{when(e.detail)}</b> {L('وهذه القراءة', 'and this reading')} <b className="num">{when(e.at)}</b></> : null}{!compact && e.target ? <> · <bdi dir="auto">{e.target}</bdi></> : null}</div>}
+        {e.action === 'evidence-intake' && <div className="aud-span">{L('من مجلد', 'From folder')} <bdi dir="auto"><b>{e.target}</b></bdi> {L('إلى مجلد', 'to folder')} <bdi dir="auto"><b>{e.detail}</b></bdi></div>}
+        {e.action === 'evidence-folder' && <div className="aud-span">{e.detail ? <>{L('حدث التغيير بين القراءة السابقة', 'The change happened between the previous reading')} <b className="num">{when(e.detail)}</b> {L('وهذه القراءة', 'and this reading')} <b className="num">{when(e.at)}</b></> : null}{!compact && e.target ? <> · <bdi dir="auto">{e.target}</bdi></> : null}</div>}
         {ch.length > 0 ? <ul className="aud-changes">{list.map((c, m) => <Change key={m} c={c} />)}</ul>
           : <div className="aud-legacy"><span className="code-id">{e.target || '—'}</span> <span>{L('سجل قديم: لم تكن التفاصيل (من / إلى) تُسجَّل وقتها.', 'Older entry: the details (from / to) were not recorded at the time.')}</span></div>}
         {ch.length > FOLD && <button type="button" className="aud-more" onClick={() => setOpen(s => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })}>{isOpen ? L('إخفاء', 'Show less') : `${L('عرض كل التغييرات', 'Show all changes')} (${ch.length})`}</button>}

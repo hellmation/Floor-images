@@ -1,0 +1,36 @@
+import type { Inventory } from './evidenceLog'
+
+/* Intake of the focal points' evidence. The departments' focal points leave their files in their own shared folder; an
+ * evaluator accepts a code's files, and the tool copies them into the same code's folder in the team's evidence folder.
+ * The focal points' folder is never changed. What was copied is kept beside the tool's data on the shared folder, so
+ * everyone sees the same state: which files are still waiting, which were taken over, by whom and when. */
+export interface IntakeFile {
+  /** the file as it was in the focal points' folder when it was copied */
+  name: string; dir: string; size: number; modified: number
+  /** the name it has in the team's folder, and the folder it went to (relative to the team's evidence folder) */
+  savedAs: string; to: string
+  at: string; by: string
+  /** the same file was already in the team's folder, so nothing was copied */
+  already?: boolean
+}
+export interface Intake { updatedAt: string; codes: Record<string, IntakeFile[]> }
+export const emptyIntake = (): Intake => ({ updatedAt: '', codes: {} })
+/** A file counts as taken over only while it is exactly the file that was copied: a new version (other size or time) is waiting again. */
+export const intakeSig = (f: { name: string; dir: string; size: number; modified: number }) => `${f.dir}/${f.name}|${f.size}|${f.modified}`
+export type IntakeState = 'none' | 'waiting' | 'more' | 'done'
+export interface IntakeView<F> { state: IntakeState; waiting: F[]; taken: Map<F, IntakeFile>; last: IntakeFile | null }
+/** Where a code stands: nothing received, files waiting, new files since the last transfer, or everything taken over. */
+export function intakeOf<F extends { name: string; dir: string; size: number; modified: number }>(files: F[], record: IntakeFile[] | undefined): IntakeView<F> {
+  const by = new Map((record || []).map(x => [intakeSig(x), x])); const waiting: F[] = []; const taken = new Map<F, IntakeFile>()
+  for (const f of files) { const hit = by.get(intakeSig(f)); if (hit) taken.set(f, hit); else waiting.push(f) }
+  const last = (record || []).reduce<IntakeFile | null>((m, x) => !m || x.at > m.at ? x : m, null)
+  return { state: !files.length ? 'none' : !waiting.length ? 'done' : taken.size ? 'more' : 'waiting', waiting, taken, last }
+}
+/** Adds newly copied files to the shared record; a file already recorded is kept as it was first recorded. */
+export function mergeIntake(disk: Intake | null, add: Record<string, IntakeFile[]>, now: string): Intake {
+  const out: Intake = { updatedAt: now, codes: { ...(disk?.codes || {}) } }
+  for (const [code, list] of Object.entries(add)) { const cur = out.codes[code] || []; const have = new Set(cur.map(intakeSig)); out.codes[code] = [...cur, ...list.filter(x => !have.has(intakeSig(x)))] }
+  return out
+}
+/** What everyone can see without opening the focal points' folder: the shared record and the last shared reading of that folder. */
+export interface IntakeShared { intake: Intake; focal: Inventory | null }
