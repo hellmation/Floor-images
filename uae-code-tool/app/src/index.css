@@ -282,6 +282,7 @@ html[dir="rtl"] .chart-tip { transform: translate(calc(-100% - 12px), 14px); }
   body::before, body::after { display: none !important; }
   .rail, .topbar, footer, .btn, .seg, select, .toast-wrap, .chart-tip, .no-print { display: none !important; }
   .page, main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .content { min-height: 0 !important; }   /* a full-screen minimum height pushed a blank last page onto short printouts */
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 2px solid #b68a35; padding-bottom: .8rem; margin-bottom: 1.2rem; }
   .print-head img { height: 44px; width: auto; }
@@ -360,6 +361,29 @@ th .info-tip, dt .info-tip, .label .info-tip, .card-title .info-tip { margin-inl
 .hs-wrap { position: relative; display: grid; min-width: 0; } .hs-wrap > .info-tip { position: absolute; top: .3rem; inset-inline-end: .3rem; } .hs-wrap .hs-label { padding-inline-end: 1.35rem; }
 .side-row > span:first-child { display: inline-flex; align-items: center; gap: .3rem; }
 @media print { .info-tip { display: none !important; } }
+/* management brief: one page, readable on a shared screen and on A4 */
+.brief-page { display: grid; gap: 1rem; }
+.brief-verdict { --v: var(--ok); display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .9rem 1.1rem; border-radius: var(--r-card); border: 1px solid color-mix(in srgb, var(--v) 40%, transparent); border-inline-start: 6px solid var(--v); background: color-mix(in srgb, var(--v) 8%, var(--surface)); }
+.brief-verdict.v-bad { --v: var(--bad); } .brief-verdict.v-warn { --v: var(--warn); }
+.brief-flag { padding: .25rem .8rem; border-radius: 999px; background: var(--v); color: var(--on-status, #fff); font-weight: 800; font-size: .95rem; white-space: nowrap; }
+.brief-verdict p { margin: 0; flex: 1; min-width: min(100%, 18rem); font-size: 1.02rem; font-weight: 600; line-height: 1.6; }
+.brief-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: .75rem; }
+.brief-kpi { display: grid; gap: .1rem; padding: .85rem 1rem; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.brief-kpi > span { font-size: .82rem; font-weight: 700; color: var(--fg-2); } .brief-kpi > b { font-size: 2rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; } .brief-kpi > small { font-size: .76rem; color: var(--muted); }
+.brief-kpi.k-bad > b { color: var(--bad-ink); font-size: 1.45rem; }
+.brief-card { padding: 1rem 1.1rem; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.brief-card h2 { margin: 0 0 .7rem; font-size: 1rem; font-weight: 800; }
+.brief-bar { display: flex; gap: 2px; height: 12px; border-radius: 999px; overflow: hidden; background: var(--surface-3); min-width: 5rem; } .brief-bar i { display: block; min-width: 3px; }
+.brief-legend { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin-top: .6rem; font-size: .85rem; color: var(--fg-2); } .brief-legend span { display: inline-flex; align-items: baseline; gap: .35rem; } .brief-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; align-self: center; } .brief-legend b { color: var(--fg); font-size: 1rem; } .brief-legend small { color: var(--muted); }
+.brief-scroll { overflow-x: auto; }
+.brief-two { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
+.brief-tbl { width: 100%; border-collapse: collapse; font-size: .86rem; } .brief-tbl th { text-align: start; font-size: .72rem; font-weight: 700; color: var(--muted); padding: .3rem .4rem; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+.brief-tbl td { padding: .38rem .4rem; border-bottom: 1px solid var(--line); vertical-align: middle; } .brief-tbl tr:last-child td { border-bottom: 0; } .brief-tbl td.num, .brief-tbl th:not(:first-child):not(:last-child) { text-align: center; } .brief-tbl td:first-child { font-weight: 600; } .brief-tbl td:last-child { width: 28%; }
+.brief-tbl td.ok { color: var(--ok-ink); font-weight: 700; } .brief-tbl td.bad { color: var(--bad-ink); font-weight: 700; }
+.brief-points { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; } .brief-points li { --p: var(--info); padding: .45rem .7rem; border-radius: 8px; border-inline-start: 4px solid var(--p); background: color-mix(in srgb, var(--p) 7%, var(--surface)); font-size: .92rem; line-height: 1.6; }
+.brief-points .p-bad { --p: var(--bad); } .brief-points .p-warn { --p: var(--warn); } .brief-points .p-ok { --p: var(--ok); } .brief-none, .brief-foot { margin: 0; color: var(--muted); font-size: .8rem; }
+@media print { @page { size: A4 portrait; margin: 10mm; } .brief-page { gap: .55rem; } .brief-page > .page-head { display: none !important; } .brief-page .print-head { margin-bottom: .2rem; padding-bottom: .4rem; }
+  .brief-card, .brief-kpi, .brief-verdict { break-inside: avoid; box-shadow: none; padding: .5rem .7rem; } .brief-kpi > b { font-size: 1.5rem; } .brief-kpi.k-bad > b { font-size: 1.15rem; } .brief-verdict p { font-size: .9rem; } .brief-tbl { font-size: .72rem; } .brief-tbl td { padding: .2rem .3rem; } .brief-points li { font-size: .78rem; padding: .28rem .55rem; } .brief-card h2 { font-size: .88rem; margin-bottom: .4rem; } .brief-legend { font-size: .76rem; } .brief-kpis { grid-template-columns: repeat(4, 1fr); } .brief-two { grid-template-columns: 1.25fr 1fr; gap: .55rem; } .brief-scroll { overflow: visible; } .brief-tbl th:last-child, .brief-tbl td:last-child { display: none; } .brief-tbl td:first-child { white-space: normal; } .brief-tbl th { white-space: normal; font-size: .62rem; padding: .15rem .2rem; line-height: 1.2; } .brief-tbl td.num { width: 11%; } .brief-two > .brief-card { overflow: hidden; } .brief-bar { height: 9px; } .brief-foot { display: none; } .brief-points { gap: .2rem; } .brief-page { gap: .4rem !important; } .brief-kpi { padding: .35rem .6rem !important; } .brief-kpi > b { font-size: 1.3rem !important; } .brief-kpi.k-bad > b { font-size: 1.05rem !important; } .brief-tbl td { padding: .14rem .3rem !important; } .brief-points li { font-size: .74rem !important; padding: .2rem .5rem !important; line-height: 1.45 !important; } .brief-card { padding: .4rem .65rem !important; } .brief-verdict { padding: .4rem .65rem !important; } .brief-legend { margin-top: .35rem !important; } .brief-card.brief-open { break-inside: auto; } .brief-points li { break-inside: avoid; } .brief-two { align-items: start; } }
 /* change log */
 .aud-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .aud { --g: var(--muted); padding: .75rem .9rem; border-radius: var(--r-card); border: 1px solid var(--line); border-inline-start: 4px solid var(--g); background: var(--surface); }

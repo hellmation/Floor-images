@@ -143,7 +143,7 @@ export default function Dashboard() {
     <div>
       <PrintHeader title={`${t('reportOf')}: ${t('dashboard')}`} sub={cname(cfg.cycles.find(c => c.id === cy) || { name: cy })} />
       <PageHeader eyebrow={t('insights')} title={t('dashboard')} sub={t('overview')} actions={<>
-        <RefreshButton /><button className="btn btn-sm" onClick={() => window.print()}><Icon name="download" />{t('printReport')}</button>
+        <RefreshButton /><a className="btn btn-sm no-underline" href="#/brief" title={lang === 'ar' ? 'الوضع الحالي في صفحة واحدة، جاهزة للعرض أو الطباعة' : 'The current state on one page, ready to show or print'}><Icon name="flag" />{t('brief')}</a><button className="btn btn-sm" onClick={() => window.print()}><Icon name="download" />{t('printReport')}</button>
         <div className="seg ftabs"><button aria-pressed={!approvedOnly} onClick={() => setApprovedOnly(false)}>{t('allAnswered')}</button><button aria-pressed={approvedOnly} onClick={() => setApprovedOnly(true)}>{t('approvedOnly')}</button></div>
         <FilterChip label={t('compareWith')} icon="calendar" value={cmp} onChange={setCmp}><option value="">{t('none')}</option>{cfg.cycles.filter(c => c.id !== cy).map(c => <option key={c.id} value={c.id}>{cname(c)}</option>)}</FilterChip></>} />
 
