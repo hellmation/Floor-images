@@ -204,7 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const d = await enqueue(async () => { const all = await adapter.readInventories(); const d0 = diffInventory(all[r.root] || null, r, s0, effCycle || s0.config.currentCycleId || '')
         if (!adapter.readOnly) await adapter.writeInventories({ ...all, [r.root]: d0.inv }); return { d0, prevAt: all[r.root]?.at || '' } })
-      if (d.d0.changes.length && !adapter.readOnly) await audit([{ at: r.at, by: userId || '?', action: 'evidence-folder', target: r.root, detail: d.prevAt, page: 'evidence', changes: d.d0.changes }])
+      if (d.d0.changes.length && !adapter.readOnly) await audit([{ at: r.at, by: userId || '?', action: 'evidence-folder', target: r.root, detail: d.prevAt, page: where(), changes: d.d0.changes }])
       return d.d0
     } catch { return null }   // the folder log is informational: a failed write never breaks the archive
   }, [adapter, audit, userId, enqueue, effCycle])

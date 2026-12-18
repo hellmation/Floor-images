@@ -12,8 +12,8 @@ export const evidenceRootName = () => root?.name || null
 const DB = 'uae-code-evidence', STORE = 'handles'
 const withTimeout = <T,>(p: Promise<T>, ms = 3000) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))])
 function idb(): Promise<IDBDatabase> { return new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')) }) }
-async function remember(h: Dir) { try { const db = await withTimeout(idb()); await withTimeout(new Promise<void>((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(h, 'root'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) })); db.close() } catch { /* the link then lasts for this tab only */ } }
-async function recall(): Promise<Dir | null> { try { const db = await withTimeout(idb()); const h = await withTimeout(new Promise<Dir | null>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).get('root'); q.onsuccess = () => res((q.result as Dir) || null); q.onerror = () => rej(q.error) })); db.close(); return h && typeof (h as Dir).getDirectoryHandle === 'function' ? h : null } catch { return null } }
+async function remember(h: Dir, key = 'root') { try { const db = await withTimeout(idb()); await withTimeout(new Promise<void>((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(h, key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) })); db.close() } catch { /* the link then lasts for this tab only */ } }
+async function recall(key = 'root'): Promise<Dir | null> { try { const db = await withTimeout(idb()); const h = await withTimeout(new Promise<Dir | null>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).get(key); q.onsuccess = () => res((q.result as Dir) || null); q.onerror = () => rej(q.error) })); db.close(); return h && typeof (h as Dir).getDirectoryHandle === 'function' ? h : null } catch { return null } }
 async function allowed(h: AnyDir, ask: boolean): Promise<boolean> {
   try { if (!h.queryPermission) return true; if (await h.queryPermission({ mode: 'readwrite' }) === 'granted') return true; if (ask && h.requestPermission) return await h.requestPermission({ mode: 'readwrite' }) === 'granted'; return false } catch { return false }
 }
@@ -30,6 +30,20 @@ export async function evidenceRootState(): Promise<'ready' | 'ask' | 'none'> {
   if (!root) return 'none'
   return await allowed(root as AnyDir, false) ? 'ready' : 'ask'
 }
+/* ---------- The focal points' folder: where the departments' focal points leave their evidence. It is only ever read. ---------- */
+export const DEFAULT_FOCAL_ROOT = '\\\\Aprodinfsmb.tax.ae\\Misc\\UAE Code - كود الامارات'
+let focal: Dir | null = null
+const canRead = async (h: AnyDir, ask: boolean) => { try { if (!h.queryPermission) return true; if (await h.queryPermission({ mode: 'read' }) === 'granted') return true; return ask && h.requestPermission ? await h.requestPermission({ mode: 'read' }) === 'granted' : false } catch { return false } }
+/** Links the focal points' folder (read only): re-grants the remembered one or opens the picker. Must be called from a click. */
+export async function linkFocalRoot(forcePick = false): Promise<Dir | null> {
+  if (!evidenceSupported()) return null
+  if (!forcePick) { if (!focal) focal = await recall('focal'); if (focal && await canRead(focal as AnyDir, true)) return focal }
+  const picked = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'read', id: 'uae-code-evidence-focal' })
+  focal = picked; await remember(picked, 'focal'); return picked
+}
+export async function focalRootState(): Promise<'ready' | 'ask' | 'none'> { if (!evidenceSupported()) return 'none'; if (!focal) focal = await recall('focal'); if (!focal) return 'none'; return await canRead(focal as AnyDir, false) ? 'ready' : 'ask' }
+export async function focalRootReady(): Promise<Dir | null> { return await focalRootState() === 'ready' ? focal : null }
+
 /** Links the evidence root: re-grants a remembered folder or opens the picker. Must be called from a click. */
 export async function linkEvidenceRoot(forcePick = false): Promise<Dir | null> {
   if (!evidenceSupported()) return null
@@ -155,19 +169,19 @@ const CODE_AT_START = /^\s*(?:(?:الكود|كود|Code)\s*[-_#]?\s*)?(\d+\.\d+\
 const SKIP_FILE = /^(?:\.|~\$|Thumbs\.db$|desktop\.ini$|_فحص ربط الأداة)/i
 const MAX_FILES = 25000, MAX_DEPTH = 9
 /* File handles of the last scan, kept for this tab only, so a file can be opened from the archive. They are never stored. */
-const scanHandles = new Map<string, FileSystemFileHandle>()
+const scanHandles = new Map<string, Map<string, FileSystemFileHandle>>()   // scanned folder name -> file key -> handle
 export const scanFileKey = (f: { dir: string; name: string }) => f.dir + '/' + f.name
-export async function openScannedFile(f: { dir: string; name: string }): Promise<boolean> {
-  const h = scanHandles.get(scanFileKey(f)); if (!h) return false
+export async function openScannedFile(f: { dir: string; name: string }, root: string): Promise<boolean> {
+  const h = scanHandles.get(root)?.get(scanFileKey(f)); if (!h) return false
   const file = await h.getFile(); const url = URL.createObjectURL(file); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); return true
 }
-export const canOpenScanned = (f: { dir: string; name: string }) => scanHandles.has(scanFileKey(f))
+export const canOpenScanned = (f: { dir: string; name: string }, root: string) => !!scanHandles.get(root)?.has(scanFileKey(f))
 /** Reads the whole folder tree (read only) and lists every file with its type, size and date. A file belongs to the code
  *  whose numbered folder it sits under, at any depth and in any layout (pillar › sub-pillar › code, department › code, or
  *  code folders directly in the root); a loose file whose own name starts with a code number is filed under that code. */
 export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: string[], onProgress?: (files: number, folder: string) => void, stop?: { now: boolean }): Promise<ScanResult> {
   const t0 = Date.now(); const known = new Map(codeIds.map(id => [id.toLowerCase(), id])); const res: ScanResult = { root: rootDir.name, at: new Date().toISOString(), ms: 0, files: [], codeFolders: {}, folders: 0, truncated: false, errors: 0 }
-  scanHandles.clear()
+  const handles = new Map<string, FileSystemFileHandle>(); scanHandles.set(rootDir.name, handles)
   const codeOf = (name: string) => { const m = CODE_AT_START.exec(latin(name)); return m ? known.get(m[1].toLowerCase()) || null : null }
   const walk = async (d: Dir, path: string[], codeId: string | null, pillarId: string | null, depth: number): Promise<void> => {
     if (stop?.now || res.truncated) return
@@ -182,7 +196,7 @@ export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: s
         const dot = name.lastIndexOf('.'); const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
         const own = codeId || codeOf(name)
         const rec: ScanFile = { name, ext, kind: kindOf(ext), size, modified, dir, codeId: own, pillarId: own ? own.split('.')[0] : pillarId }
-        res.files.push(rec); scanHandles.set(scanFileKey(rec), h)
+        res.files.push(rec); handles.set(scanFileKey(rec), h)
       }))
     }
     if (depth >= MAX_DEPTH) return
@@ -206,5 +220,5 @@ export async function pickFolderToScan(): Promise<Dir | null> {
   return await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Dir> }).showDirectoryPicker({ mode: 'read', id: 'uae-code-evidence-scan' })
 }
 /* The last inventory is kept on this computer (beside the remembered folder link), so the archive opens with it until the next scan. */
-export async function rememberScan(r: ScanResult): Promise<void> { try { const db = await withTimeout(idb()); await withTimeout(new Promise<void>((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(r, 'scan'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) }), 8000); db.close() } catch { /* kept for this tab only */ } }
-export async function recallScan(): Promise<ScanResult | null> { try { const db = await withTimeout(idb()); const r = await withTimeout(new Promise<ScanResult | null>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).get('scan'); q.onsuccess = () => res((q.result as ScanResult) || null); q.onerror = () => rej(q.error) })); db.close(); return r && Array.isArray(r.files) ? r : null } catch { return null } }
+export async function rememberScan(r: ScanResult, key = 'scan'): Promise<void> { try { const db = await withTimeout(idb()); await withTimeout(new Promise<void>((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(r, key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) }), 8000); db.close() } catch { /* kept for this tab only */ } }
+export async function recallScan(key = 'scan'): Promise<ScanResult | null> { try { const db = await withTimeout(idb()); const r = await withTimeout(new Promise<ScanResult | null>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).get(key); q.onsuccess = () => res((q.result as ScanResult) || null); q.onerror = () => rej(q.error) })); db.close(); return r && Array.isArray(r.files) ? r : null } catch { return null } }

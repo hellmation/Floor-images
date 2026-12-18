@@ -5,7 +5,7 @@ import { DeptFolders } from '../components/DeptFolders'
 import { useViewState } from '../store/viewState'
 import { master, departmentOf, deptName, sortIds, effective } from '../store/scoring'
 import { AuditLog } from '../components/AuditLog'
-import { evidenceSupported, linkEvidenceRoot, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
+import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvidenceRoot, linkFocalRoot, focalRootReady, focalRootState, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
 import { pick, pickDesc } from '../i18n'
 import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp } from '../components/ui'
 import { FilterBar, FilterChip, FilterSearch, FilterTabs } from '../components/filters'
@@ -17,11 +17,11 @@ import { norm } from '../components/Shell'
  * straight from the folder. It answers two questions: how many code folders hold evidence and how many are still empty,
  * and exactly which files sit in each code's folder. Nothing is read until the person presses Scan; the last inventory
  * is kept on this computer. */
-let lastScan: ScanResult | null = null
-/* The folder of the last scan, kept for this tab, so the automatic refresh re-reads the same folder (the linked root or another one). */
-let lastDir: FileSystemDirectoryHandle | null = null
-/* when each file was first seen by the shared folder log (file key -> time), from the last comparison made in this tab */
-let lastSeen: Map<string, string> | null = null
+/* The page serves two folders: the team's own evidence folder ("team") and the folder where the departments' focal points
+ * leave their evidence ("focal"). Each keeps its own last reading, folder link and first-seen times for this tab. */
+export type ArchiveSource = 'team' | 'focal'
+type Mem = { scan: ScanResult | null; dir: FileSystemDirectoryHandle | null; seen: Map<string, string> | null }
+const mem: Record<ArchiveSource, Mem> = { team: { scan: null, dir: null, seen: null }, focal: { scan: null, dir: null, seen: null } }
 let scanning = false
 const OWNER_PS = [`$out = Join-Path ([Environment]::GetFolderPath('Desktop')) ('evidence-file-owners_' + (Get-Date -Format 'yyyy-MM-dd_HHmm') + '.csv')`,
   `Get-ChildItem -LiteralPath (Get-Location) -Recurse -File | Select-Object @{n='Folder';e={$_.DirectoryName.Substring((Get-Location).Path.Length).TrimStart('\\')}}, Name, @{n='Owner (copied by)';e={(Get-Acl -LiteralPath $_.FullName).Owner}}, @{n='Copied here (created)';e={$_.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')}}, @{n='Last modified';e={$_.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')}}, @{n='Size (bytes)';e={$_.Length}} | Sort-Object 'Copied here (created)' -Descending | Export-Csv -LiteralPath $out -NoTypeInformation -Encoding UTF8`,
@@ -40,48 +40,56 @@ const fmtSize = (b: number) => b >= 1073741824 ? (b / 1073741824).toFixed(1) + '
 type Flag = 'has' | 'empty' | 'nofolder'
 const PAGE = 250
 
-export default function Evidence() {
+export default function Evidence({ source = 'team' }: { source?: ArchiveSource }) {
   const { t, lang, snap, cycleId, recordFolderScan } = useApp(); const cfg = snap!.config; const cy = cycleId!; const toast = useToast()
   const L = (ar: string, en: string) => lang === 'ar' ? ar : en
-  const [scan, setScan] = useState<ScanResult | null>(lastScan); const [busy, setBusy] = useState<{ n: number; dir: string } | null>(null); const stop = useRef({ now: false })
+  const M = mem[source]; const isFocal = source === 'focal'; const scanKey = isFocal ? 'scan:focal' : 'scan'
+  /* what each folder is called on screen, the path people should pick, and how its link is kept */
+  const S = isFocal
+    ? { title: t('evArchiveFocal'), folder: L('مجلد منسقي الإدارات', 'the focal points\' folder'), path: DEFAULT_FOCAL_ROOT, sub: L('ما وضعه منسقو الإدارات في مجلدهم المشترك: كم مجلدًا وصله ملفات وكم مجلدًا ما زال فارغًا، وأسماء الملفات في مجلد كل كود.', 'What the departments\' focal points have put in their shared folder: how many folders received files, how many are still empty, and the file names in each code folder.'),
+        scanBtn: L('فحص مجلد المنسقين', 'Scan the focal points\' folder'), link: linkFocalRoot, state: focalRootState, ready: focalRootReady }
+    : { title: t('evArchive'), folder: L('مجلد أدلة فريق تطوير الخدمات', 'the Service Development evidence folder'), path: cfg.settings.evidenceRoot || DEFAULT_EVIDENCE_ROOT, sub: L('مجلد الأدلة المعتمد لدى الفريق: كم مجلدًا فيه أدلة وكم مجلدًا ما زال فارغًا، وأسماء الملفات الموجودة في مجلد كل كود.', 'The team\'s own evidence folder: how many folders hold evidence, how many are still empty, and the names of the files in each code folder.'),
+        scanBtn: L('فحص مجلد الأدلة', 'Scan the evidence folder'), link: linkEvidenceRoot, state: evidenceRootState, ready: evidenceRootReady }
+  const expected = S.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
+  const [scan, setScan] = useState<ScanResult | null>(M.scan); const [busy, setBusy] = useState<{ n: number; dir: string } | null>(null); const stop = useRef({ now: false })
   /* Automatic refresh: on opening the page, when coming back to the window, and every few minutes while the page is open.
      It only ever re-reads a folder the person already allowed with a click; when the browser wants that click again, a button asks for it. */
   const [auto, setAutoRaw] = useState(autoPref); const [quiet, setQuiet] = useState(false); const [need, setNeed] = useState(false); const [autoErr, setAutoErr] = useState(false)
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const setAuto = (v: boolean) => { setAutoRaw(v); try { localStorage.setItem(AUTO_KEY, v ? '1' : '0') } catch { /* this visit only */ } }
   const alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  const [seen, setSeen] = useState<Map<string, string> | null>(lastSeen)
+  const [seen, setSeen] = useState<Map<string, string> | null>(M.seen)
   /* a finished reading is shown at once, then compared with the shared previous reading: what appeared, disappeared or changed is written to the change log */
   const apply = (r: ScanResult, _prev: ScanResult | null, announce: boolean) => {
-    lastScan = r; void rememberScan(r); if (alive.current) setScan(r)
+    M.scan = r; void rememberScan(r, scanKey); if (alive.current) setScan(r)
     void recordFolderScan(r).then(d => { if (!d) return
-      lastSeen = new Map(d.inv.files.filter(f => f.seen).map(f => [scanFileKey(f), f.seen as string])); if (!alive.current) return
-      setSeen(lastSeen); if (d.first) { setFresh(new Set()); return }
+      M.seen = new Map(d.inv.files.filter(f => f.seen).map(f => [scanFileKey(f), f.seen as string])); if (!alive.current) return
+      setSeen(M.seen); if (d.first) { setFresh(new Set()); return }
       if (d.added.length) setFresh(x => new Set([...x, ...d.added.map(scanFileKey)]))
       const n = d.added.length + d.removed.length + d.modified.length
       if (n && announce) toast(`${L('تغيّر مجلد الأدلة', 'The evidence folder changed')}: ${[d.added.length && `+${d.added.length} ${L('ملف جديد', 'new')}`, d.removed.length && `−${d.removed.length} ${L('محذوف', 'removed')}`, d.modified.length && `${d.modified.length} ${L('معدّل', 'modified')}`].filter(Boolean).join(' · ')} — ${L('سُجّل في سجل التغييرات', 'recorded in the change log')}`, 'ok') })
   }
   const refresh = async () => {
     if (scanning || document.hidden) return
-    let dir = lastDir
+    let dir = M.dir
     if (dir && !(await canReadDir(dir))) { if (alive.current) setNeed(true); return }
-    if (!dir) { const st = await evidenceRootState(); if (!alive.current) return
+    if (!dir) { const st = await S.state(); if (!alive.current) return
       if (st === 'none') return; if (st === 'ask') { setNeed(true); return }
-      dir = await evidenceRootReady(); if (!dir || (lastScan && lastScan.root !== dir.name)) return }   // a snapshot of another folder is left as it is
+      dir = await S.ready(); if (!dir || (M.scan && M.scan.root !== dir.name)) return }   // a snapshot of another folder is left as it is
     scanning = true; if (alive.current) { setNeed(false); setQuiet(true) }
-    try { const r = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id)); lastDir = dir; apply(r, lastScan, true); if (alive.current) setAutoErr(false) }
+    try { const r = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id)); M.dir = dir; apply(r, M.scan, true); if (alive.current) setAutoErr(false) }
     catch { if (alive.current) setAutoErr(true) } finally { scanning = false; if (alive.current) setQuiet(false) }
   }
   const refreshRef = useRef(refresh); refreshRef.current = refresh
   useEffect(() => { let on = true
-    const start = async () => { if (!lastScan) { const r = await recallScan(); if (on && r && !lastScan) { lastScan = r; setScan(r) } } if (on && autoPref()) void refreshRef.current() }
+    const start = async () => { if (!M.scan) { const r = await recallScan(scanKey); if (on && r && !M.scan) { M.scan = r; setScan(r) } } if (on && autoPref()) void refreshRef.current() }
     void start(); return () => { on = false } }, [])
   useEffect(() => { if (!auto) return
     const id = window.setInterval(() => { void refreshRef.current() }, AUTO_EVERY)
-    const seen = () => { if (!document.hidden && (!lastScan || Date.now() - new Date(lastScan.at).getTime() > 60000)) void refreshRef.current() }
+    const seen = () => { if (!document.hidden && (!M.scan || Date.now() - new Date(M.scan.at).getTime() > 60000)) void refreshRef.current() }
     document.addEventListener('visibilitychange', seen); window.addEventListener('focus', seen)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', seen); window.removeEventListener('focus', seen) } }, [auto])
-  const [vs, setVs] = useViewState('evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late' })
+  const [vs, setVs] = useViewState(isFocal ? 'evidence-focal' : 'evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late' })
   const { p, dep, st, q, al } = vs
   const [limit, setLimit] = useState(PAGE)
   useEffect(() => { setLimit(PAGE) }, [p, dep, st, q, al])
@@ -92,11 +100,13 @@ export default function Evidence() {
   const run = async (other: boolean) => {
     if (!evidenceSupported()) { toast(L('هذا المتصفح لا يسمح بقراءة المجلدات. استخدم Edge أو Chrome على الكمبيوتر.', 'This browser cannot read folders. Use Edge or Chrome on a computer.'), 'bad'); return }
     try {
-      const dir = other ? await pickFolderToScan() : await linkEvidenceRoot(); if (!dir) return
+      let dir = other ? await pickFolderToScan() : await S.link(); if (!dir) return
+      /* the two archives must not be pointed at each other's folder: a folder with another name is confirmed first */
+      if (!other && expected && dir.name !== expected && !window.confirm(`${L('اسم المجلد الذي اخترته يختلف عن المتوقع لهذه الصفحة.', 'The folder you chose has a different name from the one expected for this page.')}\n\n${L('اخترت', 'Chosen')}: ${dir.name}\n${L('المتوقع', 'Expected')}: ${expected}\n\n${L('هل تتابع بهذا المجلد؟', 'Continue with this folder?')}`)) { dir = await S.link(true); if (!dir) return }
       if (scanning) return
       scanning = true; setNeed(false); stop.current = { now: false }; setBusy({ n: 0, dir: '' }); let last = 0
       const r = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id), (n, d) => { const now = Date.now(); if (now - last > 120) { last = now; setBusy({ n, dir: d }) } }, stop.current)
-      lastDir = dir; apply(r, lastScan, true); setAutoErr(false)
+      M.dir = dir; apply(r, M.scan, true); setAutoErr(false)
       toast(`${L('تم الفحص', 'Scan complete')}: ${n0(r.files.length)} ${L('ملف في', 'files in')} ${n0(r.folders)} ${L('مجلد', 'folders')}`, 'ok')
     } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') } finally { scanning = false; setBusy(null) }
   }
@@ -144,7 +154,7 @@ export default function Evidence() {
     empty: ['warn', L('فارغ', 'Empty'), L('مجلد الكود موجود وليس فيه أي ملف.', 'The code folder exists and holds no file.')],
     nofolder: ['muted', L('لا يوجد مجلد', 'No folder'), L('لم يُعثر على مجلد بهذا الرقم داخل المجلد المفحوص.', 'No folder with this number was found in the scanned folder.')] }
   const KindTag = ({ f }: { f: { kind: FileKind; ext: string } }) => <span className="fk" style={{ '--fk': KIND.get(f.kind)!.color } as React.CSSProperties} title={kindName(f.kind)}>{(f.ext || '—').slice(0, 5)}</span>
-  const FileName = ({ f }: { f: ScanFile }) => canOpenScanned(f) ? <button type="button" className="ev-open" dir="auto" onClick={() => { void openScannedFile(f).catch(e => toast(errMsg(e, t), 'bad')) }} title={L('فتح الملف', 'Open the file')}>{f.name}</button> : <span className="ev-name" dir="auto">{f.name}</span>
+  const FileName = ({ f }: { f: ScanFile }) => canOpenScanned(f, scan?.root || '') ? <button type="button" className="ev-open" dir="auto" onClick={() => { void openScannedFile(f, scan?.root || '').catch(e => toast(errMsg(e, t), 'bad')) }} title={L('فتح الملف', 'Open the file')}>{f.name}</button> : <span className="ev-name" dir="auto">{f.name}</span>
   /* three-part bar: with evidence, empty, no folder */
   const Split = ({ g }: { g: G }) => { const n = g.has + g.empty + g.nofolder || 1
     return <span className="ev-split" role="img" aria-label={`${FLAG.has[1]} ${g.has} · ${FLAG.empty[1]} ${g.empty} · ${FLAG.nofolder[1]} ${g.nofolder}`}>{g.has > 0 && <i className="s-has" style={{ flex: g.has / n }} />}{g.empty > 0 && <i className="s-empty" style={{ flex: g.empty / n }} />}{g.nofolder > 0 && <i className="s-none" style={{ flex: g.nofolder / n }} />}</span> }
@@ -156,20 +166,21 @@ export default function Evidence() {
 
   return (
     <div>
-      <PageHeader eyebrow={t('insights')} title={t('evArchive')} sub={L('كم مجلدًا فيه أدلة وكم مجلدًا ما زال فارغًا، وأسماء الملفات الموجودة في مجلد كل كود.', 'How many folders hold evidence and how many are still empty, and the names of the files in each code folder.')}
+      <PageHeader eyebrow={t('insights')} title={S.title} sub={S.sub}
         actions={<><DeptFolders /><button className="btn btn-sm" disabled={!scan || !!busy} onClick={exportCsv} title={L('الجدول الظاهر مع أسماء الملفات كملف CSV يفتح في Excel', 'The listed table with the file names as a CSV file that opens in Excel')}><Icon name="download" />{L('تصدير الجرد', 'Export inventory')}</button>
-          <button className="btn btn-sm" disabled={!!busy} onClick={() => run(true)} title={L('فحص أي مجلد آخر، مثل مجلد منسقي الإدارات، دون تغيير المجلد المربوط', 'Scan any other folder, such as the focal points folder, without changing the linked one')}><Icon name="folder" />{L('فحص مجلد آخر', 'Scan another folder')}</button>
-          <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => run(false)}><Icon name="refresh" />{scan ? L('إعادة الفحص', 'Scan again') : L('فحص مجلد الأدلة', 'Scan the evidence folder')}</button></>} />
+          {!isFocal && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(true)} title={L('فحص أي مجلد آخر مرة واحدة، دون تغيير المجلد المربوط', 'Scan any other folder once, without changing the linked one')}><Icon name="folder" />{L('فحص مجلد آخر', 'Scan another folder')}</button>}
+          <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => run(false)}><Icon name="refresh" />{scan ? L('إعادة الفحص', 'Scan again') : S.scanBtn}</button></>} />
+      <p className="ev-path no-print"><Icon name="folder" style={{ width: 13, height: 13 }} />{L('المجلد المقصود بهذه الصفحة', 'The folder this page is for')}: <bdi dir="ltr">{S.path}</bdi></p>
 
       {busy && <div className="card pad mb-4 flex flex-wrap items-center gap-3" role="status"><span className="ev-spin" aria-hidden="true" /><div className="min-w-0 flex-1"><div className="font-semibold">{L('جارٍ فحص المجلد…', 'Scanning the folder…')} <span className="num">{n0(busy.n)}</span> {L('ملف', 'files')}</div><div className="text-xs text-muted truncate" dir="auto">{busy.dir || '…'}</div></div>
         <button className="btn btn-sm" onClick={() => { stop.current.now = true }}>{L('إيقاف', 'Stop')}</button></div>}
 
-      {need && !busy && <div className="card pad mb-4 flex flex-wrap items-center gap-3 ev-need" role="status"><Icon name="alert" className="text-warn-ink shrink-0" /><div className="min-w-0 flex-1"><div className="font-semibold">{L('التحديث التلقائي يحتاج إذنك مرة واحدة', 'Automatic refresh needs your permission once')}</div><div className="text-sm text-muted">{L('أغلق المتصفح الإذن بقراءة مجلد الأدلة. اضغط «السماح والتحديث» ليعود التحديث التلقائي.', 'The browser has closed the permission to read the evidence folder. Press "Allow and refresh" to resume the automatic refresh.')}</div></div>
+      {need && !busy && <div className="card pad mb-4 flex flex-wrap items-center gap-3 ev-need" role="status"><Icon name="alert" className="text-warn-ink shrink-0" /><div className="min-w-0 flex-1"><div className="font-semibold">{L('التحديث التلقائي يحتاج إذنك مرة واحدة', 'Automatic refresh needs your permission once')}</div><div className="text-sm text-muted">{L(`أغلق المتصفح الإذن بقراءة ${S.folder}. اضغط «السماح والتحديث» ليعود التحديث التلقائي.`, `The browser has closed the permission to read ${S.folder}. Press "Allow and refresh" to resume the automatic refresh.`)}</div></div>
         <button className="btn btn-primary btn-sm" onClick={() => run(false)}><Icon name="refresh" />{L('السماح والتحديث', 'Allow and refresh')}</button></div>}
 
-      {!scan && !busy && <Empty icon="folder" title={L('لم يُفحص مجلد الأدلة على هذا الكمبيوتر بعد', 'The evidence folder has not been scanned on this computer yet')}>
-        <p className="measure mx-auto">{L('اضغط «فحص مجلد الأدلة» واختر المجلد المشترك. تقرأ الأداة أسماء الملفات وأنواعها وأحجامها وتواريخها فقط، ولا تغيّر أو تنقل أي ملف.', 'Press "Scan the evidence folder" and choose the shared folder. The tool only reads file names, types, sizes and dates; it does not change or move any file.')}</p>
-        <div className="flex flex-wrap gap-2 justify-center mt-3"><button className="btn btn-primary" onClick={() => run(false)}><Icon name="refresh" />{L('فحص مجلد الأدلة', 'Scan the evidence folder')}</button><button className="btn" onClick={() => run(true)}><Icon name="folder" />{L('فحص مجلد آخر', 'Scan another folder')}</button></div>
+      {!scan && !busy && <Empty icon="folder" title={L(`لم يُفحص ${S.folder} على هذا الكمبيوتر بعد`, `${S.folder.charAt(0).toUpperCase() + S.folder.slice(1)} has not been scanned on this computer yet`)}>
+        <p className="measure mx-auto">{L(`اضغط «${S.scanBtn}» واختر المجلد المكتوب أعلاه. تقرأ الأداة أسماء الملفات وأنواعها وأحجامها وتواريخها فقط، ولا تغيّر أو تنقل أي ملف.`, `Press "${S.scanBtn}" and choose the folder written above. The tool only reads file names, types, sizes and dates; it does not change or move any file.`)}</p>
+        <div className="flex flex-wrap gap-2 justify-center mt-3"><button className="btn btn-primary" onClick={() => run(false)}><Icon name="refresh" />{S.scanBtn}</button>{!isFocal && <button className="btn" onClick={() => run(true)}><Icon name="folder" />{L('فحص مجلد آخر', 'Scan another folder')}</button>}</div>
         {!evidenceSupported() && <p className="text-sm text-bad-ink mt-3">{L('هذا المتصفح لا يسمح بقراءة المجلدات. افتح الأداة في Edge أو Chrome على الكمبيوتر.', 'This browser cannot read folders. Open the tool in Edge or Chrome on a computer.')}</p>}
       </Empty>}
 
