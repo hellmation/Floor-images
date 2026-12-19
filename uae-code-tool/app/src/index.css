@@ -159,6 +159,12 @@ body.rail-resizing { cursor: col-resize; user-select: none; } body.rail-resizing
 .rail .nav-link[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .rail .nav-link[aria-current="page"]::before { content: ""; position: absolute; inset-inline-start: -10px; top: 20%; height: 60%; width: 3px; border-radius: 3px; background: var(--accent); }
 .rail .nav-link .ico { width: 18px; height: 18px; flex: none; opacity: .85; }
+.rail .nav-rule { height: 1px; background: var(--line); margin: .75rem .75rem; }
+/* Follow-up tabs (evaluators): the five monitoring pages as links along the top of the page. */
+.follow-tabs { margin-bottom: 1.25rem; max-width: 100%; }
+.follow-tabs > a { padding: .35rem .75rem; border-radius: 6px; color: var(--fg-2); font-weight: 500; text-decoration: none; }
+.follow-tabs > a:hover { color: var(--fg); }
+.follow-tabs > a[aria-current="page"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-1); font-weight: 600; }
 .rail .nav-group { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: .9rem .75rem .3rem; }
 html[dir="rtl"] .rail .nav-group { letter-spacing: 0; text-transform: none; font-size: .78rem; }
 .topbar { position: sticky; top: 0; height: var(--topbar); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); z-index: 20; display: flex; align-items: center; gap: .6rem; padding-inline: 1.25rem; }
@@ -576,6 +582,8 @@ table.ev-list td { vertical-align: top; } .ev-code { min-width: 11rem; max-width
 .hero-dl { display: grid; gap: .3rem; margin: .8rem 0 0; max-width: 20rem; }
 .hero-dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: .3rem; border-bottom: 1px dashed var(--line); } .hero-dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
 .hero-dl > div, .ptile-dl > div { min-width: 0; } .hero-dl dt, .ptile-dl dt { font-size: .78rem; color: var(--muted); } .hero-dl dd { margin: 0; font-size: 1.05rem; font-weight: 700; }
+/* A long label (English) wraps inside its card instead of pushing the value out of it. */
+.hero-dl dt, .ptile-dl dt { white-space: normal; min-width: 0; } .hero-dl dd, .ptile-dl dd { flex: none; }
 .hero-kpi > .min-w-0 { flex: 1; }
 .hero-kpi { flex-wrap: wrap; }
 .hero-status { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; padding-top: .85rem; border-top: 1px solid var(--line); }

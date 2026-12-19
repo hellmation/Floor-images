@@ -22,9 +22,16 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
   const cname = (c?: { name: string; name_en?: string }) => c ? (lang === 'ar' ? c.name : (c.name_en || c.name)) : ''
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal(p => !p) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
   useEffect(() => { setOpen(false) }, [page])
-  const groups: { label: string; items: [string, string, IconName][] }[] = [
+  /* Evaluators get a short menu: the pages they work in, then one "Follow-up" entry whose five monitoring pages are tabs along the top of the page.
+     Every page keeps its own address, so old links and the search still reach it. Admins and viewers keep the full menu. */
+  const slim = user!.role === 'evaluator'
+  const follow: [string, string, IconName][] = [['dashboard', t('dashboard'), 'chart'], ['fulfil', t('fulfilment'), 'target'], ['standings', t('standings'), 'trophy'], ['brief', t('brief'), 'flag'], ['evidence', t('evArchive'), 'folder']]
+  const inFollow = slim && follow.some(([k]) => k === page)
+  type Group = { label: string; items: [string, string, IconName][]; rule?: boolean }
+  const groups: Group[] = [
+    ...(slim ? [{ label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['focal', t('evArchiveFocal'), 'users'], ['notes', t('notes'), 'edit']] }, { label: '', rule: true, items: [['dashboard', t('followUp'), 'chart']] }] as Group[] : [
     { label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['notes', t('notes'), 'edit']] },
-    { label: t('insights'), items: [['dashboard', t('dashboard'), 'chart'], ['brief', t('brief'), 'flag'], ['fulfil', t('fulfilment'), 'target'], ['evidence', t('evArchive'), 'folder'], ['focal', t('evArchiveFocal'), 'users'], ['standings', t('standings'), 'trophy']] },
+    { label: t('insights'), items: [['dashboard', t('dashboard'), 'chart'], ['brief', t('brief'), 'flag'], ['fulfil', t('fulfilment'), 'target'], ['evidence', t('evArchive'), 'folder'], ['focal', t('evArchiveFocal'), 'users'], ['standings', t('standings'), 'trophy']] }] as Group[]),
     ...(!isAdmin && canReview ? [{ label: t('administration'), items: [['review', t('review'), 'shield']] as [string, string, IconName][] }] : []),
     ...(isAdmin ? [{ label: t('administration'), items: [['review', t('review'), 'shield'], ['mapping', t('mapping'), 'map'], ['cycles', t('cycles'), 'calendar'], ['admin', t('admin'), 'settings']] as [string, string, IconName][] }] : []),
   ]
@@ -51,7 +58,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
           <img src={emblem} alt="" className="w-9 h-9" /><div className="min-w-0"><div className="font-bold leading-tight truncate">{t('appName')}</div><div className="text-xs text-muted truncate">{lang === 'ar' ? cfg.entity.name_ar : cfg.entity.name_en}</div></div>
         </a>
         <div className="px-3 pb-2"><div className="panel px-3 py-2 text-xs"><div className="text-muted">{t('currentCycle')}</div><div className="font-semibold truncate hidden md:block">{cname(cycle)}</div><select className="select !py-1 text-xs md:hidden" value={cycleId || ''} onChange={e => { if (window.__leaveGuard && !window.__leaveGuard()) { e.target.value = cycleId || ''; return } setCycleId(e.target.value) }} aria-label={t('cycle')}>{cfg.cycles.map(c => <option key={c.id} value={c.id}>{cname(c)}</option>)}</select>{cycle && <div className="text-muted">{t('dueDate')}: <bdi>{fmtDay(cycle.due, lang)}</bdi></div>}</div></div>
-        <nav className="px-3 flex-1 overflow-y-auto">{groups.map(g => <div key={g.label}><div className="nav-group">{g.label}</div>{g.items.map(([k, l, ic]) => <a key={k} href={'#/' + k} className="nav-link" aria-current={page === k || (page === 'code' && k === 'browse') ? 'page' : undefined}><Icon name={ic} />{l}</a>)}</div>)}</nav>
+        <nav className="px-3 flex-1 overflow-y-auto">{groups.map(g => <div key={g.label || 'follow'}>{g.rule ? <div className="nav-rule" /> : <div className="nav-group">{g.label}</div>}{g.items.map(([k, l, ic]) => <a key={k} href={'#/' + k} className="nav-link" aria-current={(g.rule ? inFollow : page === k) || (page === 'code' && k === 'browse') ? 'page' : undefined}><Icon name={ic} />{l}</a>)}</div>)}</nav>
         <div className="p-3 border-t border-line flex items-center gap-2"><Avatar name={uname} photo={user!.photo} /><div className="min-w-0 flex-1"><div className="font-semibold text-sm truncate">{uname}</div><div className="text-xs text-muted">{t(user!.role === 'admin' ? 'adminRole' : user!.role === 'viewer' ? 'viewerRole' : 'evaluatorRole')}</div></div><button className="btn btn-ghost btn-icon" title={t('signOut')} onClick={() => app.setUserId(null)}><Icon name="logout" className="ico-mirror" /></button></div>
       </aside>
       {open && <div className="backdrop lg:hidden" style={{ zIndex: 25 }} onClick={() => setOpen(false)} />}
@@ -69,10 +76,10 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
           </div>
         </header>
         {(needsReconnect || error) && <div className="mx-4 mt-3 rounded-lg bg-bad-soft text-bad-ink px-3 py-2 text-sm flex flex-wrap items-center gap-2" role="alert"><Icon name="alert" className="shrink-0" /><span className="flex-1 min-w-48">{needsReconnect ? t('connectionLost') : `${t('storageError')}: ${error}`}</span>{needsReconnect && <button className="btn btn-sm" onClick={() => reconnect().then(ok => toast(ok ? t('refreshed') : t('permissionDenied'), ok ? 'ok' : 'bad'))}><Icon name="folder" />{t('reconnect')}</button>}<button className="btn btn-sm btn-ghost" onClick={doRefresh}><Icon name="refresh" />{t('refresh')}</button></div>}
-        <main className="page flex-1">{children}</main>
+        <main className="page flex-1">{inFollow && <nav className="seg follow-tabs" aria-label={t('followUp')}>{follow.map(([k, l]) => <a key={k} href={'#/' + k} aria-current={page === k ? 'page' : undefined}>{l}</a>)}</nav>}{children}</main>
         <footer className="px-6 py-4 text-xs text-muted flex flex-wrap items-center gap-3 border-t border-line"><img src={lockupLight} alt="" className="brand-wordmark dark:hidden" /><img src={lockupDark} alt="" className="brand-wordmark hidden dark:inline" /><span className="ms-auto">{adapter?.kind === 'folder' ? `${t('folderLabel')}: ${adapter.label}` : t('localModeLabel')} · {t('lastSync')}: {lastSync ? new Date(lastSync).toLocaleTimeString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { timeStyle: 'short' }) : '—'}</span><span>{t('developedBy')} · {t('version')} {__APP_VERSION__} · {t('build')} <bdi dir="ltr">{__BUILD__.replace(' UTC', '')}</bdi></span></footer>
       </div>
-      {pal && <Palette onClose={() => setPal(false)} pages={groups.flatMap(g => g.items)} />}
+      {pal && <Palette onClose={() => setPal(false)} pages={slim ? [...groups[0].items, ...follow, ...groups.slice(2).flatMap(g => g.items)] : groups.flatMap(g => g.items)} />}
     </div>
   )
 }
