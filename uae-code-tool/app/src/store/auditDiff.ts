@@ -128,7 +128,7 @@ const F: Record<string, [string, string]> = {
   currentCycle: ['الدورة الحالية', 'Current cycle'], 'entity.name': ['اسم الجهة', 'Entity name'], setting: ['إعداد', 'Setting'],
 }
 const SETTING: Record<string, [string, string]> = { 'scores.yes': ['درجة «نعم»', 'Score for Yes'], 'scores.partial': ['درجة «جزئي»', 'Score for Partial'], 'scores.no': ['درجة «لا»', 'Score for No'], 'points.high': ['نقاط الأثر العالي', 'High impact points'], 'points.medium': ['نقاط الأثر المتوسط', 'Medium impact points'], 'points.low': ['نقاط الأثر المنخفض', 'Low impact points'], 'points.none': ['نقاط الأثر غير المحدد', 'Unspecified impact points'],
-  defaultAssigneeId: ['المُسند إليه الافتراضي', 'Default assignee'], requireEvidence: ['اشتراط الدليل مع «نعم»', 'Evidence required with Yes'], evidenceRoot: ['مسار مجلد الأدلة', 'Evidence folder path'], weekend: ['أيام العطلة الأسبوعية', 'Weekly days off'], holidays: ['العطلات الرسمية', 'Public holidays'] }
+  defaultAssigneeId: ['المُسند إليه الافتراضي', 'Default assignee'], requireEvidence: ['اشتراط الدليل مع «نعم» و«جزئي»', 'Evidence required with Yes and Partial'], evidenceRoot: ['مسار مجلد الأدلة', 'Evidence folder path'], weekend: ['أيام العطلة الأسبوعية', 'Weekly days off'], holidays: ['العطلات الرسمية', 'Public holidays'] }
 const V: Record<string, Record<string, [string, string]>> = {
   state: { none: ['لم يبدأ', 'Not started'], draft: ['مسودة', 'Draft'], submitted: ['مُرسل للمراجعة', 'Submitted for review'], returned: ['مُعاد للتعديل', 'Returned'], approved: ['معتمد', 'Approved'] },
   status: { yes: ['نعم', 'Yes'], partial: ['جزئي', 'Partial'], no: ['لا', 'No'], na: ['لا ينطبق', 'Not applicable'] },

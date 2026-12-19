@@ -236,4 +236,6 @@ const EVK = ['doc', 'exec', 'monitor'] as const
 /** True when the three evidence questions of a requirement all carry an answer (yes or no). */
 export const evPartsAnswered = (it?: { evidenceParts?: { doc?: boolean | null; exec?: boolean | null; monitor?: boolean | null } } | null) => EVK.every(k => typeof it?.evidenceParts?.[k] === 'boolean')
 /** Number of Yes requirements in an answer whose three evidence questions are not all answered yet. */
-export function evPartsPending(a: CodeAnswer | null | undefined): number { if (!a) return 0; return Object.values(a.items).filter(it => it.status === 'yes' && !evPartsAnswered(it)).length }
+/** An answer that claims something is in place (Yes or Partial) has to be backed: an evidence link, the three evidence questions, and the reviewer's verdict on each link. */
+export const needsEvidence = (status?: string | null) => status === 'yes' || status === 'partial'
+export function evPartsPending(a: CodeAnswer | null | undefined): number { if (!a) return 0; return Object.values(a.items).filter(it => needsEvidence(it.status) && !evPartsAnswered(it)).length }

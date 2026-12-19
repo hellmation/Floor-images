@@ -3,7 +3,7 @@ import { originOfCode, originPage } from '../store/viewState'
 import { useApp } from '../store/state'
 import { AuditLog } from '../components/AuditLog'
 import { auditCodes } from '../store/auditDiff'
-import { codeById, subById, pillarById, assigneeOf, effective, effectiveImpact, master, sortIds, uid, now, departmentOf, resolveDept, supportDepartments, deptName, evPartsPending, evPartsAnswered, criteriaOf } from '../store/scoring'
+import { codeById, subById, pillarById, assigneeOf, effective, effectiveImpact, master, sortIds, uid, now, departmentOf, resolveDept, supportDepartments, deptName, evPartsPending, evPartsAnswered, criteriaOf, needsEvidence } from '../store/scoring'
 import { pick, pickDesc, pickText } from '../i18n'
 import { ImpactPill, Pill, StatePill, StatusPill, Modal, Empty, useToast, fmtDate, errMsg, fmtDay, Req, Opt } from '../components/ui'
 import { Icon } from '../components/icons'
@@ -100,8 +100,8 @@ export default function CodeView({ id }: { id: string }) {
   const vals = code.requirements.map(r => items[String(r.n)])
   const checks: [boolean, string][] = [
     [vals.every(v => v?.status), t('needAllStatuses')],
-    [!cfg.settings.requireEvidence || vals.every(v => v?.status !== 'yes' || v.evidence.length > 0), t('needEvidence')],
-    [vals.every(v => v?.status !== 'yes' || partsAnswered(v)), t('evPartsMissing')],
+    [!cfg.settings.requireEvidence || vals.every(v => !needsEvidence(v?.status) || v.evidence.length > 0), t('needEvidence')],
+    [vals.every(v => !needsEvidence(v?.status) || partsAnswered(v)), t('evPartsMissing')],
     [vals.every(v => v?.status !== 'na' || !!v.justification?.trim()), t('needJustification')],
     [!vals.some(v => v?.clarify?.flag), t('openClarification')],
     ...(cfg.deptConfirm?.[code.id] ? [[deptConfirmed, t('needDeptConfirm')] as [boolean, string]] : []),
@@ -222,12 +222,12 @@ export default function CodeView({ id }: { id: string }) {
                 {it.clarify?.flag && <div className="rounded-lg bg-flag-soft p-3 flex flex-col gap-1"><label className="label" htmlFor={`req-${r.n}-q`}>{t('clarificationQuestion')}<Opt /></label><textarea id={`req-${r.n}-q`} className="textarea" rows={2} value={it.clarify.question} onChange={e => upd(r.n, { clarify: { ...it.clarify!, question: e.target.value } })} />{ca && <div className="text-sm mt-1"><b>{t('clarificationAnswer')}</b> ({fmtDate(ca.answeredAt, lang)}): {ca.answer} <button className="btn btn-sm ms-2" onClick={() => upd(r.n, { clarify: { flag: false, question: it.clarify!.question, raisedAt: it.clarify!.raisedAt } })}><Icon name="check" />{t('clearFlag')}</button></div>}</div>}
                 {!it.clarify?.flag && ca && <div className="text-sm text-muted"><b>{t('clarificationAnswer')}</b>: {ca.answer}</div>}
                 {it.status === 'na' && <div className="field"><label className="label" htmlFor={`req-${r.n}-j`}>{t('justification')}<Req /></label><textarea id={`req-${r.n}-j`} className="textarea" rows={2} value={it.justification || ''} onChange={e => upd(r.n, { justification: e.target.value })} /></div>}
-                <div><div className="label">{t('evidence')}{it.status === 'yes' ? <Req /> : <Opt text={t('reqWhenYes')} />}</div>
+                <div><div className="label">{t('evidence')}{needsEvidence(it.status) && cfg.settings.requireEvidence ? <Req /> : <Opt text={t('reqWhenYes')} />}</div>
                   <p className="text-xs text-muted m-0 mb-2 flex items-start gap-1.5"><Icon name="folder" className="shrink-0 mt-0.5" style={{ width: 13, height: 13 }} /><span>{t('evidenceHow')} {t('evOneLink')}</span></p>
                   {it.evidence.length > 0 && <ul className="m-0 mb-2 p-0 list-none flex flex-col gap-1">{it.evidence.map(ev => <li key={ev.id} className="flex items-center gap-2 text-sm panel px-2 py-1.5"><Icon name="link" className="text-muted" /><a href={ev.url} target="_blank" rel="noreferrer" className="truncate flex-1">{ev.title || ev.url}</a><select className="select !w-auto !py-0.5 text-xs" aria-label={t('evidenceStrength')} value={ev.strength || ''} onChange={e => upd(r.n, { evidence: it.evidence.map(x => x.id === ev.id ? { ...x, strength: (e.target.value || null) as EvidenceStrength | null } : x) })}><option value="">{t('strengthUnset')}</option><option value="conclusive">{t('strengthConclusive')}</option><option value="editable">{t('strengthEditable')}</option></select><button className="btn btn-ghost btn-sm" onClick={() => upd(r.n, { evidence: it.evidence.filter(x => x.id !== ev.id) })} aria-label={t('remove')}><Icon name="x" /></button></li>)}</ul>}
                   <EvidenceDrop code={code} onLinked={(title, path) => { const url = normaliseUrl(path); if (!url) return; const cur = itemsRef.current[String(r.n)] || it; if (cur.evidence.some(e => e.url === url)) return; upd(r.n, { evidence: [...cur.evidence, { id: uid(), type: 'link', title, url, addedAt: now(), addedBy: user!.id, strength: null }] }) }} />
-                  <EvidenceAdd required={it.status === 'yes' && it.evidence.length === 0} onAdd={(title, url, strength) => upd(r.n, { evidence: [...it.evidence, { id: uid(), type: 'link', title, url, addedAt: now(), addedBy: user!.id, strength }] })} />
-                  {(it.status === 'yes' || it.status === 'partial' || it.evidence.length > 0) && <EvidencePartsEdit required={it.status === 'yes'} idp={`req-${r.n}-ep`} it={it} onChange={p => upd(r.n, { evidenceParts: p })} />}
+                  <EvidenceAdd required={needsEvidence(it.status) && cfg.settings.requireEvidence && it.evidence.length === 0} onAdd={(title, url, strength) => upd(r.n, { evidence: [...it.evidence, { id: uid(), type: 'link', title, url, addedAt: now(), addedBy: user!.id, strength }] })} />
+                  {(it.status === 'yes' || it.status === 'partial' || it.evidence.length > 0) && <EvidencePartsEdit required={needsEvidence(it.status)} idp={`req-${r.n}-ep`} it={it} onChange={p => upd(r.n, { evidenceParts: p })} />}
                 </div>
                 <div className="grid sm:grid-cols-4 gap-2">
                   <div className="field"><label className="label" htmlFor={`req-${r.n}-d`}>{t('reqDepartment')}<Opt /></label><select id={`req-${r.n}-d`} className="select" value={resolveDept(cfg, it.departmentId) || ''} onChange={e => upd(r.n, { departmentId: e.target.value || null })}><option value="">{t('inheritDept')} ({deptName(cfg, codeDept, lang) || '—'})</option>{depts.map(d => <option key={d.id} value={d.id}>{lang === 'ar' ? d.name_ar : d.name_en}</option>)}</select></div>
@@ -337,7 +337,7 @@ function AdminEvidenceEdit({ it, idp, busy, onCancel, onSave, addedBy, code }: {
       <select className="select !w-auto !py-1 text-xs" aria-label={t('evidenceStrength')} value={e.strength || ''} onChange={x => setEv(l => l.map(y => y.id === e.id ? { ...y, strength: (x.target.value || null) as EvidenceStrength | null } : y))}><option value="">{t('strengthUnset')}</option><option value="conclusive">{t('strengthConclusive')}</option><option value="editable">{t('strengthEditable')}</option></select>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEv(l => l.filter(y => y.id !== e.id))} aria-label={t('remove')}><Icon name="x" /></button></li>)}</ul>}
     <EvidenceDrop code={code} onLinked={(title, path) => { const url = normaliseUrl(path); if (url) setEv(l => l.some(e => e.url === url) ? l : [...l, { id: uid(), type: 'link', title, url, addedAt: now(), addedBy, strength: null }]) }} />
-    <EvidenceAdd required={it.status === 'yes' && ev.length === 0} onAdd={(title, url, strength) => setEv(l => [...l, { id: uid(), type: 'link', title, url, addedAt: now(), addedBy, strength }])} />
+    <EvidenceAdd required={needsEvidence(it.status) && ev.length === 0} onAdd={(title, url, strength) => setEv(l => [...l, { id: uid(), type: 'link', title, url, addedAt: now(), addedBy, strength }])} />
     <EvidencePartsEdit idp={idp} it={{ ...it, evidence: ev, evidenceParts: parts }} onChange={setParts} />
     <div className="flex gap-2 justify-end"><button type="button" className="btn btn-sm" onClick={onCancel}>{t('cancel')}</button><button type="button" className="btn btn-sm btn-primary" disabled={busy || ev.some(e => !normaliseUrl(e.url))} onClick={() => onSave(ev.map(e => ({ ...e, url: normaliseUrl(e.url) || e.url, title: e.title.trim() })), parts)}><Icon name="check" />{t('save')}</button></div>
   </div>
