@@ -10,7 +10,8 @@ import { Icon } from '../components/icons'
 import { EvidenceRate } from '../components/EvidenceRate'
 import { EvidenceDrop } from '../components/EvidenceDrop'
 import { EvidencePartsEdit, EvidencePartsView, partsAnswered } from '../components/EvidenceParts'
-import { intakeOf } from '../store/intake'
+import { intakeOf, intakeFolder, intakeFolderPath } from '../store/intake'
+import { DEFAULT_EVIDENCE_ROOT } from '../store/evidenceFolder'
 import type { AnswerStatus, CodeAnswer, ItemAnswer, EvidenceStrength, ReviewsFile, Code } from '../types'
 
 const emptyItem = (): ItemAnswer => ({ status: null, evidence: [], clarify: { flag: false, question: '' } })
@@ -27,7 +28,8 @@ export default function CodeView({ id }: { id: string }) {
   useEffect(() => { void loadIntake(120000) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const focalEv = useMemo(() => { if (!intake) return null; const all = intake.intake.codes[id] || []; const rec = [...new Map(all.map(x => [x.to + '/' + x.savedAs, x])).values()];   // a file taken over again (a re-saved copy) is listed once, with its latest transfer
     const v = intakeOf((intake.focal?.files || []).filter(f => f.codeId === id), all)
-    return rec.length || v.waiting.length ? { rec, waiting: v.waiting, readAt: intake.focal?.at || '' } : null }, [intake, id])
+    const folder = intakeFolder(all); const url = folder ? normaliseUrl(intakeFolderPath(cfg.settings.evidenceRoot || DEFAULT_EVIDENCE_ROOT, folder)) : null
+    return rec.length || v.waiting.length ? { rec, waiting: v.waiting, readAt: intake.focal?.at || '', url } : null }, [intake, id, cfg])
   const assignee = code ? assigneeOf(code.id, cy, cfg) : null
   const eff = code ? effective(snap!, cy, code.id) : null
   const myOwn = code ? snap!.answers[user!.id]?.cycles?.[cy]?.[code.id] : undefined
@@ -60,6 +62,10 @@ export default function CodeView({ id }: { id: string }) {
     if (dirty) { setStale(true); return }
     seenStored.current = storedKey; setInitTick(t => t + 1)
   }, [storedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* The transferred files' folder as evidence. A code with no stored answer yet gets the link filled in when its form is built, so
+     starting to answer is enough; it is saved with the first save. Stored answers are never changed just by opening the page. */
+  const folderEv = () => ({ id: uid(), type: 'link' as const, title: `${t('evidenceFolderTitle')} ${id}`, url: focalEv!.url!, addedAt: now(), addedBy: user!.id, strength: null })
+  const withFolder = (src: Record<string, ItemAnswer>) => { const out = { ...src }; let n = 0; for (const r of code?.requirements || []) { const k = String(r.n); const it = out[k] || emptyItem(); if (it.status === 'na' || it.evidence.some(e => e.url === focalEv!.url)) continue; out[k] = { ...it, evidence: [...it.evidence, folderEv()] }; n++ } return { out, n } }
   const loadLatest = () => { seenStored.current = storedKey; setStale(false); setInitTick(t => t + 1) }
   useEffect(() => {
     if (!code) return
@@ -71,6 +77,10 @@ export default function CodeView({ id }: { id: string }) {
       if (carry) next[String(r.n)].clarify = { flag: false, question: '' } } // a carried answer never carries an open clarification
     setItems(next); setCarried(carry || base?.carriedFrom || null); setConfirm(false); setDirty(false); setLate({}); setDeptConfirmed(!!base?.deptConfirmed)
   }, [initTick]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* declared after the effect that builds the form, so that it adds to the form that was just built */
+  const prefilled = useRef('')
+  useEffect(() => { const k = `${pageKey}|${initTick}`; if (!code || !canEdit || !focalEv?.url || !focalEv.rec.length || myOwn || eff?.answer || dirty || prefilled.current === k || !Object.keys(items).length) return
+    prefilled.current = k; setItems(s => withFolder(s).out) }, [focalEv, initTick, canEdit, items]) // eslint-disable-line react-hooks/exhaustive-deps
   const ordered = useMemo(() => [...master.codes].sort((a, b) => sortIds(a.id, b.id)), [])
   // unsaved edits: warn before the tab closes and before any in-app navigation (App.useHash consults the guard)
   const dirtyRef = useRef(false); dirtyRef.current = dirty || latePending
@@ -135,6 +145,14 @@ export default function CodeView({ id }: { id: string }) {
     const items = { ...mine.items, [n]: { ...it, evidence: [...it.evidence, { id: uid(), type: 'link' as const, title, url, addedAt: now(), addedBy: user!.id, strength: null }] } }
     try { await saveMyAnswer(cy, code.id, { ...mine, updatedAt: now(), items }, 'evidence-files'); toast(t('evLateLinked'), 'ok') } catch (e) { toast(errMsg(e, t), 'bad') }
   }
+  /* one click for an answer that exists but does not carry the folder yet (its files were taken over by the administrator, or later) */
+  const folderMissing = !!focalEv?.url && focalEv.rec.length > 0 && !!code && code.requirements.some(r => { const it = (canEdit ? items : eff?.answer?.items || {})[String(r.n)]; return (canEdit || !!it) && it?.status !== 'na' && !(it?.evidence || []).some(e => e.url === focalEv.url) })
+  const linkFolder = async () => {
+    if (!focalEv?.url || busy) return
+    if (canEdit) { const { out, n } = withFolder(itemsRef.current); if (n) { setItems(out); setDirty(true); toast(lang === 'ar' ? 'أُضيف مجلد الكود كدليل على المتطلبات. احفظ لتثبيته.' : 'The code folder was added as evidence on the requirements. Save to keep it.', 'ok') } return }
+    if (!canLate || !myOwn) return; const { out, n } = withFolder(myOwn.items); if (!n) return; setBusy(true)
+    try { await saveMyAnswer(cy, code!.id, { ...myOwn, updatedAt: now(), items: out }, 'evidence-files'); toast(t('evLateLinked'), 'ok') } catch (e) { toast(errMsg(e, t), 'bad') } finally { setBusy(false) }
+  }
   const saveLate = async () => {
     if (busy || !canLate || !latePending) return; setBusy(true)
     const cur = eff!.answer!; const nextItems = { ...cur.items }
@@ -186,6 +204,7 @@ export default function CodeView({ id }: { id: string }) {
               {focalEv.readAt && <p className="text-xs text-muted m-0 mt-2">{lang === 'ar' ? 'حسب آخر قراءة لمجلد المنسقين' : 'As of the last reading of the focal points\' folder'}: <bdi className="num">{fmtDate(focalEv.readAt, lang)}</bdi></p>}</div>}
             {focalEv.rec.length > 0 && <div><h3><span className="pill pill-ok">{lang === 'ar' ? 'نُقلت إلى مجلد الكود لدى الفريق' : 'Transferred to the team\'s code folder'} · <span className="num">{focalEv.rec.length}</span></span></h3>
               <ol className="ev-names">{focalEv.rec.map((f, k) => <li key={k}><span /><span className="min-w-0"><span className="ev-name" dir="auto">{f.savedAs}</span></span><span className="ev-meta">{userName(f.by)}</span><span className="ev-meta num">{fmtDate(f.at, lang)}</span></li>)}</ol>
+              {folderMissing && (canEdit || (canLate && !!myOwn)) && <div className="flex flex-wrap items-center gap-2 text-sm bg-warn-soft text-warn-ink rounded-lg px-3 py-2 mt-2"><Icon name="alert" className="shrink-0" /><span className="flex-1 min-w-48">{lang === 'ar' ? 'مجلد هذه الملفات غير مضاف كدليل على كل المتطلبات بعد.' : 'The folder of these files is not on every requirement as evidence yet.'}</span><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => { void linkFolder() }}><Icon name="link" />{lang === 'ar' ? 'أضفه كدليل لكل المتطلبات' : 'Add it as evidence to all requirements'}</button></div>}
               <p className="text-xs text-muted m-0 mt-2">{lang === 'ar' ? 'المجلد' : 'Folder'}: <bdi dir="auto">{focalEv.rec[focalEv.rec.length - 1].to}</bdi> · {lang === 'ar' ? 'نقل الملفات لا يجيب عن الكود: قيّم الدليل وأجب عن كل متطلب كالمعتاد.' : 'Transferring the files does not answer the code: assess the evidence and answer each requirement as usual.'}</p></div>}
           </section>}
           {code.requirements.map((r, i) => {

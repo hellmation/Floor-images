@@ -9,6 +9,8 @@ export interface IntakeFile {
   name: string; dir: string; size: number; modified: number
   /** the name it has in the team's folder, and the folder it went to (relative to the team's evidence folder) */
   savedAs: string; to: string
+  /** the code's own folder in the team's evidence folder (relative), the one that is linked as evidence on the requirements */
+  folder?: string
   at: string; by: string
   /** the same file was already in the team's folder, so nothing was copied */
   already?: boolean
@@ -34,3 +36,7 @@ export function mergeIntake(disk: Intake | null, add: Record<string, IntakeFile[
 }
 /** What everyone can see without opening the focal points' folder: the shared record and the last shared reading of that folder. */
 export interface IntakeShared { intake: Intake; focal: Inventory | null }
+/** The code's folder in the team's evidence folder, as recorded when its files were taken over. */
+export const intakeFolder = (record: IntakeFile[] | undefined): string => { const r = record || []; return [...r].reverse().find(x => x.folder)?.folder || r.map(x => x.to).sort((a, b) => a.length - b.length)[0] || '' }
+/** Network path of that folder under the configured evidence root. */
+export const intakeFolderPath = (root: string, folder: string) => [root.replace(/[\\/]+$/, ''), ...folder.split(' / ')].join('\\')

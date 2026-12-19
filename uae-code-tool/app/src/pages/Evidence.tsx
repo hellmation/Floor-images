@@ -3,8 +3,10 @@ import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
 import { DeptFolders } from '../components/DeptFolders'
 import { useViewState } from '../store/viewState'
-import { master, departmentOf, deptName, sortIds, effective, codeById, pillarById, now, assigneeOf } from '../store/scoring'
-import { intakeOf, type IntakeFile } from '../store/intake'
+import { master, departmentOf, deptName, sortIds, effective, codeById, pillarById, now, assigneeOf, uid } from '../store/scoring'
+import { normaliseUrl } from './CodeView'
+import type { ItemAnswer, ReviewsFile } from '../types'
+import { intakeOf, intakeFolderPath, type IntakeFile } from '../store/intake'
 import { AuditLog } from '../components/AuditLog'
 import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvidenceRoot, linkFocalRoot, focalRootReady, focalRootState, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, scannedFile, copyIntoCodeFolder, type DirCache, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
 import { pick, pickDesc } from '../i18n'
@@ -42,7 +44,7 @@ type Flag = 'has' | 'empty' | 'nofolder'
 const PAGE = 250
 
 export default function Evidence({ source = 'team' }: { source?: ArchiveSource }) {
-  const { t, lang, snap, cycleId, user, isAdmin, recordFolderScan, intake, loadIntake, recordIntake } = useApp(); const cfg = snap!.config; const cy = cycleId!; const toast = useToast()
+  const { t, lang, snap, cycleId, user, isAdmin, recordFolderScan, intake, loadIntake, recordIntake, saveMyAnswer, saveReviews } = useApp(); const cfg = snap!.config; const cy = cycleId!; const toast = useToast()
   const L = (ar: string, en: string) => lang === 'ar' ? ar : en
   const M = mem[source]; const isFocal = source === 'focal'; const scanKey = isFocal ? 'scan:focal' : 'scan'
   /* what each folder is called on screen, the path people should pick, and how its link is kept */
@@ -153,6 +155,34 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   /* Accept and transfer: the waiting files of the chosen codes are copied from the focal points' folder into the same code's
      folder in the team's evidence folder. The focal points' folder is only read. Every copied file is recorded for everyone. */
   const [moving, setMoving] = useState<{ done: number; total: number; code: string } | null>(null)
+  /* After a transfer the code's folder is put on its requirements as evidence, so the reports see it without anyone linking it by hand:
+     - the evaluator's own stored answer gets the link on every requirement that is not "not applicable" (state, submission time and approval stay as they are);
+     - a submitted or approved answer of someone else gets it as an administrator's evidence adjustment;
+     - a code nobody has started is left as "not started": the link is filled in when its evaluator opens the code to answer;
+     - a draft of someone else cannot be written by anyone but its owner: the code page offers them the link with one click. */
+  const linkEvidence = async (targets: { id: string; folder: string }[]) => {
+    const out = { linked: 0, onStart: 0, manual: 0 }; const me = user!.id; const cyc = cfg.cycles.find(c => c.id === cy); const live = cyc?.status === 'open' || cyc?.status === 'review'
+    let rv: ReviewsFile | null = null; const edited: string[] = []
+    for (const tg of targets) { const code = codeById.get(tg.id)!; const url = normaliseUrl(intakeFolderPath(cfg.settings.evidenceRoot || DEFAULT_EVIDENCE_ROOT, tg.folder)); if (!url) { out.manual++; continue }
+      const mk = () => ({ id: uid(), type: 'link' as const, title: `${t('evidenceFolderTitle')} ${code.id}`, url, addedAt: now(), addedBy: me, strength: null })
+      const e = effective(snap!, cy, tg.id); const owner = assigneeOf(tg.id, cy, cfg); const mine = snap!.answers[me]?.cycles?.[cy]?.[tg.id]; const lockedNow = e.state === 'submitted' || e.state === 'approved'
+      if (!live || (!lockedNow && cyc?.status !== 'open')) { out.manual++; continue }
+      try {
+        if (mine && (owner === me || e.userId === me)) { const items: Record<string, ItemAnswer> = { ...mine.items }; let ch = false
+          for (const r of code.requirements) { const n = String(r.n); const it: ItemAnswer = items[n] || { status: null, evidence: [], clarify: { flag: false, question: '' } }; if (it.status === 'na' || it.evidence.some(x => x.url === url)) continue; items[n] = { ...it, evidence: [...it.evidence, mk()] }; ch = true }
+          if (ch) await saveMyAnswer(cy, tg.id, { ...mine, updatedAt: now(), items }, 'evidence-files'); out.linked++ }
+        else if (!e.answer) out.onStart++
+        else if (isAdmin && lockedNow && e.answer.state === 'submitted') { const a = e.answer; const bind = { userId: e.userId, submittedAt: a.submittedAt || a.updatedAt }
+          rv = rv || JSON.parse(JSON.stringify(snap!.reviews)) as ReviewsFile; rv.evidenceEdits = rv.evidenceEdits || {}; rv.evidenceEdits[cy] = rv.evidenceEdits[cy] || {}
+          const cur = rv.evidenceEdits[cy][tg.id]; const same = cur && cur.userId === bind.userId && cur.submittedAt === bind.submittedAt; const items = { ...(same ? cur.items : {}) }; let ch = false
+          for (const r of code.requirements) { const n = String(r.n); const it = a.items[n]; if (!it || it.status === 'na' || it.evidence.some(x => x.url === url)) continue   // `a` is the effective answer: earlier adjustments are already in it
+            items[n] = { ...(items[n] || {}), evidence: [...it.evidence, mk()], by: me, at: now() }; ch = true }
+          if (ch) { rv.evidenceEdits[cy][tg.id] = { ...bind, by: me, at: now(), items }; edited.push(tg.id) } out.linked++ }
+        else out.manual++
+      } catch (err) { console.error(err); out.manual++ } }
+    if (rv && edited.length) { try { await saveReviews(rv, `evidence-link ${edited.length}: ${edited.slice(0, 40).join(', ')}`) } catch (err) { console.error(err); out.linked -= edited.length; out.manual += edited.length } }
+    return out
+  }
   const accept = async (codeIds: string[]) => {
     codeIds = codeIds.filter(id => mayAccept(assigneeOf(id, cy, cfg)))
     if (moving || scanning || !scan || !codeIds.length) return
@@ -174,18 +204,19 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       }
       const todo = plan(cur); const total = todo.reduce((n, x) => n + x.files.length, 0)
       if (!total) { toast(L('لا توجد ملفات بانتظار النقل', 'No files are waiting to be transferred'), 'ok'); return }
-      setMoving({ done: 0, total, code: '' }); const add: Record<string, IntakeFile[]> = {}; const cache: DirCache = new Map(); let done = 0, copied = 0, already = 0, failed = 0
+      setMoving({ done: 0, total, code: '' }); const add: Record<string, IntakeFile[]> = {}; const folders = new Map<string, string>(); let links = { linked: 0, onStart: 0, manual: 0 }; const cache: DirCache = new Map(); let done = 0, copied = 0, already = 0, failed = 0
       try {
         for (const x of todo) { const c = codeById.get(x.id)!; const pil = pillarById.get(c.pillar)!; const base = cur.codeFolders[x.id] || ''
           for (const f of x.files) { setMoving({ done, total, code: x.id })
             try { const file = await scannedFile(f, cur.root); if (!file) throw new Error('unreadable')
               const sub = base && f.dir.startsWith(base + ' / ') ? f.dir.slice(base.length + 3).split(' / ') : []
-              const r = (await copyIntoCodeFolder(team, { id: pil.id, name: pil.name_ar }, c.sub, c.id, [{ file, sub }], cache)).files[0]
-              ;(add[x.id] ||= []).push({ name: f.name, dir: f.dir, size: file.size, modified: file.lastModified, savedAs: r.savedAs, to: r.to, at: now(), by: user!.id, ...(r.already ? { already: true } : {}) })
+              const res = await copyIntoCodeFolder(team, { id: pil.id, name: pil.name_ar }, c.sub, c.id, [{ file, sub }], cache); const r = res.files[0]; folders.set(x.id, res.segments.join(' / '))
+              ;(add[x.id] ||= []).push({ name: f.name, dir: f.dir, size: file.size, modified: file.lastModified, savedAs: r.savedAs, to: r.to, folder: res.segments.join(' / '), at: now(), by: user!.id, ...(r.already ? { already: true } : {}) })
               if (r.already) already++; else copied++ } catch (e) { console.error(e); failed++ }
             done++ } }
-      } finally { try { if (Object.keys(add).length) await recordIntake(add, cur.root, team.name) } finally { setMoving(null) } }
+      } finally { try { if (Object.keys(add).length) { await recordIntake(add, cur.root, team.name); links = await linkEvidence(Object.keys(add).map(id => ({ id, folder: folders.get(id) || '' })).filter(x => x.folder)) } } finally { setMoving(null) } }
       toast(`${L('نُسخ إلى مجلد الفريق', 'Copied to the team folder')}: ${copied} ${L('ملف', 'files')}${already ? ` · ${already} ${L('موجود مسبقًا', 'already there')}` : ''}${failed ? ` · ${failed} ${L('تعذّر نسخه', 'failed')}` : ''}`, failed ? 'bad' : 'ok')
+      if (links.linked + links.onStart + links.manual) toast([links.linked && `${L('أُضيف مجلد الكود كدليل على المتطلبات', 'The code folder was added as evidence on the requirements')}: ${links.linked} ${L('كود', 'codes')}`, links.onStart && `${links.onStart} ${L('كود لم يبدأ: يُضاف الدليل تلقائيًا عند فتحه للإجابة', 'codes not started: the evidence is filled in when the code is opened to answer')}`, links.manual && `${links.manual} ${L('كود يضيف مقيّمه الدليل بضغطة من صفحة الكود', 'codes whose evaluator adds the evidence with one click on the code page')}`].filter(Boolean).join(' · '), 'ok')
     } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') }
   }
   const bulkIds = useMemo(() => shown.filter(r => r.can && r.iv && r.iv.waiting.length > 0), [shown]); const bulkFiles = bulkIds.reduce((n, r) => n + r.iv!.waiting.length, 0)
