@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mudawwana concept preview</title>
+<style>
+:root{
+  --bg:#F7F7FA; --surface:#FFFFFF; --ink:#1B1B26; --muted:#6C6C7D; --faint:#9A9AAA;
+  --line:#E7E7EE; --soft:#F1F0F7; --accent:#6D4FD0; --accent-ink:#FFFFFF; --accent-soft:#EFEAFC;
+  --warn:#B4530A; --warn-soft:#FDF1E2; --ok:#17794B; --ok-soft:#E4F5EC;
+  --k-request:#6D4FD0; --k-attachment:#0E8FA3; --k-rejection:#C2385A; --k-notice:#B4830A;
+  --shadow:0 1px 2px rgba(27,27,38,.04),0 8px 24px rgba(27,27,38,.05);
+  --r:14px;
+  --font:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  --font-ar:'IBM Plex Sans Arabic','Segoe UI','Tahoma',sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#0E0F1A; --surface:#171827; --ink:#ECECF4; --muted:#A2A3B8; --faint:#74758A;
+  --line:#272840; --soft:#1E1F33; --accent:#A892F2; --accent-ink:#14132A; --accent-soft:#262347;
+  --warn:#F0B36A; --warn-soft:#3A2B17; --ok:#6FD6A2; --ok-soft:#153426;
+  --k-request:#A892F2; --k-attachment:#5CCBDB; --k-rejection:#F08AA4; --k-notice:#E7C267;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ar{font-family:var(--font-ar);direction:rtl;text-align:right}
+
+/* preview chrome, not part of the design */
+.pbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 20px;background:#1B1B26;color:#E9E9F2;font-size:13px}
+.pbar b{font-weight:600}
+.pbar .sp{flex:1}
+.pbar button{padding:5px 12px;border-radius:999px;background:#2D2D3F;color:#E9E9F2}
+.pbar button[aria-pressed="true"]{background:#A892F2;color:#14132A}
+
+/* the concept */
+.app{max-width:1280px;margin:0 auto;padding:20px}
+.top{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.brand{font-weight:650;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.brand span{color:var(--accent)}
+.search{flex:1;position:relative;max-width:640px;margin:0 auto}
+.search input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;padding:0 92px 0 44px;box-shadow:var(--shadow)}
+.search input::placeholder{color:var(--faint)}
+.search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.search svg{position:absolute;left:14px;top:13px;color:var(--faint)}
+.search kbd{position:absolute;right:12px;top:11px}
+kbd{font:12px var(--font);color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.who{font-size:13px;color:var(--muted);white-space:nowrap}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+
+.svc{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 0;scrollbar-width:none}
+.chip{white-space:nowrap;padding:6px 12px;border-radius:999px;color:var(--muted);font-size:13.5px;border:1px solid transparent}
+.chip:hover{background:var(--soft)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chip small{opacity:.7;font-weight:400;margin-left:4px}
+.kinds{display:flex;gap:6px;padding:10px 16px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.kinds .chip{font-size:12.5px;padding:4px 10px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+.list{max-height:560px;overflow:auto;padding:6px}
+.grp{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 12px 4px}
+.row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;width:100%;text-align:left;padding:11px 12px;border-radius:10px}
+.row:hover,.row.cur{background:var(--soft)}
+.grid>*{min-width:0}
+.row>span:first-child{min-width:0}
+.row .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .m{font-size:12.5px;color:var(--muted);margin-top:3px}
+.row .a{display:none;margin-top:6px;color:var(--muted);font-size:14.5px}
+.row:hover .a,.row.cur .a{display:block}
+.row .add{font-size:12.5px;color:var(--accent);padding:3px 10px;border-radius:999px;background:var(--accent-soft);opacity:0;white-space:nowrap}
+.row:hover .add,.row.cur .add{opacity:1}
+.row.in .add{opacity:1;background:var(--ok-soft);color:var(--ok)}
+mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 1px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.hints{display:flex;gap:14px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+
+.out{position:sticky;top:16px}
+.oh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.oh h2{font-size:15px;margin:0;font-weight:600}
+.oh .n{font-size:12.5px;color:var(--muted)}
+.oh .sp{flex:1}
+.seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:3px}
+.seg button{padding:4px 12px;border-radius:7px;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.doc{padding:18px 20px;min-height:300px;font-size:15.5px;line-height:1.75}
+.doc p{margin:0 0 10px}
+.doc ol{margin:0 0 10px;padding:0;list-style:none;counter-reset:i}
+.doc li{counter-increment:i;position:relative;padding:6px 34px 6px 28px;border-radius:8px}
+.doc li::before{content:counter(i) ".";position:absolute;left:4px;color:var(--faint)}
+.doc.ar li{padding:6px 28px 6px 34px}
+.doc.ar li::before{left:auto;right:4px}
+.doc li:hover{background:var(--soft)}
+.doc li .x{position:absolute;right:6px;top:7px;width:22px;height:22px;border-radius:6px;color:var(--faint);opacity:0;line-height:1}
+.doc.ar li .x{right:auto;left:6px}
+.doc li:hover .x{opacity:1}
+.doc li .x:hover{background:var(--line);color:var(--ink)}
+.blank{font:inherit;color:var(--ink);background:var(--warn-soft);border:0;border-bottom:2px solid var(--warn);border-radius:5px 5px 0 0;padding:0 6px;min-width:70px;max-width:100%;height:1.6em;field-sizing:content}
+.blank::placeholder{color:var(--warn);opacity:.9}
+.blank.done{background:var(--ok-soft);border-color:var(--ok)}
+.blank:focus{outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.start{color:var(--muted);text-align:center;padding:60px 20px}
+.start b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px;font-weight:600}
+.of{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.of .st{font-size:13px;color:var(--muted);flex:1}
+.of .st.w{color:var(--warn)}
+.btn{height:40px;padding:0 18px;border-radius:10px;font-weight:600;background:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--muted);font-weight:500;border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* notes */
+.notes{max-width:1280px;margin:8px auto 40px;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.note h3{margin:0 0 4px;font-size:14.5px}
+.note p{margin:0;font-size:13.5px;color:var(--muted)}
+.note .from{display:inline-block;margin-top:8px;font-size:12px;color:var(--accent);background:var(--accent-soft);padding:2px 9px;border-radius:999px}
+.nh{max-width:1280px;margin:26px auto 0;padding:0 20px;font-size:13px;color:var(--muted)}
+body.nonotes .notes,body.nonotes .nh{display:none}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.out{position:static}.who{display:none}.top{flex-wrap:wrap}.search{order:3;flex-basis:100%;max-width:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pbar">
+  <b>Concept preview.</b> <span>Sample only. Nothing here changes the real Mudawwana files.</span>
+  <span class="sp"></span>
+  <button id="b-theme" aria-pressed="false">Dark mode</button>
+  <button id="b-notes" aria-pressed="true">Show notes</button>
+</div>
+
+<div class="app">
+  <div class="top">
+    <div class="brand">Mudawwana <span>Refunds</span></div>
+    <label class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="text" autocomplete="off" placeholder="Search any comment, in English or Arabic" aria-label="Search comments">
+      <kbd>Ctrl K</kbd>
+    </label>
+    <div class="who">Ahmed H.</div>
+  </div>
+
+  <div class="grid">
+    <section class="panel" aria-label="Comment library">
+      <div class="svc" id="svc"></div>
+      <div class="kinds" id="kinds"></div>
+      <div class="list" id="list"></div>
+      <div class="hints"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> add</span><span><kbd>Ctrl</kbd> <kbd>Enter</kbd> copy</span><span><kbd>Esc</kbd> clear search</span></div>
+    </section>
+
+    <section class="panel out" aria-label="Your comment">
+      <div class="oh">
+        <h2>Your comment</h2><span class="n" id="cnt"></span><span class="sp"></span>
+        <div class="seg" id="lang">
+          <button data-l="en" aria-pressed="true">English</button>
+          <button data-l="ar" aria-pressed="false">العربية</button>
+          <button data-l="both" aria-pressed="false">Both</button>
+        </div>
+      </div>
+      <div id="doc"></div>
+      <div class="of">
+        <span class="st" id="st"></span>
+        <button class="btn ghost" id="clear">Clear</button>
+        <button class="btn" id="copy">Copy</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="nh">What changed, and where the idea comes from</div>
+<div class="notes">
+  <div class="note"><h3>1. One search box does the finding</h3><p>Type a few letters in English or Arabic. It searches the full comment text, not only titles. Arrow keys and Enter add a comment without the mouse.</p><span class="from">Help Scout, Superhuman, Linear</span></div>
+  <div class="note"><h3>2. Fill the blanks inside the comment</h3><p>Missing details show as amber fields in the text itself. Type once and it fills both languages. No separate form to hunt for.</p><span class="from">Text Blaze, TextExpander</span></div>
+  <div class="note"><h3>3. Copy waits until the comment is complete</h3><p>The button states how many blanks are left. A comment with an empty placeholder cannot reach the taxpayer by mistake.</p><span class="from">Text Blaze validation</span></div>
+  <div class="note"><h3>4. Most used comes first</h3><p>The comments you add most often rise to the top of each service. Less scrolling for the daily cases.</p><span class="from">Command palette pattern</span></div>
+  <div class="note"><h3>5. Calmer screen</h3><p>One accent colour for the department. Thin lines, soft shadows, more white space. Arabic and actions appear when you point at a row.</p><span class="from">Linear, Things, Notion</span></div>
+  <div class="note"><h3>6. The result is always in view</h3><p>The finished comment stays on the right while you browse. Language is one switch. One main button on the whole screen.</p><span class="from">Help Scout reply editor</span></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+var SERVICES=[
+ {id:'ex',en:'Excise Tax Refund',n:9},{id:'vat311',en:'Excess Refundable Tax (VAT311)',n:15},
+ {id:'bv',en:'Business Visitors',n:23},{id:'fm',en:'Foreign Missions',n:50},
+ {id:'mosque',en:'Mosques',n:10},{id:'home',en:'New Residences',n:40}];
+var KINDS=[{id:'all',en:'All'},{id:'request',en:'Request'},{id:'attachment',en:'Attachment'},{id:'rejection',en:'Rejection'},{id:'notice',en:'Notice'}];
+var BL={qtyDoc:{en:'quantity in declaration',ar:'الكمية في البيان'},qtyForm:{en:'quantity in form',ar:'الكمية في النموذج'},formRef:{en:'form number',ar:'رقم النموذج'},items:{en:'items',ar:'الأصناف'},period:{en:'tax period',ar:'الفترة الضريبية'},amount:{en:'amount (AED)',ar:'المبلغ (درهم)'}};
+var C=[
+ {id:'ex-02',s:'ex',k:'attachment',u:41,en:'Kindly attach the customs declaration together with the proof of exit (stamped by Customs).',ar:'يرجى إرفاق البيان الجمركي مع إثبات الخروج (مختوماً من الجمارك).'},
+ {id:'ex-03',s:'ex',k:'attachment',u:36,en:'Kindly attach the invoice and the packing list.',ar:'يرجى إرفاق الفاتورة وقائمة التعبئة.'},
+ {id:'ex-09',s:'ex',k:'request',u:22,en:'Kindly highlight the quantity ({{qtyDoc}}) in the customs declaration (transfer to the Designated Zone), as it does not match the quantity ({{qtyForm}}) declared in form {{formRef}}.',ar:'يرجى تظليل الكمية ({{qtyDoc}}) في البيان الجمركي (النقل إلى المنطقة المحددة)، حيث إنها لا تطابق الكمية ({{qtyForm}}) المصرّح بها في النموذج رقم {{formRef}}.'},
+ {id:'ex-04',s:'ex',k:'request',u:9,en:'Kindly provide the reference number of the deductible (EX) form submitted for the same period.',ar:'يرجى تزويدنا بالرقم المرجعي لنموذج الخصم المقدم عن الفترة نفسها.'},
+ {id:'ex-05',s:'ex',k:'attachment',u:8,en:'Kindly provide the purchase invoices and the import customs declarations for the items claimed.',ar:'يرجى تقديم فواتير الشراء والبيانات الجمركية للاستيراد للأصناف المطالب بها.'},
+ {id:'ex-07',s:'ex',k:'request',u:5,en:'Kindly provide the correspondence between you and the entity to which the goods were transferred, together with the official letter or contract, your Designated Zone number and the related transfer details.',ar:'يرجى تزويدنا بالمراسلات بينكم وبين الجهة التي نُقلت إليها السلع، مع الخطاب الرسمي أو العقد، ورقم المنطقة المحددة الخاصة بكم وتفاصيل النقل ذات الصلة.'},
+ {id:'ex-08',s:'ex',k:'request',u:4,en:'Kindly provide a clarification letter, signed and stamped by the authorised signatory, confirming that no amounts were received or invoiced as Excise Tax in relation to the products concerned.',ar:'يرجى تقديم خطاب توضيحي موقّع ومختوم من المفوض بالتوقيع، يؤكد عدم استلام أو فوترة أي مبالغ كضريبة انتقائية عن المنتجات المعنية.'},
+ {id:'ex-06',s:'ex',k:'request',u:3,en:'Kindly attach the supporting documents for the items listed ({{items}}), and prepare an Excel file showing the stock movement for the period.',ar:'يرجى إرفاق المستندات الداعمة للأصناف المذكورة ({{items}})، وإعداد ملف إكسل يوضح حركة المخزون عن الفترة.'},
+ {id:'ex-n1',s:'ex',k:'notice',u:2,en:'Please note that the refund claim for the tax period {{period}} is under review and you will be notified of the outcome.',ar:'نود إفادتكم بأن طلب الاسترداد عن الفترة الضريبية {{period}} قيد المراجعة وسيتم إشعاركم بالنتيجة.'},
+ {id:'rf-01',s:'vat311',k:'request',u:30,en:'Kindly update your bank details and attach a stamped bank letter showing the IBAN and the account holder name.',ar:'يرجى تحديث البيانات البنكية وإرفاق خطاب بنكي مختوم يوضح رقم الآيبان واسم صاحب الحساب.'},
+ {id:'rf-02',s:'vat311',k:'request',u:18,en:'Kindly note that the refund amount requested ({{amount}}) exceeds the excess refundable tax available for the tax period {{period}}. Please amend the amount and resubmit.',ar:'نود إفادتكم بأن مبلغ الاسترداد المطلوب ({{amount}}) يتجاوز الضريبة القابلة للاسترداد المتاحة عن الفترة الضريبية {{period}}. يرجى تعديل المبلغ وإعادة التقديم.'},
+ {id:'rf-03',s:'vat311',k:'rejection',u:6,en:'The refund application is rejected because the supporting documents requested were not provided within the given period.',ar:'تم رفض طلب الاسترداد لعدم تقديم المستندات الداعمة المطلوبة خلال المدة المحددة.'}
+];
+var S={svc:'ex',kind:'all',q:'',cur:0,sel:[],vals:{},lang:'en'};
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function plain(s){return s.replace(/\{\{(\w+)\}\}/g,function(_,k){return '['+BL[k].en+']'})}
+function hl(s,q){s=esc(s);if(!q)return s;var i=s.toLowerCase().indexOf(q.toLowerCase());return i<0?s:s.slice(0,i)+'<mark>'+s.slice(i,i+q.length)+'</mark>'+s.slice(i+q.length)}
+function visible(){
+  var q=S.q.trim().toLowerCase();
+  return C.filter(function(c){
+    if(q) return (c.en+' '+c.ar).toLowerCase().indexOf(q)>=0;
+    return c.s===S.svc&&(S.kind==='all'||c.k===S.kind);
+  }).sort(function(a,b){return b.u-a.u});
+}
+function kindName(k){return KINDS.filter(function(x){return x.id===k})[0].en}
+function renderNav(){
+  $('svc').innerHTML=SERVICES.map(function(s){return '<button class="chip" data-s="'+s.id+'" aria-pressed="'+(s.id===S.svc&&!S.q)+'">'+esc(s.en)+'<small>'+s.n+'</small></button>'}).join('');
+  $('kinds').innerHTML=KINDS.map(function(k){return '<button class="chip" data-k="'+k.id+'" aria-pressed="'+(k.id===S.kind)+'">'+(k.id==='all'?'':'<span class="dot" style="background:var(--k-'+k.id+')"></span>')+k.en+'</button>'}).join('');
+}
+function renderList(){
+  var v=visible(),q=S.q.trim();
+  if(S.cur>=v.length)S.cur=Math.max(0,v.length-1);
+  if(!v.length){$('list').innerHTML='<div class="empty">'+(q?'No comment matches “'+esc(q)+'”. Try another word.':'This sample has no comments here. The real file has them all.')+'</div>';return}
+  var h='',top=!q&&S.kind==='all';
+  v.forEach(function(c,i){
+    if(top&&i===0)h+='<div class="grp">Most used</div>';
+    if(top&&i===3)h+='<div class="grp">All comments</div>';
+    if(q&&i===0)h+='<div class="grp">'+v.length+' result'+(v.length>1?'s':'')+' across all services</div>';
+    var inn=S.sel.indexOf(c.id)>=0;
+    h+='<button class="row'+(i===S.cur?' cur':'')+(inn?' in':'')+'" data-id="'+c.id+'"><span><span class="t">'+hl(plain(c.en),q)+'</span><span class="m"><span class="dot" style="background:var(--k-'+c.k+')"></span>'+kindName(c.k)+'</span><span class="a ar">'+hl(c.ar.replace(/\{\{(\w+)\}\}/g,function(_,k){return '['+BL[k].ar+']'}),q)+'</span></span><span class="add">'+(inn?'Added':'Add')+'</span></button>';
+  });
+  $('list').innerHTML=h;
+  var cur=$('list').querySelector('.cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest'});
+}
+function body(c,l){
+  return esc(c[l]).replace(/\{\{(\w+)\}\}/g,function(_,k){var v=S.vals[k]||'';return '<input size="'+Math.max(6,(v||BL[k][l]).length+1)+'" class="blank'+(v?' done':'')+'" data-b="'+k+'" value="'+esc(v)+'" placeholder="'+esc(BL[k][l])+'" aria-label="'+esc(BL[k].en)+'">'});
+}
+function docHtml(l){
+  var open=l==='ar'?'عزيزي المتعامل،':'Dear Taxpayer,',close=l==='ar'?'مع خالص الشكر.':'Thank you.';
+  return '<div class="doc'+(l==='ar'?' ar':'')+'"><p>'+open+'</p><ol>'+S.sel.map(function(id){var c=C.filter(function(x){return x.id===id})[0];return '<li>'+body(c,l)+'<button class="x" data-x="'+id+'" aria-label="Remove">×</button></li>'}).join('')+'</ol><p>'+close+'</p></div>';
+}
+function missing(){var m={};S.sel.forEach(function(id){var c=C.filter(function(x){return x.id===id})[0];(c.en.match(/\{\{(\w+)\}\}/g)||[]).forEach(function(t){var k=t.slice(2,-2);if(!S.vals[k])m[k]=1})});return Object.keys(m).length}
+function renderDoc(){
+  if(!S.sel.length){$('doc').innerHTML='<div class="start"><b>Nothing added yet</b>Search above, or click any comment on the left.</div>'}
+  else $('doc').innerHTML=S.lang==='both'?docHtml('en')+'<div style="border-top:1px solid var(--line)"></div>'+docHtml('ar'):docHtml(S.lang);
+  status();
+}
+function status(){
+  var n=S.sel.length,m=missing();
+  $('cnt').textContent=n?n+' comment'+(n>1?'s':''):'';
+  $('st').className='st'+(m?' w':'');
+  $('st').textContent=!n?'':m?m+' blank'+(m>1?'s':'')+' left to fill':'Ready to copy';
+  $('copy').disabled=!n||m>0;
+  $('copy').textContent=S.lang==='both'?'Copy both':'Copy';
+}
+function toggle(id){var i=S.sel.indexOf(id);if(i>=0)S.sel.splice(i,1);else S.sel.push(id);renderList();renderDoc();if(i<0){var b=$('doc').querySelector('.blank:not(.done)');if(b)b.focus()}}
+function text(l){
+  var open=l==='ar'?'عزيزي المتعامل،':'Dear Taxpayer,',close=l==='ar'?'مع خالص الشكر.':'Thank you.';
+  return open+'\n\n'+S.sel.map(function(id,i){var c=C.filter(function(x){return x.id===id})[0];return (i+1)+'. '+c[l].replace(/\{\{(\w+)\}\}/g,function(_,k){return S.vals[k]})}).join('\n')+'\n\n'+close;
+}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(function(){e.classList.remove('on')},1600)}
+function copy(){
+  if($('copy').disabled)return;
+  var t=S.lang==='both'?text('en')+'\n\n'+text('ar'):text(S.lang);
+  window.__copied=t;
+  try{navigator.clipboard.writeText(t).catch(function(){})}catch(e){}
+  toast('Copied to clipboard');
+}
+$('svc').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;S.svc=b.dataset.s;S.q='';$('q').value='';S.cur=0;renderNav();renderList()});
+$('kinds').addEventListener('click',function(e){var b=e.target.closest('[data-k]');if(!b)return;S.kind=b.dataset.k;S.cur=0;renderNav();renderList()});
+$('list').addEventListener('click',function(e){var b=e.target.closest('[data-id]');if(b)toggle(b.dataset.id)});
+$('q').addEventListener('input',function(){S.q=this.value;S.cur=0;renderNav();renderList()});
+$('q').addEventListener('keydown',function(e){
+  var v=visible();
+  if(e.key==='ArrowDown'){S.cur=Math.min(v.length-1,S.cur+1);renderList();e.preventDefault()}
+  else if(e.key==='ArrowUp'){S.cur=Math.max(0,S.cur-1);renderList();e.preventDefault()}
+  else if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&v[S.cur]){toggle(v[S.cur].id);e.preventDefault()}
+  else if(e.key==='Escape'){this.value='';S.q='';renderNav();renderList()}
+});
+document.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){$('q').focus();$('q').select();e.preventDefault()}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){copy();e.preventDefault()}
+});
+$('doc').addEventListener('input',function(e){
+  var b=e.target.closest('.blank');if(!b)return;
+  S.vals[b.dataset.b]=b.value.trim();
+  [].forEach.call($('doc').querySelectorAll('.blank[data-b="'+b.dataset.b+'"]'),function(o){if(o!==b)o.value=b.value;o.classList.toggle('done',!!b.value.trim())});
+  b.size=Math.max(6,b.value.length+1);
+  status();
+});
+$('doc').addEventListener('click',function(e){var b=e.target.closest('[data-x]');if(b)toggle(b.dataset.x)});
+$('lang').addEventListener('click',function(e){var b=e.target.closest('[data-l]');if(!b)return;S.lang=b.dataset.l;[].forEach.call(this.children,function(c){c.setAttribute('aria-pressed',c===b)});renderDoc()});
+$('copy').addEventListener('click',copy);
+$('clear').addEventListener('click',function(){S.sel=[];S.vals={};renderList();renderDoc()});
+$('b-theme').addEventListener('click',function(){var d=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=d?'dark':'light';this.setAttribute('aria-pressed',d)});
+$('b-notes').addEventListener('click',function(){var on=document.body.classList.toggle('nonotes');this.setAttribute('aria-pressed',!on)});
+if(/[?&]demo=1/.test(location.search)){S.sel=['ex-02','ex-09'];S.vals={qtyDoc:'1,200'}}
+if(/[?&]theme=dark/.test(location.search))document.documentElement.dataset.theme='dark';
+renderNav();renderList();renderDoc();
+})();
+</script>
+</body>
+</html>
