@@ -8,9 +8,10 @@
 :root{
   --bg:#F7F7FA; --surface:#FFFFFF; --ink:#1B1B26; --muted:#6C6C7D; --faint:#9A9AAA;
   --line:#E7E7EE; --soft:#F1F0F7; --accent:#6D4FD0; --accent-ink:#FFFFFF; --accent-soft:#EFEAFC;
-  --warn:#B4530A; --warn-soft:#FDF1E2; --ok:#17794B; --ok-soft:#E4F5EC;
-  --k-request:#6D4FD0; --k-attachment:#0E8FA3; --k-rejection:#C2385A; --k-notice:#B4830A;
+  --warn:#B4530A; --warn-soft:#FDF1E2; --ok:#17794B; --ok-soft:#E4F5EC; --bad:#B3264A; --bad-soft:#FBE8ED;
+  --k-request:#6D4FD0; --k-attachment:#0E8FA3; --k-rejection:#C2385A; --k-notice:#B4830A; --k-internal:#5B6475; --k-call:#2F7D4F;
   --shadow:0 1px 2px rgba(27,27,38,.04),0 8px 24px rgba(27,27,38,.05);
+  --pop:0 4px 12px rgba(27,27,38,.08),0 18px 48px rgba(27,27,38,.14);
   --r:14px;
   --font:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
   --font-ar:'IBM Plex Sans Arabic','Segoe UI','Tahoma',sans-serif;
@@ -18,137 +19,233 @@
 [data-theme="dark"]{
   --bg:#0E0F1A; --surface:#171827; --ink:#ECECF4; --muted:#A2A3B8; --faint:#74758A;
   --line:#272840; --soft:#1E1F33; --accent:#A892F2; --accent-ink:#14132A; --accent-soft:#262347;
-  --warn:#F0B36A; --warn-soft:#3A2B17; --ok:#6FD6A2; --ok-soft:#153426;
-  --k-request:#A892F2; --k-attachment:#5CCBDB; --k-rejection:#F08AA4; --k-notice:#E7C267;
+  --warn:#F0B36A; --warn-soft:#3A2B17; --ok:#6FD6A2; --ok-soft:#153426; --bad:#F08AA4; --bad-soft:#3A1A26;
+  --k-request:#A892F2; --k-attachment:#5CCBDB; --k-rejection:#F08AA4; --k-notice:#E7C267; --k-internal:#A6AEC0; --k-call:#7FD3A0;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  --pop:0 4px 12px rgba(0,0,0,.4),0 18px 48px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5}
-button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ar{font-family:var(--font-ar);direction:rtl;text-align:right}
+kbd{font:12px var(--font);color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
 
-/* preview chrome, not part of the design */
-.pbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 20px;background:#1B1B26;color:#E9E9F2;font-size:13px}
-.pbar b{font-weight:600}
+.pbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:9px 20px;background:#1B1B26;color:#E9E9F2;font-size:13px}
 .pbar .sp{flex:1}
-.pbar button{padding:5px 12px;border-radius:999px;background:#2D2D3F;color:#E9E9F2}
-.pbar button[aria-pressed="true"]{background:#A892F2;color:#14132A}
+.pbar a{color:#C9BCF7}
 
-/* the concept */
-.app{max-width:1280px;margin:0 auto;padding:20px}
-.top{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.app{max-width:1320px;margin:0 auto;padding:18px 20px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:16px}
 .brand{font-weight:650;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
 .brand span{color:var(--accent)}
 .search{flex:1;position:relative;max-width:640px;margin:0 auto}
-.search input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;padding:0 92px 0 44px;box-shadow:var(--shadow)}
+.search input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:16px;padding:0 92px 0 44px;box-shadow:var(--shadow)}
 .search input::placeholder{color:var(--faint)}
 .search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
 .search svg{position:absolute;left:14px;top:13px;color:var(--faint)}
 .search kbd{position:absolute;right:12px;top:11px}
-kbd{font:12px var(--font);color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
-.who{font-size:13px;color:var(--muted);white-space:nowrap}
+.ib{height:38px;padding:0 12px;border-radius:10px;color:var(--muted);font-size:13.5px;white-space:nowrap}
+.ib:hover,.ib[aria-expanded="true"]{background:var(--soft);color:var(--ink)}
+.rel{position:relative}
+.menu{position:absolute;z-index:30;top:calc(100% + 6px);right:0;min-width:236px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);padding:6px;display:none}
+.menu.l{right:auto;left:0}
+.menu.up{top:auto;bottom:calc(100% + 6px)}
+.menu.on{display:block}
+.menu button{display:flex;width:100%;text-align:left;padding:8px 10px;border-radius:8px;font-size:14px;gap:8px;align-items:center}
+.menu button:hover{background:var(--soft)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.menu .lab{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 10px 2px}
+.menu button[aria-checked="true"]::after{content:"✓";margin-left:auto;color:var(--accent)}
+.menu button small{margin-left:auto;color:var(--faint)}
 
-.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+.grid>*{min-width:0}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
 
-.svc{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 0;scrollbar-width:none}
-.chip{white-space:nowrap;padding:6px 12px;border-radius:999px;color:var(--muted);font-size:13.5px;border:1px solid transparent}
+.lh{display:flex;gap:10px;align-items:center;padding:12px 14px 0;flex-wrap:wrap}
+.svcbtn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:600;max-width:100%}
+.svcbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:3px}
+.seg button{padding:4px 11px;border-radius:7px;font-size:13px;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg small{opacity:.65;margin-left:3px}
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.views{display:flex;gap:4px;align-items:center;padding:10px 14px 10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.chip{white-space:nowrap;padding:5px 11px;border-radius:999px;color:var(--muted);font-size:13px}
 .chip:hover{background:var(--soft)}
 .chip[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.chip small{opacity:.7;font-weight:400;margin-left:4px}
-.kinds{display:flex;gap:6px;padding:10px 16px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.kinds .chip{font-size:12.5px;padding:4px 10px}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.views .sp{flex:1}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;flex:none}
 
-.list{max-height:560px;overflow:auto;padding:6px}
-.grp{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 12px 4px}
-.row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;width:100%;text-align:left;padding:11px 12px;border-radius:10px}
+.list{max-height:600px;overflow:auto;padding:6px}
+.grp{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 12px 4px;display:flex;gap:8px}
+.grp b{font-weight:600;color:var(--muted)}
+.row{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:start;padding:10px 10px;border-radius:10px;cursor:pointer}
+.dense .row{padding:6px 10px}
+.dense .row .m{display:none}
 .row:hover,.row.cur{background:var(--soft)}
-.grid>*{min-width:0}
-.row>span:first-child{min-width:0}
+.row>div{min-width:0}
 .row .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.row .m{font-size:12.5px;color:var(--muted);margin-top:3px}
+.row.open .t{display:block}
+.row .m{font-size:12.5px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .row .a{display:none;margin-top:6px;color:var(--muted);font-size:14.5px}
-.row:hover .a,.row.cur .a{display:block}
-.row .add{font-size:12.5px;color:var(--accent);padding:3px 10px;border-radius:999px;background:var(--accent-soft);opacity:0;white-space:nowrap}
-.row:hover .add,.row.cur .add{opacity:1}
-.row.in .add{opacity:1;background:var(--ok-soft);color:var(--ok)}
+.row:hover .a,.row.cur .a,.row.open .a{display:block}
+.tag{font-size:11.5px;border-radius:999px;padding:1px 8px;background:var(--warn-soft);color:var(--warn)}
+.tag.g{background:var(--soft);color:var(--muted)}
+.star{width:22px;height:22px;color:var(--line);font-size:16px;line-height:1;border-radius:6px}
+.row:hover .star,.row.cur .star{color:var(--faint)}
+.star[aria-pressed="true"]{color:#E0A100!important}
+.acts{display:flex;gap:4px;align-items:center;opacity:0}
+.row:hover .acts,.row.cur .acts,.row.in .acts{opacity:1}
+.mini{font-size:11.5px;color:var(--muted);padding:3px 7px;border-radius:6px;border:1px solid var(--line);background:var(--surface)}
+.mini:hover{color:var(--ink);border-color:var(--faint)}
+.row.in .mini{display:none}
+.add{font-size:12.5px;color:var(--accent);padding:3px 10px;border-radius:999px;background:var(--accent-soft);white-space:nowrap}
+.row.in .add{background:var(--ok-soft);color:var(--ok)}
 mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 1px}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.scen{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 6px}
+.scen h4{margin:0 0 2px;font-size:14.5px}
+.scen p{margin:0;font-size:13px;color:var(--muted)}
+.scen details{margin-top:8px;font-size:13px;color:var(--muted)}
+.scen summary{cursor:pointer;color:var(--accent)}
+.scen .use{float:right}
 .hints{display:flex;gap:14px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
 
 .out{position:sticky;top:16px}
-.oh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.oh{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .oh h2{font-size:15px;margin:0;font-weight:600}
 .oh .n{font-size:12.5px;color:var(--muted)}
 .oh .sp{flex:1}
-.seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:3px}
-.seg button{padding:4px 12px;border-radius:7px;font-size:13px;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.doc{padding:18px 20px;min-height:300px;font-size:15.5px;line-height:1.75}
-.doc p{margin:0 0 10px}
-.doc ol{margin:0 0 10px;padding:0;list-style:none;counter-reset:i}
-.doc li{counter-increment:i;position:relative;padding:6px 34px 6px 28px;border-radius:8px}
-.doc li::before{content:counter(i) ".";position:absolute;left:4px;color:var(--faint)}
-.doc.ar li{padding:6px 28px 6px 34px}
-.doc.ar li::before{left:auto;right:4px}
-.doc li:hover{background:var(--soft)}
-.doc li .x{position:absolute;right:6px;top:7px;width:22px;height:22px;border-radius:6px;color:var(--faint);opacity:0;line-height:1}
-.doc.ar li .x{right:auto;left:6px}
-.doc li:hover .x{opacity:1}
-.doc li .x:hover{background:var(--line);color:var(--ink)}
-.blank{font:inherit;color:var(--ink);background:var(--warn-soft);border:0;border-bottom:2px solid var(--warn);border-radius:5px 5px 0 0;padding:0 6px;min-width:70px;max-width:100%;height:1.6em;field-sizing:content}
+.opts{display:none;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--soft);gap:10px 18px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.opts.on{display:flex}
+.opts .seg{background:var(--surface)}
+.opts .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+.opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.doc{padding:16px 18px;font-size:15.5px;line-height:1.75}
+.doc p{margin:0 0 8px}
+.it{position:relative;padding:5px 62px 5px 28px;border-radius:8px}
+.it .no{position:absolute;left:4px;color:var(--faint)}
+.doc.ar .it{padding:5px 28px 5px 62px}
+.doc.ar .it .no{left:auto;right:4px}
+.it:hover{background:var(--soft)}
+.it .tools{position:absolute;right:4px;top:6px;display:flex;opacity:0}
+.doc.ar .it .tools{right:auto;left:4px}
+.it:hover .tools{opacity:1}
+.it .tools button{width:20px;height:22px;border-radius:5px;color:var(--faint);line-height:1;font-size:13px}
+.it .tools button:hover{background:var(--line);color:var(--ink)}
+.it .sub{display:block;color:var(--muted)}
+.it .cond{display:block;font-size:12.5px;color:var(--warn);line-height:1.4}
+.blank{font:inherit;color:var(--ink);background:var(--warn-soft);border:0;border-bottom:2px solid var(--warn);border-radius:5px 5px 0 0;padding:0 6px;min-width:70px;max-width:100%;height:1.6em}
+select.blank{padding:0 2px}
 .blank::placeholder{color:var(--warn);opacity:.9}
 .blank.done{background:var(--ok-soft);border-color:var(--ok)}
 .blank:focus{outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
-.start{color:var(--muted);text-align:center;padding:60px 20px}
+.stamp{color:var(--muted);font-size:13.5px;border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
+.start{color:var(--muted);text-align:center;padding:56px 20px}
 .start b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px;font-weight:600}
-.of{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
-.of .st{font-size:13px;color:var(--muted);flex:1}
-.of .st.w{color:var(--warn)}
+.split{border-top:1px solid var(--line)}
+.checks{display:none;padding:10px 16px;border-top:1px solid var(--line);font-size:13.5px}
+.checks.on{display:block}
+.checks div{padding:3px 0;display:flex;gap:8px}
+.checks .p{color:var(--ok)}.checks .w{color:var(--warn)}.checks .b{color:var(--bad)}
+.of{display:flex;align-items:center;gap:8px;padding:12px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.pill{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--ok-soft);color:var(--ok)}
+.pill.w{background:var(--warn-soft);color:var(--warn)}
+.pill.b{background:var(--bad-soft);color:var(--bad)}
+.pill.n{background:var(--soft);color:var(--muted)}
+.of .len{font-size:12.5px;color:var(--faint);flex:1;text-align:right}
+.of .len.b{color:var(--bad)}
 .btn{height:40px;padding:0 18px;border-radius:10px;font-weight:600;background:var(--accent);color:var(--accent-ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:transparent;color:var(--muted);font-weight:500;border:1px solid var(--line)}
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+.toast{position:fixed;z-index:80;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
-/* notes */
-.notes{max-width:1280px;margin:8px auto 40px;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
-.note{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
-.note h3{margin:0 0 4px;font-size:14.5px}
-.note p{margin:0;font-size:13.5px;color:var(--muted)}
-.note .from{display:inline-block;margin-top:8px;font-size:12px;color:var(--accent);background:var(--accent-soft);padding:2px 9px;border-radius:999px}
-.nh{max-width:1280px;margin:26px auto 0;padding:0 20px;font-size:13px;color:var(--muted)}
-body.nonotes .notes,body.nonotes .nh{display:none}
-@media (max-width:900px){.grid{grid-template-columns:1fr}.out{position:static}.who{display:none}.top{flex-wrap:wrap}.search{order:3;flex-basis:100%;max-width:none}}
+.veil{position:fixed;inset:0;z-index:60;background:rgba(15,15,25,.45);display:none;align-items:flex-start;justify-content:center;padding:8vh 16px}
+.veil.on{display:flex}
+.dlg{width:min(560px,100%);max-height:84vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--pop);padding:20px}
+.dlg h3{margin:0 0 4px;font-size:17px}
+.dlg .d{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.dlg label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.dlg input,.dlg select,.dlg textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 11px}
+.dlg textarea{min-height:110px;resize:vertical}
+.dlg .f{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.dlg ul{margin:0;padding:0;list-style:none}
+.dlg li{padding:8px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.dlg li:last-child{border:0}
+.dlg li small{color:var(--muted);display:block}
+.svl button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px;border-radius:10px;gap:10px}
+.svl button:hover{background:var(--soft)}
+.svl small{color:var(--muted)}
+.res{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:14px}
+.res.p{background:var(--ok-soft);color:var(--ok)}.res.b{background:var(--bad-soft);color:var(--bad)}
+
+.map{max-width:1320px;margin:28px auto 48px;padding:0 20px}
+.map h2{font-size:18px;margin:0 0 4px}
+.map>p{color:var(--muted);margin:0 0 14px;font-size:14px}
+.tw{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:600}
+tr:last-child td{border:0}
+td:first-child{font-weight:600;white-space:nowrap}
+.s{font-size:12px;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.s.k{background:var(--ok-soft);color:var(--ok)}.s.e{background:var(--accent-soft);color:var(--accent)}.s.m{background:var(--soft);color:var(--muted)}
+@media (max-width:940px){.grid{grid-template-columns:1fr}.out{position:static}.top{flex-wrap:wrap}.search{order:3;flex-basis:100%;max-width:none}td:first-child{white-space:normal}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="pbar">
-  <b>Concept preview.</b> <span>Sample only. Nothing here changes the real Mudawwana files.</span>
-  <span class="sp"></span>
-  <button id="b-theme" aria-pressed="false">Dark mode</button>
-  <button id="b-notes" aria-pressed="true">Show notes</button>
-</div>
+<div class="pbar"><b>Concept preview, version 2.</b><span>Sample data. Nothing here changes the real Mudawwana files.</span><span class="sp"></span><a href="#map">See where every current feature lives</a></div>
 
-<div class="app">
+<div class="app" id="app">
   <div class="top">
     <div class="brand">Mudawwana <span>Refunds</span></div>
     <label class="search">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="text" autocomplete="off" placeholder="Search any comment, in English or Arabic" aria-label="Search comments">
+      <input id="q" type="text" autocomplete="off" placeholder="Search comments or type a command" aria-label="Search comments or type a command">
       <kbd>Ctrl K</kbd>
     </label>
-    <div class="who">Ahmed H.</div>
+    <div class="rel">
+      <button class="ib" id="who" data-menu="m-more" aria-expanded="false">Ahmed H. ▾</button>
+      <div class="menu" id="m-more">
+        <button data-act="details">Your details</button>
+        <button data-act="lang">Interface in Arabic<small>عربي</small></button>
+        <button data-act="theme">Dark or light mode</button>
+        <hr>
+        <button data-act="whatsnew">What's new<small>v1.3.0</small></button>
+        <button data-act="suggest">Suggest a comment</button>
+        <button data-act="guide">Replay the walkthrough</button>
+        <button data-act="help">Help and shortcuts</button>
+        <hr>
+        <button data-act="print">Print comment bank</button>
+        <button data-act="present">Presentation mode</button>
+        <button data-act="home">Home page</button>
+        <button data-act="reset">Reset everything</button>
+        <hr>
+        <button data-act="admin">Admin</button>
+      </div>
+    </div>
   </div>
 
   <div class="grid">
     <section class="panel" aria-label="Comment library">
-      <div class="svc" id="svc"></div>
-      <div class="kinds" id="kinds"></div>
+      <div class="lh">
+        <button class="svcbtn" id="svcbtn" data-act="services"><span id="svcname"></span> ▾</button>
+        <div class="seg" id="aud"></div>
+      </div>
+      <div class="views">
+        <span id="views" style="display:flex;gap:4px"></span>
+        <span class="sp"></span>
+        <div class="rel">
+          <button class="chip" id="filt" data-menu="m-filt" aria-expanded="false">Filters</button>
+          <div class="menu" id="m-filt"></div>
+        </div>
+      </div>
       <div class="list" id="list"></div>
       <div class="hints"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> add</span><span><kbd>Ctrl</kbd> <kbd>Enter</kbd> copy</span><span><kbd>Esc</kbd> clear search</span></div>
     </section>
@@ -161,147 +258,382 @@ body.nonotes .notes,body.nonotes .nh{display:none}
           <button data-l="ar" aria-pressed="false">العربية</button>
           <button data-l="both" aria-pressed="false">Both</button>
         </div>
+        <button class="ib" id="optbtn" aria-expanded="false">Layout</button>
+      </div>
+      <div class="opts" id="opts">
+        <div class="seg" id="num"><button data-v="numbered" aria-pressed="true">Numbered</button><button data-v="bullets" aria-pressed="false">Bullets</button><button data-v="plain" aria-pressed="false">Plain</button></div>
+        <div class="seg" id="ord"><button data-v="seq" aria-pressed="true">EN then AR</button><button data-v="inter" aria-pressed="false">Interleaved</button></div>
+        <label><input type="checkbox" id="o-open" checked> Opening line</label>
+        <label><input type="checkbox" id="o-close" checked> Closing line</label>
+        <label><input type="checkbox" id="o-stamp"> Reviewer stamp</label>
       </div>
       <div id="doc"></div>
+      <div class="checks" id="checks"></div>
       <div class="of">
-        <span class="st" id="st"></span>
-        <button class="btn ghost" id="clear">Clear</button>
+        <button class="pill n" id="chk" aria-expanded="false"></button>
+        <span class="len" id="len"></span>
+        <div class="rel">
+          <button class="btn ghost" id="morebtn" data-menu="m-out" aria-expanded="false">More ▾</button>
+          <div class="menu up" id="m-out">
+            <button data-act="copy-en">Copy English only</button>
+            <button data-act="copy-ar">Copy Arabic only</button>
+            <button data-act="copy-both">Copy English then Arabic</button>
+            <hr>
+            <button data-act="preset">Save as preset</button>
+            <button data-act="attach">Attachment summary</button>
+            <button data-act="verify">Verify paste</button>
+            <hr>
+            <button data-act="clear">Clear</button>
+          </div>
+        </div>
         <button class="btn" id="copy">Copy</button>
       </div>
     </section>
   </div>
 </div>
 
-<div class="nh">What changed, and where the idea comes from</div>
-<div class="notes">
-  <div class="note"><h3>1. One search box does the finding</h3><p>Type a few letters in English or Arabic. It searches the full comment text, not only titles. Arrow keys and Enter add a comment without the mouse.</p><span class="from">Help Scout, Superhuman, Linear</span></div>
-  <div class="note"><h3>2. Fill the blanks inside the comment</h3><p>Missing details show as amber fields in the text itself. Type once and it fills both languages. No separate form to hunt for.</p><span class="from">Text Blaze, TextExpander</span></div>
-  <div class="note"><h3>3. Copy waits until the comment is complete</h3><p>The button states how many blanks are left. A comment with an empty placeholder cannot reach the taxpayer by mistake.</p><span class="from">Text Blaze validation</span></div>
-  <div class="note"><h3>4. Most used comes first</h3><p>The comments you add most often rise to the top of each service. Less scrolling for the daily cases.</p><span class="from">Command palette pattern</span></div>
-  <div class="note"><h3>5. Calmer screen</h3><p>One accent colour for the department. Thin lines, soft shadows, more white space. Arabic and actions appear when you point at a row.</p><span class="from">Linear, Things, Notion</span></div>
-  <div class="note"><h3>6. The result is always in view</h3><p>The finished comment stays on the right while you browse. Language is one switch. One main button on the whole screen.</p><span class="from">Help Scout reply editor</span></div>
+<div class="map" id="map">
+  <h2>Where every current feature lives</h2>
+  <p>Nothing is removed. Daily actions stay on screen. Occasional ones move one click away.</p>
+  <div class="tw"><table id="maptbl"><thead><tr><th>Current feature</th><th>In the concept</th><th>Status</th></tr></thead><tbody></tbody></table></div>
 </div>
+
+<div class="veil" id="veil"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 (function(){
 'use strict';
+var LIMIT=2000;
 var SERVICES=[
- {id:'ex',en:'Excise Tax Refund',n:9},{id:'vat311',en:'Excess Refundable Tax (VAT311)',n:15},
- {id:'bv',en:'Business Visitors',n:23},{id:'fm',en:'Foreign Missions',n:50},
- {id:'mosque',en:'Mosques',n:10},{id:'home',en:'New Residences',n:40}];
-var KINDS=[{id:'all',en:'All'},{id:'request',en:'Request'},{id:'attachment',en:'Attachment'},{id:'rejection',en:'Rejection'},{id:'notice',en:'Notice'}];
-var BL={qtyDoc:{en:'quantity in declaration',ar:'الكمية في البيان'},qtyForm:{en:'quantity in form',ar:'الكمية في النموذج'},formRef:{en:'form number',ar:'رقم النموذج'},items:{en:'items',ar:'الأصناف'},period:{en:'tax period',ar:'الفترة الضريبية'},amount:{en:'amount (AED)',ar:'المبلغ (درهم)'}};
+ {id:'ex',en:'Excise Tax Refund',ar:'استرداد الضريبة الانتقائية',n:9},
+ {id:'vat311',en:'VAT Refund of Excess Refundable Tax (VAT311)',ar:'استرداد الضريبة القابلة للاسترداد',n:15},
+ {id:'bv',en:'VAT Refund for Business Visitors',ar:'استرداد الضريبة لزوار الأعمال',n:23},
+ {id:'fm',en:'VAT Refund for Foreign Missions and Diplomats',ar:'استرداد الضريبة للبعثات الأجنبية',n:50},
+ {id:'mosque',en:'Refund of Input Tax Incurred on the Construction and Operation of Mosques',ar:'استرداد ضريبة المدخلات المتكبدة عن بناء المساجد وتشغيلها',n:10},
+ {id:'home',en:'New Residences VAT Refund for UAE Nationals',ar:'استرداد الضريبة عن المساكن الجديدة',n:40},
+ {id:'tourist',en:'Tourist Refund Scheme',ar:'نظام رد الضريبة للسياح',n:0}];
+var AUD=[{id:'external',en:'To the taxpayer'},{id:'internal',en:'Internal notes'},{id:'call',en:'Call log'},{id:'all',en:'All'}];
+var KIND={request:'Request',attachment:'Attachment',rejection:'Rejection',notice:'Notice',internal:'Internal note',call:'Call log'};
+var VIEWS=[{id:'all',en:'Comments'},{id:'fav',en:'★ Favourites'},{id:'recent',en:'Recent'},{id:'scen',en:'Scenarios'},{id:'preset',en:'Presets'}];
+var CALL=['Answered','Not answered','Busy / unreachable','Wrong number','Call back requested'];
+var CALLAR=['تم الرد','لم يتم الرد','مشغول / خارج التغطية','رقم خاطئ','طلب معاودة الاتصال'];
+var BL={qtyDoc:{en:'quantity in declaration',ar:'الكمية في البيان'},qtyForm:{en:'quantity in form',ar:'الكمية في النموذج'},formRef:{en:'form number',ar:'رقم النموذج'},items:{en:'items',ar:'الأصناف'},period:{en:'tax period',ar:'الفترة الضريبية'},amount:{en:'amount (AED)',ar:'المبلغ (درهم)'},
+ callDate:{en:'DD/MM/YYYY',ar:'DD/MM/YYYY'},callTime:{en:'time',ar:'الوقت'},callStatus:{en:'call status',ar:'حالة الاتصال',opts:CALL,optsAr:CALLAR}};
 var C=[
- {id:'ex-02',s:'ex',k:'attachment',u:41,en:'Kindly attach the customs declaration together with the proof of exit (stamped by Customs).',ar:'يرجى إرفاق البيان الجمركي مع إثبات الخروج (مختوماً من الجمارك).'},
- {id:'ex-03',s:'ex',k:'attachment',u:36,en:'Kindly attach the invoice and the packing list.',ar:'يرجى إرفاق الفاتورة وقائمة التعبئة.'},
- {id:'ex-09',s:'ex',k:'request',u:22,en:'Kindly highlight the quantity ({{qtyDoc}}) in the customs declaration (transfer to the Designated Zone), as it does not match the quantity ({{qtyForm}}) declared in form {{formRef}}.',ar:'يرجى تظليل الكمية ({{qtyDoc}}) في البيان الجمركي (النقل إلى المنطقة المحددة)، حيث إنها لا تطابق الكمية ({{qtyForm}}) المصرّح بها في النموذج رقم {{formRef}}.'},
- {id:'ex-04',s:'ex',k:'request',u:9,en:'Kindly provide the reference number of the deductible (EX) form submitted for the same period.',ar:'يرجى تزويدنا بالرقم المرجعي لنموذج الخصم المقدم عن الفترة نفسها.'},
- {id:'ex-05',s:'ex',k:'attachment',u:8,en:'Kindly provide the purchase invoices and the import customs declarations for the items claimed.',ar:'يرجى تقديم فواتير الشراء والبيانات الجمركية للاستيراد للأصناف المطالب بها.'},
- {id:'ex-07',s:'ex',k:'request',u:5,en:'Kindly provide the correspondence between you and the entity to which the goods were transferred, together with the official letter or contract, your Designated Zone number and the related transfer details.',ar:'يرجى تزويدنا بالمراسلات بينكم وبين الجهة التي نُقلت إليها السلع، مع الخطاب الرسمي أو العقد، ورقم المنطقة المحددة الخاصة بكم وتفاصيل النقل ذات الصلة.'},
- {id:'ex-08',s:'ex',k:'request',u:4,en:'Kindly provide a clarification letter, signed and stamped by the authorised signatory, confirming that no amounts were received or invoiced as Excise Tax in relation to the products concerned.',ar:'يرجى تقديم خطاب توضيحي موقّع ومختوم من المفوض بالتوقيع، يؤكد عدم استلام أو فوترة أي مبالغ كضريبة انتقائية عن المنتجات المعنية.'},
- {id:'ex-06',s:'ex',k:'request',u:3,en:'Kindly attach the supporting documents for the items listed ({{items}}), and prepare an Excel file showing the stock movement for the period.',ar:'يرجى إرفاق المستندات الداعمة للأصناف المذكورة ({{items}})، وإعداد ملف إكسل يوضح حركة المخزون عن الفترة.'},
- {id:'ex-n1',s:'ex',k:'notice',u:2,en:'Please note that the refund claim for the tax period {{period}} is under review and you will be notified of the outcome.',ar:'نود إفادتكم بأن طلب الاسترداد عن الفترة الضريبية {{period}} قيد المراجعة وسيتم إشعاركم بالنتيجة.'},
- {id:'rf-01',s:'vat311',k:'request',u:30,en:'Kindly update your bank details and attach a stamped bank letter showing the IBAN and the account holder name.',ar:'يرجى تحديث البيانات البنكية وإرفاق خطاب بنكي مختوم يوضح رقم الآيبان واسم صاحب الحساب.'},
- {id:'rf-02',s:'vat311',k:'request',u:18,en:'Kindly note that the refund amount requested ({{amount}}) exceeds the excess refundable tax available for the tax period {{period}}. Please amend the amount and resubmit.',ar:'نود إفادتكم بأن مبلغ الاسترداد المطلوب ({{amount}}) يتجاوز الضريبة القابلة للاسترداد المتاحة عن الفترة الضريبية {{period}}. يرجى تعديل المبلغ وإعادة التقديم.'},
- {id:'rf-03',s:'vat311',k:'rejection',u:6,en:'The refund application is rejected because the supporting documents requested were not provided within the given period.',ar:'تم رفض طلب الاسترداد لعدم تقديم المستندات الداعمة المطلوبة خلال المدة المحددة.'}
+ {id:'ex-02',s:'ex',a:'external',k:'attachment',sec:'Required Documents',sub:'Bank, Import & Export Documents',u:41,en:'Kindly attach the customs declaration together with the proof of exit (stamped by Customs).',ar:'يرجى إرفاق البيان الجمركي مع إثبات الخروج (مختوماً من الجمارك).'},
+ {id:'ex-03',s:'ex',a:'external',k:'attachment',sec:'Required Documents',sub:'Bank, Import & Export Documents',u:36,en:'Kindly attach the invoice and the packing list.',ar:'يرجى إرفاق الفاتورة وقائمة التعبئة.'},
+ {id:'ex-09',s:'ex',a:'external',k:'request',sec:'Required Documents',sub:'Excise Goods Evidence',u:22,en:'Kindly highlight the quantity ({{qtyDoc}}) in the customs declaration (transfer to the Designated Zone), as it does not match the quantity ({{qtyForm}}) declared in form {{formRef}}.',ar:'يرجى تظليل الكمية ({{qtyDoc}}) في البيان الجمركي (النقل إلى المنطقة المحددة)، حيث إنها لا تطابق الكمية ({{qtyForm}}) المصرّح بها في النموذج رقم {{formRef}}.'},
+ {id:'ex-04',s:'ex',a:'external',k:'request',sec:'Required Documents',sub:'Bank, Import & Export Documents',u:9,en:'Kindly provide the reference number of the deductible (EX) form submitted for the same period.',ar:'يرجى تزويدنا بالرقم المرجعي لنموذج الخصم المقدم عن الفترة نفسها.'},
+ {id:'ex-05',s:'ex',a:'external',k:'attachment',sec:'Required Documents',sub:'Bank, Import & Export Documents',u:8,en:'Kindly provide the purchase invoices and the import customs declarations for the items claimed.',ar:'يرجى تقديم فواتير الشراء والبيانات الجمركية للاستيراد للأصناف المطالب بها.'},
+ {id:'ex-07',s:'ex',a:'external',k:'request',sec:'Required Documents',sub:'Excise Goods Evidence',u:5,cond:'the goods were transferred to another entity',en:'Kindly provide the correspondence between you and the entity to which the goods were transferred, together with the official letter or contract, your Designated Zone number and the related transfer details.',ar:'يرجى تزويدنا بالمراسلات بينكم وبين الجهة التي نُقلت إليها السلع، مع الخطاب الرسمي أو العقد، ورقم المنطقة المحددة الخاصة بكم وتفاصيل النقل ذات الصلة.'},
+ {id:'ex-08',s:'ex',a:'external',k:'request',sec:'Required Documents',sub:'Excise Goods Evidence',u:4,st:'Under review',en:'Kindly provide a clarification letter, signed and stamped by the authorised signatory, confirming that no amounts were received or invoiced as Excise Tax in relation to the products concerned.',ar:'يرجى تقديم خطاب توضيحي موقّع ومختوم من المفوض بالتوقيع، يؤكد عدم استلام أو فوترة أي مبالغ كضريبة انتقائية عن المنتجات المعنية.'},
+ {id:'ex-06',s:'ex',a:'external',k:'request',sec:'Required Documents',sub:'Excise Goods Evidence',u:3,en:'Kindly attach the supporting documents for the items listed ({{items}}), and prepare an Excel file showing the stock movement for the period.',ar:'يرجى إرفاق المستندات الداعمة للأصناف المذكورة ({{items}})، وإعداد ملف إكسل يوضح حركة المخزون عن الفترة.'},
+ {id:'ex-r1',s:'ex',a:'external',k:'rejection',sec:'Decision',sub:'Rejection',u:2,en:'The refund claim is rejected because the supporting documents requested were not provided within the given period.',ar:'تم رفض طلب الاسترداد لعدم تقديم المستندات الداعمة المطلوبة خلال المدة المحددة.'},
+ {id:'ex-n1',s:'ex',a:'external',k:'notice',sec:'Decision',sub:'Notice',u:2,en:'Please note that the refund claim for the tax period {{period}} is under review and you will be notified of the outcome.',ar:'نود إفادتكم بأن طلب الاسترداد عن الفترة الضريبية {{period}} قيد المراجعة وسيتم إشعاركم بالنتيجة.'},
+ {id:'ex-i1',s:'ex',a:'internal',k:'internal',sec:'Internal Review',sub:'Level 1 to Level 2',u:6,en:'Documents reviewed and matched with form {{formRef}}. Recommended for approval.',ar:'تمت مراجعة المستندات ومطابقتها مع النموذج رقم {{formRef}}. يوصى بالموافقة.'},
+ {id:'ex-i2',s:'ex',a:'internal',k:'internal',sec:'Internal Review',sub:'Level 1 to Level 2',u:3,en:'Returned to the taxpayer for missing documents. See the comment sent through the portal.',ar:'تمت الإعادة إلى المتعامل لاستكمال المستندات الناقصة. يُرجى الاطلاع على الملاحظة المرسلة عبر البوابة.'},
+ {id:'call-1',s:'*',a:'call',k:'call',sec:'Taxpayer Call Log',sub:'Call Record',u:12,en:'Call made to the taxpayer on {{callDate}} at {{callTime}}. Status: {{callStatus}}.',ar:'تم الاتصال بالمتعامل بتاريخ {{callDate}} الساعة {{callTime}}. الحالة: {{callStatus}}.'},
+ {id:'call-2',s:'*',a:'call',k:'call',sec:'Taxpayer Call Log',sub:'Lines to the Taxpayer',u:7,en:'We tried to reach you by phone on {{callDate}} without success. Kindly review the comments below and resubmit the application.',ar:'حاولنا التواصل معكم هاتفياً بتاريخ {{callDate}} ولم نتمكن من ذلك. يرجى مراجعة الملاحظات أدناه وإعادة تقديم الطلب.'},
+ {id:'rf-01',s:'vat311',a:'external',k:'request',sec:'Bank Details',sub:'IBAN',u:30,en:'Kindly update your bank details and attach a stamped bank letter showing the IBAN and the account holder name.',ar:'يرجى تحديث البيانات البنكية وإرفاق خطاب بنكي مختوم يوضح رقم الآيبان واسم صاحب الحساب.'},
+ {id:'rf-02',s:'vat311',a:'external',k:'request',sec:'Refund Amount',sub:'Amount',u:18,en:'Kindly note that the refund amount requested ({{amount}}) exceeds the excess refundable tax available for the tax period {{period}}. Please amend the amount and resubmit.',ar:'نود إفادتكم بأن مبلغ الاسترداد المطلوب ({{amount}}) يتجاوز الضريبة القابلة للاسترداد المتاحة عن الفترة الضريبية {{period}}. يرجى تعديل المبلغ وإعادة التقديم.'}
 ];
-var S={svc:'ex',kind:'all',q:'',cur:0,sel:[],vals:{},lang:'en'};
+var SCEN=[
+ {id:'sc1',s:'ex',en:'Excise refund, standard document set',ids:['ex-02','ex-03','ex-05'],guide:'Check that the declaration is stamped by Customs and the invoice matches the packing list. This guide is internal and is never copied.'},
+ {id:'sc2',s:'ex',en:'Excise refund, excise goods evidence',ids:['ex-06','ex-08'],guide:'Use when goods moved through a Designated Zone. Confirm the product list against the claim.'},
+ {id:'sc3',s:'*',en:'Call, not answered',ids:['call-1','call-2'],guide:'Record the attempt first, then add the line for the taxpayer.'}];
+var MAP=[
+ ['Search across English and Arabic','Centre search box, searches full text in every service','k'],
+ ['Command palette (Ctrl+K)','Same box. Type an action name such as "dark" or "clear"','k'],
+ ['Service picker','Service button at the top of the library, with find','k'],
+ ['Sections and subsections','Group headings inside the list','m'],
+ ['Scenarios with case guide','Scenarios tab. Guide stays internal and is never copied','k'],
+ ['Favourites','Star on each row, plus Favourites tab','k'],
+ ['Recently used','Recent tab','k'],
+ ['Case presets','Presets tab, and Save as preset under More','k'],
+ ['To the taxpayer, Internal notes, Call log, All','Audience switch beside the service','k'],
+ ['Kind filters','Filters menu','m'],
+ ['Has condition, Has Arabic, Has blanks','Filters menu','m'],
+ ['Comfortable or Compact','Filters menu','m'],
+ ['Copy EN, Copy AR, Copy both on a card','Buttons appear when you point at a row','k'],
+ ['Show more','Click the row text to expand it','k'],
+ ['"Only when" condition','Amber tag on the row and under the comment','k'],
+ ['Under review and Draft marks','Grey tag on the row','k'],
+ ['Fill in the blanks','Fields inside the comment text. One entry fills both languages','e'],
+ ['Call log fields and five call statuses','Date, time and a status list inside the call comment','k'],
+ ['EN then AR or Interleaved','Layout panel','m'],
+ ['Numbered, Bullets, Plain','Layout panel','m'],
+ ['Opening and closing lines','Layout panel','m'],
+ ['Reviewer stamp','Layout panel','m'],
+ ['Reorder and remove','Arrows and × appear when you point at a comment','k'],
+ ['Ready to paste checks','One status pill. Click it for the full list','e'],
+ ['Portal character limit','Counter beside the pill. Turns red when over','k'],
+ ['Blanks warning before copy','Copy is locked until blanks are filled','e'],
+ ['Attachment summary','More menu','m'],
+ ['Verify paste','More menu','m'],
+ ['Save as preset, Clear','More menu','m'],
+ ['Most used first','New. Top three per service lead the list','e'],
+ ['Your details','Name menu','m'],
+ ['Interface in Arabic','Name menu. Not built in this sample','m'],
+ ['Dark and light mode','Name menu','m'],
+ ['What\'s new and updates log','Name menu','m'],
+ ['Suggest a comment','Name menu','m'],
+ ['Walkthrough guide and Help','Name menu. Not built in this sample','m'],
+ ['Print comment bank, Presentation mode','Name menu. Not built in this sample','m'],
+ ['Home page with veins','Unchanged. Not built in this sample','k'],
+ ['Reset','Name menu','m'],
+ ['Admin: edit, publish, passphrase, releases','Name menu. Admin screens keep their current design','k'],
+ ['Unfinished comment restored on reopen','Unchanged behaviour','k']];
+var SL={k:'Kept',e:'Easier',m:'One click away'};
+
+var S={svc:'ex',aud:'external',view:'all',kinds:{},has:{},dense:false,q:'',cur:0,sel:[],vals:{},lang:'en',num:'numbered',ord:'seq',open:true,close:true,stamp:false,
+ favs:{'ex-02':1},recent:[],presets:[{name:'Excise, missing exit proof',ids:['ex-02','ex-03']}],opened:{},name:'Ahmed Helmy',team:'Refunds'};
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function plain(s){return s.replace(/\{\{(\w+)\}\}/g,function(_,k){return '['+BL[k].en+']'})}
+function byId(id){for(var i=0;i<C.length;i++)if(C[i].id===id)return C[i]}
+function blanks(c){return (c.en.match(/\{\{(\w+)\}\}/g)||[]).map(function(t){return t.slice(2,-2)})}
+function plain(s,l){return s.replace(/\{\{(\w+)\}\}/g,function(_,k){return '['+BL[k][l]+']'})}
 function hl(s,q){s=esc(s);if(!q)return s;var i=s.toLowerCase().indexOf(q.toLowerCase());return i<0?s:s.slice(0,i)+'<mark>'+s.slice(i,i+q.length)+'</mark>'+s.slice(i+q.length)}
+function svc(){return SERVICES.filter(function(s){return s.id===S.svc})[0]}
+function inSvc(c){return c.s===S.svc||c.s==='*'}
+function pass(c){
+  var ks=Object.keys(S.kinds).filter(function(k){return S.kinds[k]});
+  if(ks.length&&ks.indexOf(c.k)<0)return false;
+  if(S.has.cond&&!c.cond)return false;
+  if(S.has.blanks&&!blanks(c).length)return false;
+  if(S.has.ar&&!c.ar)return false;
+  return true;
+}
+var ACTIONS=[['Toggle dark mode','theme'],['Clear composer','clear'],['Copy composed, English only','copy-en'],['Copy composed, Arabic only','copy-ar'],['Copy composed, English then Arabic','copy-both'],['Switch service','services'],['Help and shortcuts','help'],['Open admin','admin'],['Suggest a comment','suggest'],['Print comment bank','print'],['Presentation mode','present'],['Home page','home'],['Reset everything','reset']];
 function visible(){
   var q=S.q.trim().toLowerCase();
-  return C.filter(function(c){
-    if(q) return (c.en+' '+c.ar).toLowerCase().indexOf(q)>=0;
-    return c.s===S.svc&&(S.kind==='all'||c.k===S.kind);
-  }).sort(function(a,b){return b.u-a.u});
+  if(q)return C.filter(function(c){return (c.en+' '+c.ar).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return b.u-a.u});
+  if(S.view==='fav')return C.filter(function(c){return S.favs[c.id]});
+  if(S.view==='recent')return S.recent.map(byId);
+  if(S.view!=='all')return [];
+  return C.filter(function(c){return inSvc(c)&&(S.aud==='all'||c.a===S.aud)&&pass(c)});
 }
-function kindName(k){return KINDS.filter(function(x){return x.id===k})[0].en}
+function count(a){return C.filter(function(c){return inSvc(c)&&(a==='all'||c.a===a)}).length}
+function nfilt(){return Object.keys(S.kinds).filter(function(k){return S.kinds[k]}).length+Object.keys(S.has).filter(function(k){return S.has[k]}).length}
 function renderNav(){
-  $('svc').innerHTML=SERVICES.map(function(s){return '<button class="chip" data-s="'+s.id+'" aria-pressed="'+(s.id===S.svc&&!S.q)+'">'+esc(s.en)+'<small>'+s.n+'</small></button>'}).join('');
-  $('kinds').innerHTML=KINDS.map(function(k){return '<button class="chip" data-k="'+k.id+'" aria-pressed="'+(k.id===S.kind)+'">'+(k.id==='all'?'':'<span class="dot" style="background:var(--k-'+k.id+')"></span>')+k.en+'</button>'}).join('');
+  $('svcname').textContent=svc().en;
+  $('aud').innerHTML=AUD.map(function(a){return '<button data-a="'+a.id+'" aria-pressed="'+(a.id===S.aud)+'">'+a.en+'<small>'+count(a.id)+'</small></button>'}).join('');
+  $('views').innerHTML=VIEWS.map(function(v){return '<button class="chip" data-v="'+v.id+'" aria-pressed="'+(v.id===S.view&&!S.q)+'">'+v.en+'</button>'}).join('');
+  var n=nfilt();$('filt').textContent='Filters'+(n?' · '+n:'');$('filt').setAttribute('aria-pressed',n>0);
+  var h='<div class="lab">Kind</div>';
+  ['request','attachment','rejection','notice'].forEach(function(k){h+='<button data-fk="'+k+'" role="menuitemcheckbox" aria-checked="'+!!S.kinds[k]+'"><span class="dot" style="background:var(--k-'+k+')"></span>'+KIND[k]+'</button>'});
+  h+='<hr><div class="lab">Only show</div>';
+  [['cond','Has a condition'],['blanks','Has blanks'],['ar','Has Arabic']].forEach(function(x){h+='<button data-fh="'+x[0]+'" role="menuitemcheckbox" aria-checked="'+!!S.has[x[0]]+'">'+x[1]+'</button>'});
+  h+='<hr><div class="lab">Density</div><button data-fd="0" aria-checked="'+!S.dense+'">Comfortable</button><button data-fd="1" aria-checked="'+S.dense+'">Compact</button>';
+  $('m-filt').innerHTML=h;
+}
+function rowHtml(c,i,q){
+  var inn=S.sel.indexOf(c.id)>=0;
+  return '<div class="row'+(i===S.cur?' cur':'')+(inn?' in':'')+(S.opened[c.id]?' open':'')+'" data-id="'+c.id+'">'+
+   '<button class="star" data-star="'+c.id+'" aria-pressed="'+!!S.favs[c.id]+'" aria-label="Favourite">★</button>'+
+   '<div><div class="t">'+hl(plain(c.en,'en'),q)+'</div>'+
+   '<div class="m"><span><span class="dot" style="background:var(--k-'+c.k+')"></span>'+KIND[c.k]+'</span>'+(c.cond?'<span class="tag">Only when '+esc(c.cond)+'</span>':'')+(c.st?'<span class="tag g">'+c.st+'</span>':'')+(q&&c.s!=='*'&&c.s!==S.svc?'<span class="tag g">'+esc(SERVICES.filter(function(s){return s.id===c.s})[0].en.slice(0,28))+'</span>':'')+'</div>'+
+   '<div class="a ar">'+hl(plain(c.ar,'ar'),q)+'</div></div>'+
+   '<div class="acts"><button class="mini" data-cp="en" title="Copy English">EN</button><button class="mini" data-cp="ar" title="Copy Arabic">AR</button><button class="mini" data-cp="both" title="Copy both">Both</button><span class="add">'+(inn?'Added':'Add')+'</span></div></div>';
 }
 function renderList(){
-  var v=visible(),q=S.q.trim();
+  var L=$('list'),q=S.q.trim();
+  L.className='list'+(S.dense?' dense':'');
+  if(!q&&S.view==='scen'){
+    var sc=SCEN.filter(function(s){return s.s===S.svc||s.s==='*'});
+    L.innerHTML='<div class="grp">Start from a scenario</div>'+sc.map(function(s){return '<div class="scen"><button class="add use" data-scen="'+s.id+'">Use</button><h4>'+esc(s.en)+'</h4><p>'+s.ids.length+' comments</p><details><summary>Case guide (internal, not copied)</summary>'+esc(s.guide)+'</details></div>'}).join('');
+    return;
+  }
+  if(!q&&S.view==='preset'){
+    L.innerHTML='<div class="grp">Your saved presets</div>'+(S.presets.length?S.presets.map(function(p,i){return '<div class="scen"><button class="add use" data-preset="'+i+'">Use</button><h4>'+esc(p.name)+'</h4><p>'+p.ids.length+' comments</p></div>'}).join(''):'<div class="empty">No presets yet. Build a comment, then choose More, Save as preset.</div>');
+    return;
+  }
+  var v=visible(),h='';
   if(S.cur>=v.length)S.cur=Math.max(0,v.length-1);
-  if(!v.length){$('list').innerHTML='<div class="empty">'+(q?'No comment matches “'+esc(q)+'”. Try another word.':'This sample has no comments here. The real file has them all.')+'</div>';return}
-  var h='',top=!q&&S.kind==='all';
-  v.forEach(function(c,i){
-    if(top&&i===0)h+='<div class="grp">Most used</div>';
-    if(top&&i===3)h+='<div class="grp">All comments</div>';
-    if(q&&i===0)h+='<div class="grp">'+v.length+' result'+(v.length>1?'s':'')+' across all services</div>';
-    var inn=S.sel.indexOf(c.id)>=0;
-    h+='<button class="row'+(i===S.cur?' cur':'')+(inn?' in':'')+'" data-id="'+c.id+'"><span><span class="t">'+hl(plain(c.en),q)+'</span><span class="m"><span class="dot" style="background:var(--k-'+c.k+')"></span>'+kindName(c.k)+'</span><span class="a ar">'+hl(c.ar.replace(/\{\{(\w+)\}\}/g,function(_,k){return '['+BL[k].ar+']'}),q)+'</span></span><span class="add">'+(inn?'Added':'Add')+'</span></button>';
-  });
-  $('list').innerHTML=h;
-  var cur=$('list').querySelector('.cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest'});
+  if(q){
+    var acts=ACTIONS.filter(function(a){return a[0].toLowerCase().indexOf(q.toLowerCase())>=0});
+    if(acts.length)h+='<div class="grp">Actions</div>'+acts.map(function(a){return '<div class="row" data-run="'+a[1]+'"><span></span><div>'+hl(a[0],q)+'</div><span class="add" style="opacity:1">Run</span></div>'}).join('');
+    if(v.length)h+='<div class="grp">'+v.length+' comment'+(v.length>1?'s':'')+' across all services</div>';
+    else if(!acts.length){L.innerHTML='<div class="empty">No comment matches “'+esc(q)+'”.<br>Try fewer words, an abbreviation or Arabic.</div>';return}
+    v.forEach(function(c,i){h+=rowHtml(c,i,q)});
+  }else if(!v.length){
+    h='<div class="empty">'+(S.view==='fav'?'No favourites yet. Click the star on any comment.':S.view==='recent'?'Nothing used yet in this session.':svc().n===0?'No comments yet for this service.':nfilt()?'No comment matches these filters.':'This sample has no comments here. The real file has them all.')+'</div>';
+  }else if(S.view==='all'&&!nfilt()&&S.aud==='external'){
+    var top=v.slice().sort(function(a,b){return b.u-a.u}).slice(0,3),i=0,last='';
+    h+='<div class="grp">Most used</div>';top.forEach(function(c){h+=rowHtml(c,i++,q)});
+    var rest=v.filter(function(c){return top.indexOf(c)<0});
+    v.length=0;top.concat(rest).forEach(function(c){v.push(c)});
+    rest.forEach(function(c){var g=c.sec+' › '+c.sub;if(g!==last){h+='<div class="grp"><b>'+esc(c.sec)+'</b>'+esc(c.sub)+'</div>';last=g}h+=rowHtml(c,i++,q)});
+  }else{
+    var l2='';v.forEach(function(c,i){var g=c.sec+' › '+c.sub;if(S.view==='all'&&g!==l2){h+='<div class="grp"><b>'+esc(c.sec)+'</b>'+esc(c.sub)+'</div>';l2=g}h+=rowHtml(c,i,q)});
+  }
+  L.innerHTML=h;S._v=v;
+  var cur=L.querySelector('.cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest'});
 }
-function body(c,l){
-  return esc(c[l]).replace(/\{\{(\w+)\}\}/g,function(_,k){var v=S.vals[k]||'';return '<input size="'+Math.max(6,(v||BL[k][l]).length+1)+'" class="blank'+(v?' done':'')+'" data-b="'+k+'" value="'+esc(v)+'" placeholder="'+esc(BL[k][l])+'" aria-label="'+esc(BL[k].en)+'">'});
+function field(k,l){
+  var b=BL[k],v=S.vals[k]||'';
+  if(b.opts)return '<select class="blank'+(v?' done':'')+'" data-b="'+k+'" aria-label="'+esc(b.en)+'"><option value="">'+esc(b[l])+'</option>'+b.opts.map(function(o,i){return '<option value="'+i+'"'+(v===String(i)?' selected':'')+'>'+esc(l==='ar'?b.optsAr[i]:o)+'</option>'}).join('')+'</select>';
+  return '<input size="'+Math.max(6,(v||b[l]).length+1)+'" class="blank'+(v?' done':'')+'" data-b="'+k+'" value="'+esc(v)+'" placeholder="'+esc(b[l])+'" aria-label="'+esc(b.en)+'">';
 }
-function docHtml(l){
-  var open=l==='ar'?'عزيزي المتعامل،':'Dear Taxpayer,',close=l==='ar'?'مع خالص الشكر.':'Thank you.';
-  return '<div class="doc'+(l==='ar'?' ar':'')+'"><p>'+open+'</p><ol>'+S.sel.map(function(id){var c=C.filter(function(x){return x.id===id})[0];return '<li>'+body(c,l)+'<button class="x" data-x="'+id+'" aria-label="Remove">×</button></li>'}).join('')+'</ol><p>'+close+'</p></div>';
+function body(c,l){return esc(c[l]).replace(/\{\{(\w+)\}\}/g,function(_,k){return field(k,l)})}
+function val(k,l){var b=BL[k],v=S.vals[k]||'';return b.opts&&v!==''?(l==='ar'?b.optsAr[+v]:b.opts[+v]):v}
+function mark(i){return S.num==='numbered'?(i+1)+'.':S.num==='bullets'?'•':''}
+function hasExt(){return S.sel.some(function(id){return byId(id).a==='external'})}
+function OPEN(l){return l==='ar'?'عزيزي المتعامل،':'Dear Taxpayer,'}
+function CLOSE(l){return l==='ar'?'مع خالص الشكر.':'Thank you.'}
+function STAMP(l){return l==='ar'?'المراجع: '+S.name+' · فريق الاسترداد · 21/12/2026':'Reviewed by '+S.name+' · '+S.team+' team · 21/12/2026'}
+function tools(id){return '<span class="tools"><button data-mv="-1" data-id="'+id+'" aria-label="Move up">↑</button><button data-mv="1" data-id="'+id+'" aria-label="Move down">↓</button><button data-x="'+id+'" aria-label="Remove">×</button></span>'}
+function docHtml(l,inter){
+  var ext=hasExt(),h='<div class="doc'+(l==='ar'?' ar':'')+'">';
+  if(S.open&&ext)h+='<p>'+OPEN(l)+(inter?'<span class="sub ar">'+OPEN('ar')+'</span>':'')+'</p>';
+  S.sel.forEach(function(id,i){var c=byId(id);
+    h+='<div class="it"><span class="no">'+mark(i)+'</span>'+body(c,l)+(inter?'<span class="sub ar">'+body(c,'ar')+'</span>':'')+(c.cond?'<span class="cond">Only when '+esc(c.cond)+'</span>':'')+tools(id)+'</div>'});
+  if(S.close&&ext)h+='<p style="margin-top:8px">'+CLOSE(l)+(inter?'<span class="sub ar">'+CLOSE('ar')+'</span>':'')+'</p>';
+  if(S.stamp)h+='<div class="stamp">'+esc(STAMP(l))+'</div>';
+  return h+'</div>';
 }
-function missing(){var m={};S.sel.forEach(function(id){var c=C.filter(function(x){return x.id===id})[0];(c.en.match(/\{\{(\w+)\}\}/g)||[]).forEach(function(t){var k=t.slice(2,-2);if(!S.vals[k])m[k]=1})});return Object.keys(m).length}
+function text(l){
+  var ext=hasExt(),o=[];
+  if(S.open&&ext)o.push(OPEN(l),'');
+  S.sel.forEach(function(id,i){var m=mark(i);o.push((m?m+' ':'')+byId(id)[l].replace(/\{\{(\w+)\}\}/g,function(_,k){return val(k,l)}))});
+  if(S.close&&ext)o.push('',CLOSE(l));
+  if(S.stamp)o.push('',STAMP(l));
+  return o.join('\n');
+}
+function textInter(){
+  var ext=hasExt(),o=[];
+  if(S.open&&ext)o.push(OPEN('en'),OPEN('ar'),'');
+  S.sel.forEach(function(id,i){var m=mark(i),c=byId(id);['en','ar'].forEach(function(l){o.push((m?m+' ':'')+c[l].replace(/\{\{(\w+)\}\}/g,function(_,k){return val(k,l)}))})});
+  if(S.close&&ext)o.push('',CLOSE('en'),CLOSE('ar'));
+  if(S.stamp)o.push('',STAMP('en'));
+  return o.join('\n');
+}
+function composed(mode){
+  mode=mode||S.lang;
+  if(mode==='both')return S.ord==='inter'?textInter():text('en')+'\n\n'+text('ar');
+  return text(mode);
+}
+function missing(){var m={};S.sel.forEach(function(id){blanks(byId(id)).forEach(function(k){if(!S.vals[k]&&S.vals[k]!==0)m[k]=1})});return Object.keys(m).length}
+function checks(){
+  var sel=S.sel.map(byId),m=missing(),rej=sel.filter(function(c){return c.k==='rejection'}).length,req=sel.filter(function(c){return c.k==='request'||c.k==='attachment'}).length,len=composed().length,r=[];
+  r.push(m?['b',m+' blank'+(m>1?'s':'')+' still empty']:['p','All blanks filled']);
+  r.push(rej&&req?['w','A rejection is mixed with amendment requests. Check this is intended']:['p','No rejection mixed with requests']);
+  r.push(rej>1?['w','More than one rejection. Usually one rejection is sent alone']:['p','Single rejection at most']);
+  r.push(sel.some(function(c){return c.cond})?['w','Check the condition on the marked comments applies to this case']:['p','No conditions to check']);
+  r.push(['p','No duplicate or contradicting comments']);
+  r.push(['p','Arabic available for all']);
+  r.push(len>LIMIT?['b','Over the portal limit']:['p','Within the portal limit']);
+  return r;
+}
 function renderDoc(){
-  if(!S.sel.length){$('doc').innerHTML='<div class="start"><b>Nothing added yet</b>Search above, or click any comment on the left.</div>'}
-  else $('doc').innerHTML=S.lang==='both'?docHtml('en')+'<div style="border-top:1px solid var(--line)"></div>'+docHtml('ar'):docHtml(S.lang);
+  if(!S.sel.length)$('doc').innerHTML='<div class="start"><b>Nothing added yet</b>Search above, or click any comment on the left.</div>';
+  else if(S.lang==='both')$('doc').innerHTML=S.ord==='inter'?docHtml('en',true):docHtml('en')+'<div class="split"></div>'+docHtml('ar');
+  else $('doc').innerHTML=docHtml(S.lang);
   status();
 }
 function status(){
-  var n=S.sel.length,m=missing();
+  var n=S.sel.length,m=missing(),ck=checks(),w=ck.filter(function(c){return c[0]==='w'}).length,b=ck.filter(function(c){return c[0]==='b'}).length,len=n?composed().length:0;
   $('cnt').textContent=n?n+' comment'+(n>1?'s':''):'';
-  $('st').className='st'+(m?' w':'');
-  $('st').textContent=!n?'':m?m+' blank'+(m>1?'s':'')+' left to fill':'Ready to copy';
+  var p=$('chk');
+  p.className='pill '+(!n?'n':b?'b':w?'w':'');
+  p.textContent=!n?'Checks':m?m+' blank'+(m>1?'s':'')+' left to fill':w?w+' thing'+(w>1?'s':'')+' to check':'Ready to paste ✓';
+  $('checks').innerHTML=n?ck.map(function(c){return '<div class="'+c[0]+'"><span>'+(c[0]==='p'?'✓':c[0]==='w'?'!':'✕')+'</span><span>'+c[1]+'</span></div>'}).join(''):'<div>Add a comment to run the checks.</div>';
+  $('len').textContent=n?len+' / '+LIMIT+' characters':'';
+  $('len').className='len'+(len>LIMIT?' b':'');
   $('copy').disabled=!n||m>0;
   $('copy').textContent=S.lang==='both'?'Copy both':'Copy';
 }
-function toggle(id){var i=S.sel.indexOf(id);if(i>=0)S.sel.splice(i,1);else S.sel.push(id);renderList();renderDoc();if(i<0){var b=$('doc').querySelector('.blank:not(.done)');if(b)b.focus()}}
-function text(l){
-  var open=l==='ar'?'عزيزي المتعامل،':'Dear Taxpayer,',close=l==='ar'?'مع خالص الشكر.':'Thank you.';
-  return open+'\n\n'+S.sel.map(function(id,i){var c=C.filter(function(x){return x.id===id})[0];return (i+1)+'. '+c[l].replace(/\{\{(\w+)\}\}/g,function(_,k){return S.vals[k]})}).join('\n')+'\n\n'+close;
+function add(id){if(S.sel.indexOf(id)<0){S.sel.push(id);S.recent=[id].concat(S.recent.filter(function(x){return x!==id})).slice(0,8)}}
+function toggle(id){var i=S.sel.indexOf(id);if(i>=0)S.sel.splice(i,1);else add(id);renderList();renderDoc();if(i<0){var b=$('doc').querySelector('.blank:not(.done)');if(b&&document.activeElement!==$('q'))b.focus()}}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},1900)}
+function put(t,msg){window.__copied=t;try{navigator.clipboard.writeText(t).catch(function(){})}catch(e){}toast(msg||'Copied to clipboard')}
+function copy(mode){if(!S.sel.length)return toast('Nothing to copy yet');if(missing())return toast('Fill the blanks first');put(composed(mode))}
+function closeMenus(){[].forEach.call(document.querySelectorAll('.menu.on'),function(m){m.classList.remove('on')});[].forEach.call(document.querySelectorAll('[data-menu]'),function(b){b.setAttribute('aria-expanded','false')})}
+function dlg(h){$('dlg').innerHTML=h;$('veil').classList.add('on');var f=$('dlg').querySelector('input,textarea,select,button');if(f)f.focus()}
+function closeDlg(){$('veil').classList.remove('on')}
+var FOOT='<div class="f"><button class="btn ghost" data-close>Close</button></div>';
+function same(){toast('Stays as it is today. Not built in this sample.')}
+function run(a){
+  closeMenus();
+  if(a==='theme'){var d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'}
+  else if(a==='clear'){S.sel=[];S.vals={};renderList();renderDoc()}
+  else if(a==='reset'){S.sel=[];S.vals={};S.q='';$('q').value='';S.kinds={};S.has={};S.view='all';S.aud='external';renderNav();renderList();renderDoc();toast('Everything cleared: search, filters and composer')}
+  else if(a==='copy-en')copy('en'); else if(a==='copy-ar')copy('ar'); else if(a==='copy-both')copy('both');
+  else if(a==='services')dlg('<h3>Choose a service</h3><p class="d">Refunds department</p><input id="sf" placeholder="Find a service…"><div class="svl" id="svl" style="margin-top:8px"></div>'),svList('');
+  else if(a==='details')dlg('<h3>Your details</h3><p class="d">Used for the reviewer stamp. Saved on this computer only.</p><label>Full name</label><input id="d-n" value="'+esc(S.name)+'"><label>Role</label><select><option>Tax Officer (Reviewer)</option><option>Senior Officer</option><option>Supervisor</option><option>Team Leader</option><option>Quality Team</option><option>Service Owner (Admin)</option></select><label>Team</label><input id="d-t" value="'+esc(S.team)+'"><div class="f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save="details">Save</button></div>');
+  else if(a==='whatsnew')dlg('<h3>What\'s new</h3><p class="d">Updated each time an admin publishes.</p><ul><li>v1.3.0 · 18/11/2026<small>Two Excise Tax Refund comments added.</small></li><li>v1.2.0 · 12/11/2026<small>Mosques refund service renamed to its official name.</small></li><li>v1.1.0 · 05/11/2026<small>VAT311 resubmission comments added.</small></li></ul>'+FOOT);
+  else if(a==='suggest')dlg('<h3>Suggest a comment</h3><p class="d">Exports a small file to send to an admin.</p><label>English text</label><textarea></textarea><label>Arabic text</label><textarea class="ar"></textarea><label>Why or when is it used?</label><input><div class="f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save="suggest">Export suggestion</button></div>');
+  else if(a==='help')dlg('<h3>Help and shortcuts</h3><p class="d">Four steps: search, add, fill blanks, copy.</p><ul><li><kbd>Ctrl</kbd> <kbd>K</kbd> Search or run a command</li><li><kbd>↑</kbd> <kbd>↓</kbd> Move through results</li><li><kbd>Enter</kbd> Add the highlighted comment</li><li><kbd>Ctrl</kbd> <kbd>Enter</kbd> Copy the finished comment</li><li><kbd>Esc</kbd> Clear the search or close a window</li></ul>'+FOOT);
+  else if(a==='admin')dlg('<h3>Admin</h3><p class="d">Admin screens keep their current design and functions.</p><label>Admin passphrase</label><input type="password"><ul style="margin-top:12px"><li>Add, edit and retire comments<small>English, Arabic, kind, audience, condition, blanks</small></li><li>Scenarios, sections and services</li><li>Publish a new version<small>Writes the updates log and a new file to share</small></li><li>Change passphrase, import and export the bank</li></ul>'+FOOT);
+  else if(a==='preset'){if(!S.sel.length)return toast('Add comments first');dlg('<h3>Save as preset</h3><p class="d">Keeps this set of '+S.sel.length+' comments for next time.</p><label>Preset name</label><input id="p-n" value="My preset"><div class="f"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-save="preset">Save</button></div>')}
+  else if(a==='attach'){var at=S.sel.map(byId).filter(function(c){return c.k==='attachment'});dlg('<h3>Attachment summary</h3><p class="d">Documents this comment asks the taxpayer to attach.</p>'+(at.length?'<ul>'+at.map(function(c){return '<li>'+esc(plain(c.en,'en'))+'</li>'}).join('')+'</ul>':'<p>No attachment requests in this comment.</p>')+FOOT)}
+  else if(a==='verify')dlg('<h3>Verify paste</h3><p class="d">Paste what you just copied. It is compared with the composed comment.</p><textarea id="vp" placeholder="Paste here to verify"></textarea><div id="vr"></div><div class="f"><button class="btn ghost" data-close>Close</button><button class="btn" data-save="verify">Compare</button></div>');
+  else same();
 }
-function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(function(){e.classList.remove('on')},1600)}
-function copy(){
-  if($('copy').disabled)return;
-  var t=S.lang==='both'?text('en')+'\n\n'+text('ar'):text(S.lang);
-  window.__copied=t;
-  try{navigator.clipboard.writeText(t).catch(function(){})}catch(e){}
-  toast('Copied to clipboard');
-}
-$('svc').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;S.svc=b.dataset.s;S.q='';$('q').value='';S.cur=0;renderNav();renderList()});
-$('kinds').addEventListener('click',function(e){var b=e.target.closest('[data-k]');if(!b)return;S.kind=b.dataset.k;S.cur=0;renderNav();renderList()});
-$('list').addEventListener('click',function(e){var b=e.target.closest('[data-id]');if(b)toggle(b.dataset.id)});
+function svList(f){$('svl').innerHTML=SERVICES.filter(function(s){return (s.en+s.ar).toLowerCase().indexOf(f.toLowerCase())>=0}).map(function(s){return '<button data-svc="'+s.id+'"><span>'+esc(s.en)+'<small class="ar" style="display:block">'+esc(s.ar)+'</small></span><small>'+s.n+'</small></button>'}).join('')}
+
+document.addEventListener('click',function(e){
+  var t=e.target,b;
+  if((b=t.closest('[data-menu]'))){var m=$(b.dataset.menu),on=m.classList.contains('on');closeMenus();if(!on){m.classList.add('on');b.setAttribute('aria-expanded','true')}return}
+  if((b=t.closest('[data-fk]'))){S.kinds[b.dataset.fk]=!S.kinds[b.dataset.fk];S.view='all';renderNav();renderList();$('m-filt').classList.add('on');return}
+  if((b=t.closest('[data-fh]'))){S.has[b.dataset.fh]=!S.has[b.dataset.fh];S.view='all';renderNav();renderList();$('m-filt').classList.add('on');return}
+  if((b=t.closest('[data-fd]'))){S.dense=b.dataset.fd==='1';renderNav();renderList();$('m-filt').classList.add('on');return}
+  if(!t.closest('.menu'))closeMenus();
+  if((b=t.closest('[data-act]')))return run(b.dataset.act);
+  if((b=t.closest('[data-run]'))){$('q').value='';S.q='';renderNav();renderList();return run(b.dataset.run)}
+  if(t.closest('[data-close]')||t===$('veil'))return closeDlg();
+  if((b=t.closest('[data-svc]'))){S.svc=b.dataset.svc;S.view='all';S.cur=0;closeDlg();renderNav();renderList();return}
+  if((b=t.closest('[data-save]'))){var k=b.dataset.save;
+    if(k==='details'){S.name=$('d-n').value||S.name;S.team=$('d-t').value||S.team;$('who').textContent=S.name.split(' ')[0]+' ▾';closeDlg();renderDoc();toast('Saved')}
+    else if(k==='preset'){S.presets.push({name:$('p-n').value||'Preset',ids:S.sel.slice()});closeDlg();toast('Preset saved')}
+    else if(k==='suggest'){closeDlg();toast('Suggestion exported. Send the file to an admin')}
+    else if(k==='verify'){var ok=$('vp').value.replace(/\r/g,'').trim()===composed().trim();$('vr').innerHTML='<div class="res '+(ok?'p':'b')+'">'+(ok?'Identical. Arabic survived intact.':'Differences found. The portal field may have altered the text.')+'</div>'}
+    return}
+  if((b=t.closest('[data-a]'))){S.aud=b.dataset.a;S.view='all';S.cur=0;renderNav();renderList();return}
+  if((b=t.closest('#views [data-v]'))){S.view=b.dataset.v;S.q='';$('q').value='';S.cur=0;renderNav();renderList();return}
+  if((b=t.closest('[data-star]'))){S.favs[b.dataset.star]=!S.favs[b.dataset.star];renderList();return}
+  if((b=t.closest('[data-cp]'))){var c=byId(b.closest('.row').dataset.id),m=b.dataset.cp;put(m==='both'?plain(c.en,'en')+'\n'+plain(c.ar,'ar'):plain(c[m],m),'Copied this comment');return}
+  if((b=t.closest('[data-scen]'))){var sc=SCEN.filter(function(s){return s.id===b.dataset.scen})[0];sc.ids.forEach(add);renderDoc();toast(sc.ids.length+' comments added');return}
+  if((b=t.closest('[data-preset]'))){S.presets[+b.dataset.preset].ids.forEach(add);renderDoc();toast('Preset added');return}
+  if((b=t.closest('[data-mv]'))){var i=S.sel.indexOf(b.dataset.id),j=i+(+b.dataset.mv);if(j>=0&&j<S.sel.length){S.sel.splice(j,0,S.sel.splice(i,1)[0]);renderDoc()}return}
+  if((b=t.closest('[data-x]')))return toggle(b.dataset.x);
+  if(t.closest('.row .t')&&t.closest('.row.in')){var id=t.closest('.row').dataset.id;S.opened[id]=!S.opened[id];renderList();return}
+  if((b=t.closest('.row[data-id]')))return toggle(b.dataset.id);
+  if((b=t.closest('#lang [data-l]'))){S.lang=b.dataset.l;press($('lang'),b);renderDoc();return}
+  if((b=t.closest('#num [data-v]'))){S.num=b.dataset.v;press($('num'),b);renderDoc();return}
+  if((b=t.closest('#ord [data-v]'))){S.ord=b.dataset.v;press($('ord'),b);if(S.ord==='inter'&&S.lang!=='both'){S.lang='both';press($('lang'),$('lang').children[2])}renderDoc();return}
+  if(t.closest('#optbtn')){var o=$('opts').classList.toggle('on');$('optbtn').setAttribute('aria-expanded',o);return}
+  if(t.closest('#chk')){var c2=$('checks').classList.toggle('on');$('chk').setAttribute('aria-expanded',c2);return}
+  if(t.closest('#copy'))return copy();
+});
+function press(g,b){[].forEach.call(g.children,function(c){c.setAttribute('aria-pressed',c===b)})}
+['o-open','o-close','o-stamp'].forEach(function(id){$(id).addEventListener('change',function(){S[id.slice(2)]=this.checked;renderDoc()})});
 $('q').addEventListener('input',function(){S.q=this.value;S.cur=0;renderNav();renderList()});
 $('q').addEventListener('keydown',function(e){
-  var v=visible();
+  var v=S._v||[];
   if(e.key==='ArrowDown'){S.cur=Math.min(v.length-1,S.cur+1);renderList();e.preventDefault()}
   else if(e.key==='ArrowUp'){S.cur=Math.max(0,S.cur-1);renderList();e.preventDefault()}
-  else if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&v[S.cur]){toggle(v[S.cur].id);e.preventDefault()}
+  else if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){var r=$('list').querySelector('[data-run]');if(S.q&&!v.length&&r)r.click();else if(v[S.cur])toggle(v[S.cur].id);e.preventDefault()}
   else if(e.key==='Escape'){this.value='';S.q='';renderNav();renderList()}
 });
 document.addEventListener('keydown',function(e){
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){$('q').focus();$('q').select();e.preventDefault()}
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){copy();e.preventDefault()}
+  if(e.key==='Escape'){closeDlg();closeMenus()}
 });
-$('doc').addEventListener('input',function(e){
-  var b=e.target.closest('.blank');if(!b)return;
-  S.vals[b.dataset.b]=b.value.trim();
-  [].forEach.call($('doc').querySelectorAll('.blank[data-b="'+b.dataset.b+'"]'),function(o){if(o!==b)o.value=b.value;o.classList.toggle('done',!!b.value.trim())});
-  b.size=Math.max(6,b.value.length+1);
+document.addEventListener('input',function(e){
+  var b=e.target;
+  if(b.id==='sf')return svList(b.value);
+  if(!b.classList||!b.classList.contains('blank'))return;
+  var k=b.dataset.b;S.vals[k]=b.value.trim();
+  [].forEach.call($('doc').querySelectorAll('.blank[data-b="'+k+'"]'),function(o){if(o!==b)o.value=b.value;o.classList.toggle('done',!!b.value.trim());if(o.tagName==='INPUT')o.size=Math.max(6,(b.value||o.placeholder).length+1)});
   status();
 });
-$('doc').addEventListener('click',function(e){var b=e.target.closest('[data-x]');if(b)toggle(b.dataset.x)});
-$('lang').addEventListener('click',function(e){var b=e.target.closest('[data-l]');if(!b)return;S.lang=b.dataset.l;[].forEach.call(this.children,function(c){c.setAttribute('aria-pressed',c===b)});renderDoc()});
-$('copy').addEventListener('click',copy);
-$('clear').addEventListener('click',function(){S.sel=[];S.vals={};renderList();renderDoc()});
-$('b-theme').addEventListener('click',function(){var d=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=d?'dark':'light';this.setAttribute('aria-pressed',d)});
-$('b-notes').addEventListener('click',function(){var on=document.body.classList.toggle('nonotes');this.setAttribute('aria-pressed',!on)});
-if(/[?&]demo=1/.test(location.search)){S.sel=['ex-02','ex-09'];S.vals={qtyDoc:'1,200'}}
-if(/[?&]theme=dark/.test(location.search))document.documentElement.dataset.theme='dark';
+$('maptbl').tBodies[0].innerHTML=MAP.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td><span class="s '+r[2]+'">'+SL[r[2]]+'</span></td></tr>'}).join('');
+var P=location.search;
+if(/demo=1/.test(P)){['ex-02','ex-09','ex-07'].forEach(add);S.vals={qtyDoc:'1,200'}}
+if(/theme=dark/.test(P))document.documentElement.dataset.theme='dark';
+if(/open=1/.test(P)){$('opts').classList.add('on');$('checks').classList.add('on')}
 renderNav();renderList();renderDoc();
 })();
 </script>
