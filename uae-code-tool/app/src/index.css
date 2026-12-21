@@ -458,6 +458,14 @@ table.ev-list td { vertical-align: top; } .ev-code { min-width: 11rem; max-width
 .ev-names li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: .6rem; padding-bottom: .3rem; border-bottom: 1px dashed var(--line); } .ev-names li:last-child { border-bottom: 0; padding-bottom: 0; }
 .ev-meta { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .ev-names-col { width: 44%; }
+/* review of the focal point's files before accepting: one row per file with Open and the decision */
+.modal:has(.ev-review) { width: min(820px, calc(100% - 2rem)); top: 7vh; }
+.ev-review { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.ev-review > li { padding: .6rem .7rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.ev-review-f { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .6rem; }
+.ev-review-f .ev-name { font-weight: 600; overflow-wrap: anywhere; }
+.ev-review-m { display: block; font-size: .76rem; color: var(--muted); margin-top: .1rem; }
+@media (max-width: 640px) { .ev-review-f { grid-template-columns: auto minmax(0, 1fr); } .ev-review-f > .btn, .ev-review-f > .seg { grid-column: 1 / -1; justify-self: start; } }
 @media (max-width: 640px) { .ev-wide { display: none !important; } .ev-code { min-width: 6.5rem; } .ev-code .ev-clip { display: none; } .ev-names-col { width: auto; } .ev-tiles { grid-template-columns: 1fr; } .ev-tile-n { font-size: 2rem; } .ev-names { min-width: 11rem; } .ev-names li { grid-template-columns: auto minmax(0, 1fr); } .ev-meta { grid-column: 2; } .ev-hero { justify-content: center; } }
 /* a page's tools (filters, then bulk control) that follow the list together; the strip is opaque so rows never show between the bars */
 .sticky-tools { margin-bottom: 1rem; } .sticky-tools > .card { margin-bottom: 0; } .sticky-tools > .card + .card { margin-top: .5rem; }

@@ -6,11 +6,11 @@ import { useViewState } from '../store/viewState'
 import { master, departmentOf, deptName, sortIds, effective, codeById, pillarById, now, assigneeOf, uid } from '../store/scoring'
 import { normaliseUrl } from './CodeView'
 import type { ItemAnswer, ReviewsFile } from '../types'
-import { intakeOf, intakeFolderPath, type IntakeFile } from '../store/intake'
+import { intakeOf, intakeFolderPath, intakeSig, type IntakeFile } from '../store/intake'
 import { AuditLog } from '../components/AuditLog'
 import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvidenceRoot, linkFocalRoot, focalRootReady, focalRootState, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, scannedFile, copyIntoCodeFolder, type DirCache, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
 import { pick, pickDesc } from '../i18n'
-import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp } from '../components/ui'
+import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp, Modal } from '../components/ui'
 import { FilterBar, FilterChip, FilterSearch, FilterTabs } from '../components/filters'
 import { Ring } from '../components/charts'
 import { Icon, type IconName } from '../components/icons'
@@ -93,7 +93,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     document.addEventListener('visibilitychange', seen); window.addEventListener('focus', seen)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', seen); window.removeEventListener('focus', seen) } }, [auto])
   const urlQ = new URLSearchParams(location.hash.split('?')[1] || '').get('q')
-  const [vs, setVs] = useViewState(isFocal ? 'evidence-focal' : 'evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late', ik: '' as '' | 'waiting' | 'done', who: '' }, urlQ ? { q: urlQ } : undefined)
+  const [vs, setVs] = useViewState(isFocal ? 'evidence-focal' : 'evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late', ik: '' as '' | 'waiting' | 'done' | 'declined', who: '' }, urlQ ? { q: urlQ } : undefined)
   const { p, dep, st, q, al, ik, who } = vs
   /* what was taken over from the focal points so far: read when the page opens, shared by everyone */
   useEffect(() => { void loadIntake() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -129,11 +129,11 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       const e = effective(snap!, cy, c.id); const approvedAt = e.state === 'approved' ? (e.review?.reviewedAt || '') : ''
       const late = approvedAt && seen ? files.filter(f => { const sn = seen.get(scanFileKey(f)); return !!sn && sn > approvedAt }) : []
       const iv = isFocal ? intakeOf(files, taken?.[c.id]) : null
-      const fromFocal = !isFocal && taken?.[c.id]?.length ? new Map(files.flatMap(f => { const x = taken[c.id].find(y => y.savedAs === f.name); return x ? [[scanFileKey(f), x] as const] : [] })) : null
+      const fromFocal = !isFocal && taken?.[c.id]?.length ? new Map(files.flatMap(f => { const x = taken[c.id].find(y => !y.declined && y.savedAs === f.name); return x ? [[scanFileKey(f), x] as const] : [] })) : null
       const owner = assigneeOf(c.id, cy, cfg)
       return { c, iv, fromFocal, owner, can: mayAccept(owner), dept: departmentOf(snap!, cy, c.id) || '', files, size: files.reduce((s, f) => s + f.size, 0), folder: folder || files[0]?.dir || '', flag, approvedAt, approvedEmpty: !!approvedAt && files.length === 0, late: new Set(late.map(scanFileKey)) } }).sort((a, b) => sortIds(a.c.id, b.c.id))
   }, [scan, snap, cy, seen, taken, isFocal, user, isAdmin])
-  const inTot = useMemo(() => { const g = { waitCodes: 0, waitFiles: 0, doneCodes: 0, doneFiles: 0 }; for (const r of rows) if (r.iv) { if (r.iv.waiting.length) { g.waitCodes++; g.waitFiles += r.iv.waiting.length } if (r.iv.taken.size) { g.doneFiles += r.iv.taken.size; if (!r.iv.waiting.length) g.doneCodes++ } } return g }, [rows])
+  const inTot = useMemo(() => { const g = { waitCodes: 0, waitFiles: 0, doneCodes: 0, doneFiles: 0, noCodes: 0, noFiles: 0 }; for (const r of rows) if (r.iv) { if (r.iv.declined.size) { g.noCodes++; g.noFiles += r.iv.declined.size } if (r.iv.waiting.length) { g.waitCodes++; g.waitFiles += r.iv.waiting.length } if (r.iv.taken.size) { g.doneFiles += r.iv.taken.size; if (!r.iv.waiting.length) g.doneCodes++ } } return g }, [rows])
   const alerts = useMemo(() => ({ approvedEmpty: rows.filter(r => r.approvedEmpty).length, late: rows.filter(r => r.late.size).length, lateFiles: rows.reduce((n, r) => n + r.late.size, 0) }), [rows])
   const loose = useMemo(() => scan ? scan.files.filter(f => !f.codeId) : [], [scan])
   type G = { has: number; empty: number; nofolder: number; files: number }
@@ -145,7 +145,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   const depName = (id: string) => id === '_none' ? L('بدون إدارة', 'No department') : deptName(cfg, id, lang) || id
 
   const hit = (s: string) => !q || norm(s).includes(norm(q))
-  const shown = useMemo(() => rows.filter(r => (!p || r.c.pillar === p) && (!dep || (dep === '_none' ? !r.dept : r.dept === dep)) && (!st || r.flag === st) && (!al || (al === 'late' ? r.late.size > 0 : r.approvedEmpty)) && (!ik || (ik === 'waiting' ? !!r.iv && r.iv.waiting.length > 0 : r.iv?.state === 'done')) && (!who || r.owner === who)
+  const shown = useMemo(() => rows.filter(r => (!p || r.c.pillar === p) && (!dep || (dep === '_none' ? !r.dept : r.dept === dep)) && (!st || r.flag === st) && (!al || (al === 'late' ? r.late.size > 0 : r.approvedEmpty)) && (!ik || (ik === 'waiting' ? !!r.iv && r.iv.waiting.length > 0 : ik === 'declined' ? !!r.iv && r.iv.declined.size > 0 : r.iv?.state === 'done')) && (!who || r.owner === who)
     && (hit(r.c.id + ' ' + r.c.desc_ar + ' ' + r.c.desc_en) || r.files.some(f => hit(f.name)))), [rows, p, dep, st, q, al, ik, who])
   const inScope = useMemo(() => count(rows.filter(r => (!p || r.c.pillar === p) && (!dep || (dep === '_none' ? !r.dept : r.dept === dep)))), [rows, p, dep])
   const folderLog = useMemo(() => snap!.audit.filter(e => (e.action === 'evidence-folder' && (!scan || e.target === scan.root)) || (e.action === 'evidence-intake' && (!scan || (isFocal ? e.target : e.detail) === scan.root))), [snap, scan, isFocal]); const [own, setOwn] = useState(false)
@@ -183,55 +183,86 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     if (rv && edited.length) { try { await saveReviews(rv, `evidence-link ${edited.length}: ${edited.slice(0, 40).join(', ')}`) } catch (err) { console.error(err); out.linked -= edited.length; out.manual += edited.length } }
     return out
   }
-  const accept = async (codeIds: string[]) => {
+  type Choice = Map<string, { ok: boolean; reason: string }>
+  /* the files are read through this tab's last reading of the folder; when there is none (after a reload), the folder is read again first */
+  const ensureReadable = async (need: (s: ScanResult) => ScanFile[]): Promise<ScanResult | null> => {
+    let cur = scan!; if (!need(cur).some(f => !canOpenScanned(f, cur.root))) return cur
+    const dir = M.dir && await canReadDir(M.dir) ? M.dir : await S.link(); if (!dir) return null
+    scanning = true; setQuiet(true)
+    try { cur = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id)); M.dir = dir; apply(cur, M.scan, false) } finally { scanning = false; setQuiet(false) }
+    return cur }
+  /* Without a review (the bulk button) every waiting file of the chosen codes is copied. After a review, only the files the
+     evaluator marked accepted are copied; the ones marked not accepted are recorded with the reason and stay where they are. */
+  const accept = async (codeIds: string[], choice?: Choice): Promise<boolean> => {
     codeIds = codeIds.filter(id => mayAccept(assigneeOf(id, cy, cfg)))
-    if (moving || scanning || !scan || !codeIds.length) return
+    if (moving || scanning || !scan || !codeIds.length) return false
     try {
-      let team = await evidenceRootReady()
-      if (!team) { team = await linkEvidenceRoot(); const exp = (cfg.settings.evidenceRoot || DEFAULT_EVIDENCE_ROOT).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
-        if (team && exp && team.name !== exp && !window.confirm(`${t('dropWrongFolder')}\n\n${team.name}\n≠ ${exp}`)) return }
-      if (!team) return
-      const same = M.dir ? await (team as unknown as { isSameEntry: (o: FileSystemHandle) => Promise<boolean> }).isSameEntry(M.dir).catch(() => false) : team.name === scan.root
-      if (same) { toast(L('مجلد المنسقين ومجلد الفريق هما المجلد نفسه على هذا الكمبيوتر. اربط كل صفحة بمجلدها الصحيح.', 'The focal points\' folder and the team folder are the same folder on this computer. Link each page to its own folder.'), 'bad'); return }
       const latest = (await loadIntake())?.intake.codes || taken || {}   // someone else may have taken the same files a moment ago
-      const plan = (s: ScanResult) => codeIds.map(id => ({ id, files: intakeOf(s.files.filter(f => f.codeId === id), latest[id]).waiting })).filter(x => x.files.length)
-      let cur = scan
-      /* the files are read through this tab's last reading of the folder; when there is none, the folder is read again first */
-      if (plan(cur).some(x => x.files.some(f => !canOpenScanned(f, cur.root)))) {
-        const dir = M.dir && await canReadDir(M.dir) ? M.dir : await S.link(); if (!dir) return
-        scanning = true; setQuiet(true)
-        try { cur = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id)); M.dir = dir; apply(cur, M.scan, false) } finally { scanning = false; setQuiet(false) }
+      const plan = (s: ScanResult) => codeIds.map(id => { const v = intakeOf(s.files.filter(f => f.codeId === id), latest[id]); const cand = choice ? [...v.waiting, ...v.declined.keys()] : v.waiting
+        return { id, files: cand.filter(f => !choice || choice.get(intakeSig(f))?.ok === true),
+          no: choice ? cand.flatMap(f => { const c = choice.get(intakeSig(f)); const why = c && !c.ok ? c.reason.trim() : ''; return why && v.declined.get(f)?.reason !== why ? [{ f, reason: why }] : [] }) : [] } }).filter(x => x.files.length || x.no.length)
+      let cur = scan; let team = null as Awaited<ReturnType<typeof evidenceRootReady>>
+      if (plan(cur).some(x => x.files.length)) {
+        team = await evidenceRootReady()
+        if (!team) { team = await linkEvidenceRoot(); const exp = (cfg.settings.evidenceRoot || DEFAULT_EVIDENCE_ROOT).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
+          if (team && exp && team.name !== exp && !window.confirm(`${t('dropWrongFolder')}\n\n${team.name}\n≠ ${exp}`)) return false }
+        if (!team) return false
+        const same = M.dir ? await (team as unknown as { isSameEntry: (o: FileSystemHandle) => Promise<boolean> }).isSameEntry(M.dir).catch(() => false) : team.name === scan.root
+        if (same) { toast(L('مجلد المنسقين ومجلد الفريق هما المجلد نفسه على هذا الكمبيوتر. اربط كل صفحة بمجلدها الصحيح.', 'The focal points\' folder and the team folder are the same folder on this computer. Link each page to its own folder.'), 'bad'); return false }
+        const again = await ensureReadable(s => plan(s).flatMap(x => x.files)); if (!again) return false; cur = again
       }
-      const todo = plan(cur); const total = todo.reduce((n, x) => n + x.files.length, 0)
-      if (!total) { toast(L('لا توجد ملفات بانتظار النقل', 'No files are waiting to be transferred'), 'ok'); return }
+      const todo = plan(cur); const total = todo.reduce((n, x) => n + x.files.length, 0); const refused = todo.reduce((n, x) => n + x.no.length, 0)
+      if (!total && !refused) { toast(choice ? L('تغيّرت الملفات في المجلد بعد فتح نافذة المراجعة. راجعها كما تظهر الآن ثم أكّد.', 'The files changed in the folder after you opened the review window. Check them as they are listed now, then confirm.') : L('لا توجد ملفات بانتظار النقل', 'No files are waiting to be transferred'), choice ? 'bad' : 'ok'); return false }
       setMoving({ done: 0, total, code: '' }); const add: Record<string, IntakeFile[]> = {}; const folders = new Map<string, string>(); let links = { linked: 0, onStart: 0, manual: 0 }; const cache: DirCache = new Map(); let done = 0, copied = 0, already = 0, failed = 0
       try {
         for (const x of todo) { const c = codeById.get(x.id)!; const pil = pillarById.get(c.pillar)!; const base = cur.codeFolders[x.id] || ''
+          for (const { f, reason } of x.no) (add[x.id] ||= []).push({ name: f.name, dir: f.dir, size: f.size, modified: f.modified, savedAs: '', to: '', at: now(), by: user!.id, declined: true, reason })
           for (const f of x.files) { setMoving({ done, total, code: x.id })
             try { const file = await scannedFile(f, cur.root); if (!file) throw new Error('unreadable')
               const sub = base && f.dir.startsWith(base + ' / ') ? f.dir.slice(base.length + 3).split(' / ') : []
-              const res = await copyIntoCodeFolder(team, { id: pil.id, name: pil.name_ar }, c.sub, c.id, [{ file, sub }], cache); const r = res.files[0]; folders.set(x.id, res.segments.join(' / '))
+              const res = await copyIntoCodeFolder(team!, { id: pil.id, name: pil.name_ar }, c.sub, c.id, [{ file, sub }], cache); const r = res.files[0]; folders.set(x.id, res.segments.join(' / '))
               ;(add[x.id] ||= []).push({ name: f.name, dir: f.dir, size: file.size, modified: file.lastModified, savedAs: r.savedAs, to: r.to, folder: res.segments.join(' / '), at: now(), by: user!.id, ...(r.already ? { already: true } : {}) })
               if (r.already) already++; else copied++ } catch (e) { console.error(e); failed++ }
             done++ } }
-      } finally { try { if (Object.keys(add).length) { await recordIntake(add, cur.root, team.name); links = await linkEvidence(Object.keys(add).map(id => ({ id, folder: folders.get(id) || '' })).filter(x => x.folder)) } } finally { setMoving(null) } }
-      toast(`${L('نُسخ إلى مجلد الفريق', 'Copied to the team folder')}: ${copied} ${L('ملف', 'files')}${already ? ` · ${already} ${L('موجود مسبقًا', 'already there')}` : ''}${failed ? ` · ${failed} ${L('تعذّر نسخه', 'failed')}` : ''}`, failed ? 'bad' : 'ok')
+      } finally { try { if (Object.keys(add).length) { await recordIntake(add, cur.root, team?.name || ''); links = await linkEvidence([...folders].map(([id, folder]) => ({ id, folder })).filter(x => x.folder)) } } finally { setMoving(null) } }
+      if (total) toast(`${L('نُسخ إلى مجلد الفريق', 'Copied to the team folder')}: ${copied} ${L('ملف', 'files')}${already ? ` · ${already} ${L('موجود مسبقًا', 'already there')}` : ''}${failed ? ` · ${failed} ${L('تعذّر نسخه', 'failed')}` : ''}`, failed ? 'bad' : 'ok')
+      if (refused) toast(`${L('سُجّل عدم القبول', 'Recorded as not accepted')}: ${refused} ${L('ملف', 'files')} · ${L('لم تُنسخ', 'not copied')}`, 'ok')
       if (links.linked + links.onStart + links.manual) toast([links.linked && `${L('أُضيف مجلد الكود كدليل على المتطلبات', 'The code folder was added as evidence on the requirements')}: ${links.linked} ${L('كود', 'codes')}`, links.onStart && `${links.onStart} ${L('كود لم يبدأ: يُضاف الدليل تلقائيًا عند فتحه للإجابة', 'codes not started: the evidence is filled in when the code is opened to answer')}`, links.manual && `${links.manual} ${L('كود يضيف مقيّمه الدليل بضغطة من صفحة الكود', 'codes whose evaluator adds the evidence with one click on the code page')}`].filter(Boolean).join(' · '), 'ok')
-    } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') }
+      return failed === 0
+    } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad'); return false }
   }
+  /* Review before accepting: the evaluator opens each file the focal point left for the code, then marks it accepted or not
+     accepted (with a reason). Only then are the accepted files copied and added to the code as evidence. */
+  const [rev, setRev] = useState<string | null>(null); const [pickd, setPickd] = useState<Record<string, { ok: boolean; reason: string }>>({}); const [openedF, setOpenedF] = useState<Set<string>>(new Set())
+  const revRow = rev ? rows.find(r => r.c.id === rev) : undefined
+  const revSel = revRow?.iv ? [...revRow.iv.waiting, ...revRow.iv.declined.keys()].map(f => ({ f, k: intakeSig(f), c: pickd[intakeSig(f)] || { ok: true, reason: '' }, was: revRow.iv!.declined.get(f) })) : []
+  const revOk = revSel.filter(x => x.c.ok).length; const revNo = revSel.length - revOk; const revMissing = revSel.some(x => !x.c.ok && !x.c.reason.trim())
+  const revChanged = revOk > 0 || revSel.some(x => !x.c.ok && x.was?.reason !== x.c.reason.trim())
+  const openReview = (id: string) => { const r = rows.find(x => x.c.id === id); if (!r?.iv) return; const p: typeof pickd = {}
+    for (const f of r.iv.waiting) p[intakeSig(f)] = { ok: true, reason: '' }; for (const [f, x] of r.iv.declined) p[intakeSig(f)] = { ok: false, reason: x.reason || '' }
+    setPickd(p); setOpenedF(new Set()); setRev(id) }
+  const openForReview = async (f: ScanFile) => { try { const cur = await ensureReadable(() => [f]); if (!cur) return
+      if (await openScannedFile(f, cur.root)) setOpenedF(o => new Set(o).add(intakeSig(f))); else toast(L('تعذّر فتح الملف', 'The file could not be opened'), 'bad') } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') } }
+  const confirmReview = async () => { if (!rev || revMissing || !revChanged || moving) return
+    const unseen = revSel.filter(x => x.c.ok && !openedF.has(x.k)).length
+    if (unseen && !window.confirm(`${L('لم تفتح بعض الملفات التي ستقبلها', 'You have not opened some of the files you are accepting')}: ${unseen}\n\n${L('هل تقبلها دون فتحها؟', 'Accept them without opening them?')}`)) return
+    /* the decision is taken from what the window shows now: a file that changed in the folder while the window was open counts as a new file */
+    if (await accept([rev], new Map(revSel.map(x => [x.k, x.c])))) setRev(null) }
   const bulkIds = useMemo(() => shown.filter(r => r.can && r.iv && r.iv.waiting.length > 0), [shown]); const bulkFiles = bulkIds.reduce((n, r) => n + r.iv!.waiting.length, 0)
   const acceptShown = () => { if (!bulkIds.length) return
-    if (window.confirm(`${L('قبول ونقل كل الملفات المنتظرة في القائمة الظاهرة؟', 'Accept and transfer every waiting file in the listed codes?')}\n\n${bulkIds.length} ${L('كود', 'codes')} · ${bulkFiles} ${L('ملف', 'files')}\n\n${L('تُنسخ الملفات إلى مجلد الكود نفسه في مجلد أدلة الفريق. لا يتغيّر شيء في مجلد المنسقين.', 'The files are copied into the same code folder in the team evidence folder. Nothing changes in the focal points\' folder.')}`)) void accept(bulkIds.map(r => r.c.id)) }
-  const IN: Record<'waiting' | 'more' | 'done', [string, string]> = { waiting: ['warn', L('بانتظار القبول', 'Waiting')], more: ['info', L('ملفات جديدة', 'New files')], done: ['ok', L('نُقلت', 'Transferred')] }
+    if (window.confirm(`${L('قبول ونقل كل الملفات المنتظرة في القائمة الظاهرة؟', 'Accept and transfer every waiting file in the listed codes?')}\n\n${bulkIds.length} ${L('كود', 'codes')} · ${bulkFiles} ${L('ملف', 'files')}\n\n${L('تُقبل الملفات دون فتحها واحدًا واحدًا. للتحقق من كل ملف أولًا استخدم «مراجعة وقبول» على الكود.', 'The files are accepted without opening them one by one. To check each file first, use "Review and accept" on the code.')}\n\n${L('تُنسخ الملفات إلى مجلد الكود نفسه في مجلد أدلة الفريق. لا يتغيّر شيء في مجلد المنسقين.', 'The files are copied into the same code folder in the team evidence folder. Nothing changes in the focal points\' folder.')}`)) void accept(bulkIds.map(r => r.c.id)) }
+  const IN: Record<'waiting' | 'more' | 'done' | 'declined', [string, string]> = { waiting: ['warn', L('بانتظار المراجعة', 'Waiting for review')], more: ['info', L('ملفات لم تُراجع', 'Files not reviewed yet')], done: ['ok', L('نُقلت', 'Transferred')], declined: ['bad', L('لم تُقبل', 'Not accepted')] }
 
   const exportCsv = () => {
     const esc = (v: string | number) => { const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
-    const head = [L('الكود', 'Code'), L('المحور', 'Pillar'), L('الإدارة المسؤولة', 'Responsible department'), L('حالة المجلد', 'Folder state'), L('عدد الملفات', 'Files'), L('اسم الملف', 'File name'), L('النوع', 'Type'), L('الحجم', 'Size'), L('آخر تعديل', 'Last modified'), L('المجلد', 'Folder')]
+    const head = [L('الكود', 'Code'), L('المحور', 'Pillar'), L('الإدارة المسؤولة', 'Responsible department'), L('حالة المجلد', 'Folder state'), L('عدد الملفات', 'Files'), L('اسم الملف', 'File name'), L('النوع', 'Type'), L('الحجم', 'Size'), L('آخر تعديل', 'Last modified'), L('المجلد', 'Folder'), ...(isFocal ? [L('قرار المراجعة', 'Review decision'), L('من', 'By'), L('نُسخ إلى / سبب عدم القبول', 'Copied to / reason not accepted')] : [])]
+    const dec = (r: typeof shown[number], f: ScanFile) => { if (!isFocal) return []; const a = r.iv?.taken.get(f), d = r.iv?.declined.get(f); return a ? [L('مقبول ومنقول', 'Accepted and transferred'), uname(a.by), `${a.to} / ${a.savedAs}`] : d ? [L('غير مقبول', 'Not accepted'), uname(d.by), d.reason || ''] : [L('بانتظار المراجعة', 'Waiting for review'), '', ''] }
+    const pad = isFocal ? ['', '', ''] : []
     const lines: string[] = []
     for (const r of shown) { const base = [r.c.id, r.c.pillar, depName(r.dept || '_none'), FLAG[r.flag][1], r.files.length]
-      if (!r.files.length) lines.push([...base, '', '', '', '', r.folder].map(esc).join(','))
-      for (const f of r.files) lines.push([...base, f.name, kindName(f.kind), fmtSize(f.size), f.modified ? new Date(f.modified).toISOString().slice(0, 16).replace('T', ' ') : '', f.dir].map(esc).join(',')) }
-    if (!active) for (const f of loose) lines.push(['', f.pillarId || '', '', L('خارج مجلدات الأكواد', 'Outside code folders'), '', f.name, kindName(f.kind), fmtSize(f.size), f.modified ? new Date(f.modified).toISOString().slice(0, 16).replace('T', ' ') : '', f.dir].map(esc).join(','))
+      if (!r.files.length) lines.push([...base, '', '', '', '', r.folder, ...pad].map(esc).join(','))
+      for (const f of r.files) lines.push([...base, f.name, kindName(f.kind), fmtSize(f.size), f.modified ? new Date(f.modified).toISOString().slice(0, 16).replace('T', ' ') : '', f.dir, ...dec(r, f)].map(esc).join(',')) }
+    if (!active) for (const f of loose) lines.push(['', f.pillarId || '', '', L('خارج مجلدات الأكواد', 'Outside code folders'), '', f.name, kindName(f.kind), fmtSize(f.size), f.modified ? new Date(f.modified).toISOString().slice(0, 16).replace('T', ' ') : '', f.dir, ...pad].map(esc).join(','))
     const blob = new Blob(['﻿' + [head.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `UAE-Code-Evidence-Archive_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   }
@@ -286,8 +317,9 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
               <span className="ev-tile-s"><bdi dir="ltr" className="num">{fmtPct(tot[f] / master.codes.length * 100)}</bdi> {L('من', 'of')} <span className="num">{master.codes.length}</span> {t('codesCount')}{f === 'has' && <> · <span className="num">{n0(tot.files)}</span> {L('ملف', 'files')}</>}</span>
             </button>)}
               <div className="ev-tile-bar"><Split g={tot} /><span className="stack-legend"><span><Calc k="evFolders" now={<>{tot.has} + {tot.empty} + {tot.nofolder} = {master.codes.length} · {tot.has} ÷ {master.codes.length} = {fmtPct(tot.has / master.codes.length * 100)}</>} />{t('howCalc')}</span><span><i className="s-has" />{FLAG.has[1]}</span><span><i className="s-empty" />{FLAG.empty[1]}</span><span><i className="s-none" />{FLAG.nofolder[1]}</span></span></div>
-              {isFocal ? <div className="ev-alerts"><button type="button" className={`ev-match ${inTot.waitCodes ? 'ev-warn' : ''}`} onClick={() => goList({ ik: 'waiting' })} title={L('ملفات وضعها المنسقون ولم تُنقل بعد إلى مجلد أدلة الفريق', 'Files the focal points left that are not yet copied to the team evidence folder')}><span>{L('بانتظار القبول والنقل', 'Waiting to be accepted')}</span><b className="num">{inTot.waitFiles}<small> · {inTot.waitCodes} {t('codesCount')}</small></b></button>
-                <button type="button" className={`ev-match ${inTot.doneFiles ? 'ev-ok' : ''}`} onClick={() => goList({ ik: 'done' })} title={L('ملفات نُسخت إلى مجلد الكود في مجلد أدلة الفريق', 'Files copied into the code folder in the team evidence folder')}><span>{L('نُقلت إلى مجلد الفريق', 'Transferred to the team folder')}</span><b className="num">{inTot.doneFiles}<small> · {inTot.doneCodes} {t('codesCount')} {L('مكتملة', 'complete')}</small></b></button></div>
+              {isFocal ? <div className="ev-alerts"><button type="button" className={`ev-match ${inTot.waitCodes ? 'ev-warn' : ''}`} onClick={() => goList({ ik: 'waiting' })} title={L('ملفات وضعها المنسقون ولم تُنقل بعد إلى مجلد أدلة الفريق', 'Files the focal points left that are not yet copied to the team evidence folder')}><span>{L('بانتظار المراجعة والقبول', 'Waiting to be reviewed')}</span><b className="num">{inTot.waitFiles}<small> · {inTot.waitCodes} {t('codesCount')}</small></b></button>
+                <button type="button" className={`ev-match ${inTot.doneFiles ? 'ev-ok' : ''}`} onClick={() => goList({ ik: 'done' })} title={L('ملفات نُسخت إلى مجلد الكود في مجلد أدلة الفريق', 'Files copied into the code folder in the team evidence folder')}><span>{L('نُقلت إلى مجلد الفريق', 'Transferred to the team folder')}</span><b className="num">{inTot.doneFiles}<small> · {inTot.doneCodes} {t('codesCount')} {L('مكتملة', 'complete')}</small></b></button>
+                {inTot.noFiles > 0 && <button type="button" className="ev-match ev-bad" style={{ gridColumn: '1 / -1' }} onClick={() => goList({ ik: 'declined' })} title={L('ملفات راجعها المقيّم ولم يقبلها، فلم تُنسخ إلى مجلد أدلة الفريق', 'Files the evaluator reviewed and did not accept, so they were not copied to the team evidence folder')}><span>{L('لم تُقبل بعد المراجعة', 'Not accepted after review')}</span><b className="num">{inTot.noFiles}<small> · {inTot.noCodes} {t('codesCount')}</small></b></button>}</div>
               :               <div className="ev-alerts"><button type="button" className={`ev-match ${alerts.approvedEmpty ? 'ev-bad' : ''}`} onClick={() => goList({ al: 'approvedEmpty' })} title={L('أكواد اعتُمدت ومجلدها لا يحتوي أي ملف', 'Codes that are approved while their folder holds no file')}><span>{L('معتمد والمجلد بلا ملفات', 'Approved, folder without files')}</span><b className="num">{alerts.approvedEmpty}</b></button>
                 <button type="button" className={`ev-match ${alerts.late ? 'ev-warn' : ''}`} onClick={() => goList({ al: 'late' })} title={L('ملفات ظهرت في المجلد بعد تاريخ اعتماد الكود', 'Files that appeared in the folder after the code was approved')}><span>{L('ملفات أضيفت بعد الاعتماد', 'Files added after approval')}</span><b className="num">{alerts.lateFiles}{alerts.late ? <small> · {alerts.late} {t('codesCount')}</small> : null}</b></button></div>}</div>
           </div>
@@ -308,7 +340,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
             tabs={<FilterTabs label={L('حالة المجلد', 'Folder state')} value={st} onChange={k => setVs({ st: k })} tabs={[{ k: '' as '' | Flag, label: t('all'), n: inScope.has + inScope.empty + inScope.nofolder }, { k: 'has', label: L('فيها أدلة', 'With evidence'), n: inScope.has }, { k: 'empty', label: L('فارغة', 'Empty'), n: inScope.empty }, { k: 'nofolder', label: FLAG.nofolder[1], n: inScope.nofolder }]} />}>
             <FilterChip label={t('pillar')} icon="layers" value={p} onChange={v => setVs({ p: v })}><option value="">{t('all')}</option>{master.pillars.map(x => <option key={x.id} value={x.id}>{x.id} · {pick(lang, x)}</option>)}</FilterChip>
             <FilterChip label={t('department')} icon="users" value={dep} onChange={v => setVs({ dep: v })}><option value="">{t('all')}</option>{byDept.map(([id]) => <option key={id} value={id}>{depName(id)}</option>)}</FilterChip>
-            {isFocal ? <><FilterChip label={L('الاستلام', 'Intake')} icon="download" value={ik} onChange={v => setVs({ ik: v as typeof ik })}><option value="">{t('all')}</option><option value="waiting">{L('بانتظار القبول والنقل', 'Waiting to be accepted')} ({inTot.waitCodes})</option><option value="done">{L('نُقلت كلها', 'Fully transferred')} ({inTot.doneCodes})</option></FilterChip><FilterChip label={t('evaluator')} icon="user" value={who} onChange={v => setVs({ who: v })}><option value="">{t('all')}</option>{cfg.users.filter(u => u.active && u.role !== 'viewer').map(u => <option key={u.id} value={u.id}>{lang === 'ar' ? u.name_ar : u.name_en}{u.id === user?.id ? ` (${L('أنا', 'me')})` : ''}</option>)}</FilterChip></>
+            {isFocal ? <><FilterChip label={L('الاستلام', 'Intake')} icon="download" value={ik} onChange={v => setVs({ ik: v as typeof ik })}><option value="">{t('all')}</option><option value="waiting">{L('بانتظار المراجعة والقبول', 'Waiting to be reviewed')} ({inTot.waitCodes})</option><option value="declined">{L('فيها ملفات لم تُقبل', 'With files not accepted')} ({inTot.noCodes})</option><option value="done">{L('نُقلت كلها', 'Fully transferred')} ({inTot.doneCodes})</option></FilterChip><FilterChip label={t('evaluator')} icon="user" value={who} onChange={v => setVs({ who: v })}><option value="">{t('all')}</option>{cfg.users.filter(u => u.active && u.role !== 'viewer').map(u => <option key={u.id} value={u.id}>{lang === 'ar' ? u.name_ar : u.name_en}{u.id === user?.id ? ` (${L('أنا', 'me')})` : ''}</option>)}</FilterChip></>
               : <FilterChip label={L('تنبيهات', 'Alerts')} icon="alert" value={al} onChange={v => setVs({ al: v as typeof al })}><option value="">{t('all')}</option><option value="approvedEmpty">{L('معتمد والمجلد بلا ملفات', 'Approved, folder without files')} ({alerts.approvedEmpty})</option><option value="late">{L('ملفات أضيفت بعد الاعتماد', 'Files added after approval')} ({alerts.late})</option></FilterChip>}
             <FilterSearch value={q} onChange={v => setVs({ q: v })} placeholder={L('ابحث باسم الملف أو رقم الكود', 'Search by file name or code number')} />
           </FilterBar>
@@ -321,11 +353,13 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
                 <td className="num text-center font-bold">{r.files.length || <span className="text-muted font-normal">0</span>}</td>
                 <td>{r.files.length === 0 ? <span className="text-muted text-sm">{r.flag === 'empty' ? L('لا توجد ملفات في المجلد', 'No files in the folder') : L('لا يوجد مجلد لهذا الكود', 'This code has no folder')}</span> :
                   <ol className="ev-names">{r.files.map(f => { const sub = f.dir === r.folder ? '' : f.dir.startsWith(r.folder + ' / ') ? f.dir.slice(r.folder.length + 3) : f.dir
-                    return <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} />{fresh.has(scanFileKey(f)) && <span className="pill pill-ok ev-new">{L('جديد', 'New')}</span>}{r.iv?.taken.has(f) && <span className="pill pill-ok ev-new" title={`${uname(r.iv.taken.get(f)!.by)} · ${fmtDate(r.iv.taken.get(f)!.at, lang)} → ${r.iv.taken.get(f)!.to} / ${r.iv.taken.get(f)!.savedAs}`}>{L('نُقل', 'Transferred')}</span>}{r.fromFocal?.has(scanFileKey(f)) && <span className="pill pill-info ev-new" title={`${L('قبله ونقله', 'Accepted and transferred by')} ${uname(r.fromFocal.get(scanFileKey(f))!.by)} · ${fmtDate(r.fromFocal.get(scanFileKey(f))!.at, lang)}`}>{L('من المنسقين', 'From focal points')}</span>}{r.late.has(scanFileKey(f)) && <span className="pill pill-warn ev-new" title={`${L('رُصد أول مرة', 'First seen')} ${fmtDate(seen!.get(scanFileKey(f)), lang)} · ${L('اعتُمد الكود', 'code approved')} ${fmtDate(r.approvedAt, lang)}`}>{L('بعد الاعتماد', 'After approval')}</span>}{sub && <span className="ev-dir" dir="auto"> · {sub}</span>}</span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li> })}</ol>}</td>
+                    return <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} />{fresh.has(scanFileKey(f)) && <span className="pill pill-ok ev-new">{L('جديد', 'New')}</span>}{r.iv?.taken.has(f) && <span className="pill pill-ok ev-new" title={`${uname(r.iv.taken.get(f)!.by)} · ${fmtDate(r.iv.taken.get(f)!.at, lang)} → ${r.iv.taken.get(f)!.to} / ${r.iv.taken.get(f)!.savedAs}`}>{L('نُقل', 'Transferred')}</span>}{r.iv?.declined.has(f) && <span className="pill pill-bad ev-new" title={`${uname(r.iv.declined.get(f)!.by)} · ${fmtDate(r.iv.declined.get(f)!.at, lang)} · ${r.iv.declined.get(f)!.reason || ''}`}>{L('لم يُقبل', 'Not accepted')}</span>}{r.fromFocal?.has(scanFileKey(f)) && <span className="pill pill-info ev-new" title={`${L('قبله ونقله', 'Accepted and transferred by')} ${uname(r.fromFocal.get(scanFileKey(f))!.by)} · ${fmtDate(r.fromFocal.get(scanFileKey(f))!.at, lang)}`}>{L('من المنسقين', 'From focal points')}</span>}{r.late.has(scanFileKey(f)) && <span className="pill pill-warn ev-new" title={`${L('رُصد أول مرة', 'First seen')} ${fmtDate(seen!.get(scanFileKey(f)), lang)} · ${L('اعتُمد الكود', 'code approved')} ${fmtDate(r.approvedAt, lang)}`}>{L('بعد الاعتماد', 'After approval')}</span>}{sub && <span className="ev-dir" dir="auto"> · {sub}</span>}</span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li> })}</ol>}</td>
                 {isFocal && <td className="ev-intake">{!r.iv || r.iv.state === 'none' ? <span className="text-muted">—</span> : <>
-                  <span className={`pill pill-${IN[r.iv.state][0]}`}>{IN[r.iv.state][1]}{r.iv.state !== 'done' && <span className="num"> · {r.iv.waiting.length}</span>}</span>
+                  <span className={`pill pill-${IN[r.iv.state][0]}`}>{IN[r.iv.state][1]}{(r.iv.state === 'waiting' || r.iv.state === 'more') && <span className="num"> · {r.iv.waiting.length}</span>}{r.iv.state === 'declined' && <span className="num"> · {r.iv.declined.size}</span>}</span>
+                  {r.iv.state !== 'declined' && r.iv.declined.size > 0 && <span className="pill pill-bad">{L('لم تُقبل', 'Not accepted')}<span className="num"> · {r.iv.declined.size}</span></span>}
                   {r.iv.waiting.length > 0 && !r.can && canAccept && <span className="ev-intake-by" title={L('يقبل ملفات الكود المقيّم المُسند إليه الكود', 'A code\'s files are accepted by the evaluator the code is assigned to')}>{L('يقبلها', 'To be accepted by')}: {r.owner ? uname(r.owner) : t('unassigned')}</span>}
-                  {r.iv.waiting.length > 0 && r.can && <button className="btn btn-primary btn-sm" disabled={!!moving || !!busy} onClick={() => { void accept([r.c.id]) }} title={L('ينسخ الملفات المنتظرة إلى مجلد هذا الكود في مجلد أدلة الفريق', 'Copies the waiting files into this code\'s folder in the team evidence folder')}><Icon name="download" />{L('قبول ونقل', 'Accept and transfer')}</button>}
+                  {r.iv.waiting.length > 0 && r.can && <button className="btn btn-primary btn-sm" disabled={!!moving || !!busy} onClick={() => openReview(r.c.id)} title={L('افتح الملفات وتحقق منها، ثم اقبل ما يصلح دليلًا: يُنسخ إلى مجلد الكود في مجلد أدلة الفريق ويُضاف دليلًا على الكود', 'Open the files and check them, then accept what works as evidence: it is copied into the code\'s folder in the team evidence folder and added to the code as evidence')}><Icon name="eye" />{L('مراجعة وقبول', 'Review and accept')}</button>}
+                  {r.iv.waiting.length === 0 && r.iv.declined.size > 0 && r.can && <button className="btn btn-sm" disabled={!!moving || !!busy} onClick={() => openReview(r.c.id)}><Icon name="eye" />{L('إعادة النظر', 'Reconsider')}</button>}
                   {r.iv.last && <span className="ev-intake-by">{uname(r.iv.last.by)} · {fmtDate(r.iv.last.at, lang)}</span>}</>}</td>}</tr>)}</tbody></table>
               {shown.length > limit && <div className="p-3 text-center"><button className="btn btn-sm" onClick={() => setLimit(limit + PAGE)}>{L('عرض المزيد', 'Show more')} ({shown.length - limit})</button></div>}</div>}
         </div>
@@ -345,6 +379,17 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
           <p className="card-hint mb-3">{L('ملفات ليست داخل مجلد يحمل رقم كود، فلا تُحسب لأي كود. انقلها إلى مجلد الكود الصحيح.', 'Files that are not inside a folder carrying a code number, so they count for no code. Move them into the right code folder.')}</p>
           <ol className="ev-names">{loose.slice(0, 200).map(f => <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} /><span className="ev-dir" dir="auto"> · {f.dir || '/'}</span></span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li>)}</ol></section>}
       </>}
+      <Modal open={!!revRow} onClose={() => { if (!moving) setRev(null) }} title={<>{L('مراجعة أدلة المنسق', 'Review the focal point\'s evidence')} · <bdi className="num">{rev}</bdi></>}
+        footer={<><span className="text-sm text-muted me-auto">{moving ? <>{L('جارٍ النسخ', 'Copying')} <bdi className="num">{moving.done} / {moving.total}</bdi></> : <>{L('مقبول', 'Accepted')} <b className="num">{revOk}</b> · {L('غير مقبول', 'Not accepted')} <b className="num">{revNo}</b></>}</span>
+          <button className="btn" disabled={!!moving} onClick={() => setRev(null)}>{t('cancel')}</button>
+          <button className="btn btn-primary" disabled={!!moving || revMissing || !revChanged} onClick={() => { void confirmReview() }}><Icon name="check" />{revOk ? <>{L('قبول ونقل', 'Accept and transfer')} (<span className="num">{revOk}</span>)</> : L('حفظ القرار', 'Save the decision')}</button></>}>
+        <p className="text-sm text-muted m-0 mb-3">{L('افتح كل ملف وتحقق منه، ثم حدّد قرارك. الملف المقبول يُنسخ إلى مجلد الكود في مجلد أدلة الفريق ويُضاف دليلًا على متطلبات الكود. الملف غير المقبول لا يُنسخ ويُسجَّل سببه. لا يتغيّر شيء في مجلد المنسقين.', 'Open each file and check it, then mark your decision. An accepted file is copied into the code\'s folder in the team evidence folder and added as evidence on the code\'s requirements. A file that is not accepted is not copied, and its reason is recorded. Nothing changes in the focal points\' folder.')}</p>
+        <ol className="ev-review">{revSel.map(({ f, k, c, was }) => <li key={k}>
+          <div className="ev-review-f"><KindTag f={f} /><span className="min-w-0"><span className="ev-name" dir="auto">{f.name}</span>{openedF.has(k) && <span className="pill pill-ok ev-new">{L('فُتح', 'Opened')}</span>}{was && <span className="pill pill-bad ev-new" title={`${uname(was.by)} · ${fmtDate(was.at, lang)}`}>{L('لم يُقبل سابقًا', 'Not accepted earlier')}</span>}<span className="ev-review-m"><bdi dir="ltr" className="num">{fmtSize(f.size)}</bdi> · <span className="num">{day(f.modified)}</span>{revRow && f.dir !== revRow.folder && f.dir.startsWith(revRow.folder + ' / ') && <> · <bdi dir="auto">{f.dir.slice(revRow.folder.length + 3)}</bdi></>}</span></span>
+            <button type="button" className="btn btn-sm" disabled={!!moving} onClick={() => { void openForReview(f) }}><Icon name="eye" />{L('فتح', 'Open')}</button>
+            <div className="seg" role="group" aria-label={f.name}><button type="button" aria-pressed={c.ok} disabled={!!moving} onClick={() => setPickd(p => ({ ...p, [k]: { ok: true, reason: c.reason } }))}>{L('مقبول', 'Accept')}</button><button type="button" aria-pressed={!c.ok} disabled={!!moving} onClick={() => setPickd(p => ({ ...p, [k]: { ok: false, reason: c.reason } }))}>{L('غير مقبول', 'Not accepted')}</button></div></div>
+          {!c.ok && <input className="input mt-2" dir="auto" maxLength={300} disabled={!!moving} aria-invalid={!c.reason.trim()} aria-label={L('سبب عدم القبول', 'Reason it is not accepted')} placeholder={L('سبب عدم القبول (مطلوب)، مثال: الوثيقة غير معتمدة، أو لا تخص هذا الكود', 'Reason it is not accepted (required), e.g. the document is not approved, or it is not about this code')} value={c.reason} onChange={e => setPickd(p => ({ ...p, [k]: { ok: false, reason: e.target.value } }))} />}</li>)}</ol>
+      </Modal>
     </div>
   )
 }

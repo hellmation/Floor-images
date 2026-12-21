@@ -61,7 +61,7 @@ export function AuditLog({ entries, compact }: { entries: AuditEntry[]; compact?
           <time className="aud-at num" dateTime={e.at}>{when(e.at)}</time>
           {e.page && !compact && <span className="aud-page">{L('من صفحة', 'from')} {(PAGE[e.page.split('/')[0]] || [e.page, e.page])[i]}</span>}
         </div>
-        {e.action === 'evidence-intake' && <div className="aud-span">{L('من مجلد', 'From folder')} <bdi dir="auto"><b>{e.target}</b></bdi> {L('إلى مجلد', 'to folder')} <bdi dir="auto"><b>{e.detail}</b></bdi></div>}
+        {e.action === 'evidence-intake' && <div className="aud-span">{L('من مجلد', 'From folder')} <bdi dir="auto"><b>{e.target}</b></bdi> {e.detail && <>{L('إلى مجلد', 'to folder')} <bdi dir="auto"><b>{e.detail}</b></bdi></>}</div>}
         {e.action === 'evidence-folder' && <div className="aud-span">{e.detail ? <>{L('حدث التغيير بين القراءة السابقة', 'The change happened between the previous reading')} <b className="num">{when(e.detail)}</b> {L('وهذه القراءة', 'and this reading')} <b className="num">{when(e.at)}</b></> : null}{!compact && e.target ? <> · <bdi dir="auto">{e.target}</bdi></> : null}</div>}
         {ch.length > 0 ? <ul className="aud-changes">{list.map((c, m) => <Change key={m} c={c} />)}</ul>
           : <div className="aud-legacy"><span className="code-id">{e.target || '—'}</span> <span>{L('سجل قديم: لم تكن التفاصيل (من / إلى) تُسجَّل وقتها.', 'Older entry: the details (from / to) were not recorded at the time.')}</span></div>}

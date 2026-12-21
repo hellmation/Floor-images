@@ -232,7 +232,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setIntake(v => ({ intake: merged, focal: v?.focal || null }))
     const facts = (f: IntakeFile) => { const d = new Date(f.modified); const p = (n: number) => String(n).padStart(2, '0'); const b = f.size
       return `${b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B'} · ${f.modified ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` : '—'}` }
-    const changes = Object.entries(add).flatMap(([code, list]) => list.map(f => ({ f: f.already ? 'intake.same' : 'intake.copy', on: 'c:' + code, from: `${f.name}  [${facts(f)}]`, to: `${f.to} / ${f.savedAs}` })))
+    const changes = Object.entries(add).flatMap(([code, list]) => list.map(f => ({ f: f.declined ? 'intake.decline' : f.already ? 'intake.same' : 'intake.copy', on: 'c:' + code, from: `${f.name}  [${facts(f)}]`, to: f.declined ? (f.reason || '') : `${f.to} / ${f.savedAs}` })))
     if (changes.length) await audit([{ at, by: userId || '?', action: 'evidence-intake', target: from, detail: to, page: where(), changes: changes.length > 400 ? [...changes.slice(0, 400), { f: 'folder.more', to: String(changes.length - 400) }] : changes }])
   }, [adapter, audit, userId, enqueue])
 

@@ -201,7 +201,11 @@ const scanHandles = new Map<string, Map<string, FileSystemFileHandle>>()   // sc
 export const scanFileKey = (f: { dir: string; name: string }) => f.dir + '/' + f.name
 export async function openScannedFile(f: { dir: string; name: string }, root: string): Promise<boolean> {
   const h = scanHandles.get(root)?.get(scanFileKey(f)); if (!h) return false
-  const file = await h.getFile(); const url = URL.createObjectURL(file); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); return true
+  const file = await h.getFile(); const url = URL.createObjectURL(file)
+  /* what the browser can show (PDF, pictures, text, video, sound) opens in a new tab; anything else (Word, Excel, PowerPoint, zip…) is saved under its own name, so it opens in its own program */
+  if (/^(application\/pdf|image\/|text\/|video\/|audio\/)/.test(file.type)) window.open(url, '_blank', 'noopener')
+  else { const a = document.createElement('a'); a.href = url; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove() }
+  setTimeout(() => URL.revokeObjectURL(url), 60000); return true
 }
 /** The file itself, read from the folder it was scanned in (this tab only). */
 export async function scannedFile(f: { dir: string; name: string }, root: string): Promise<File | null> { const h = scanHandles.get(root)?.get(scanFileKey(f)); if (!h) return null; return await h.getFile() }
