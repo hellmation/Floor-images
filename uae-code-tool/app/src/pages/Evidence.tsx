@@ -3,7 +3,8 @@ import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
 import { DeptFolders } from '../components/DeptFolders'
 import { useViewState } from '../store/viewState'
-import { master, departmentOf, deptName, sortIds, effective, codeById, pillarById, now, assigneeOf, uid } from '../store/scoring'
+import { master, departmentOf, deptName, sortIds, effective, codeById, pillarById, now, assigneeOf, uid, partnersOf, partnerName } from '../store/scoring'
+import { Partners } from '../components/Partners'
 import { normaliseUrl } from './CodeView'
 import type { ItemAnswer, ReviewsFile } from '../types'
 import { intakeOf, intakeFolderPath, intakeSig, type IntakeFile } from '../store/intake'
@@ -255,9 +256,9 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
 
   const exportCsv = () => {
     const esc = (v: string | number) => { const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
-    const head = [L('الكود', 'Code'), L('المحور', 'Pillar'), L('الإدارة المسؤولة', 'Responsible department'), L('حالة المجلد', 'Folder state'), L('عدد الملفات', 'Files'), L('اسم الملف', 'File name'), L('النوع', 'Type'), L('الحجم', 'Size'), L('آخر تعديل', 'Last modified'), L('المجلد', 'Folder'), ...(isFocal ? [L('قرار المراجعة', 'Review decision'), L('من', 'By'), L('نُسخ إلى / سبب عدم القبول', 'Copied to / reason not accepted')] : [])]
-    const dec = (r: typeof shown[number], f: ScanFile) => { if (!isFocal) return []; const a = r.iv?.taken.get(f), d = r.iv?.declined.get(f); return a ? [L('مقبول ومنقول', 'Accepted and transferred'), uname(a.by), `${a.to} / ${a.savedAs}`] : d ? [L('غير مقبول', 'Not accepted'), uname(d.by), d.reason || ''] : [L('بانتظار المراجعة', 'Waiting for review'), '', ''] }
-    const pad = isFocal ? ['', '', ''] : []
+    const head = [L('الكود', 'Code'), L('المحور', 'Pillar'), L('الإدارة المسؤولة', 'Responsible department'), L('حالة المجلد', 'Folder state'), L('عدد الملفات', 'Files'), L('اسم الملف', 'File name'), L('النوع', 'Type'), L('الحجم', 'Size'), L('آخر تعديل', 'Last modified'), L('المجلد', 'Folder'), ...(isFocal ? [L('قرار المراجعة', 'Review decision'), L('من', 'By'), L('نُسخ إلى / سبب عدم القبول', 'Copied to / reason not accepted'), L('شركاء الإدارة', 'Department partners')] : [])]
+    const dec = (r: typeof shown[number], f: ScanFile) => { if (!isFocal) return []; const a = r.iv?.taken.get(f), d = r.iv?.declined.get(f); const who = partnersOf(cfg, r.dept).map(x => partnerName(x, lang) + (x.email ? ` <${x.email}>` : '')).join('; '); return a ? [L('مقبول ومنقول', 'Accepted and transferred'), uname(a.by), `${a.to} / ${a.savedAs}`, who] : d ? [L('غير مقبول', 'Not accepted'), uname(d.by), d.reason || '', who] : [L('بانتظار المراجعة', 'Waiting for review'), '', '', who] }
+    const pad = isFocal ? ['', '', '', ''] : []
     const lines: string[] = []
     for (const r of shown) { const base = [r.c.id, r.c.pillar, depName(r.dept || '_none'), FLAG[r.flag][1], r.files.length]
       if (!r.files.length) lines.push([...base, '', '', '', '', r.folder, ...pad].map(esc).join(','))
@@ -348,7 +349,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
             <div className="card overflow-x-auto"><table className="tbl ev-tbl ev-list"><thead><tr><th>{t('code')}</th><th className="ev-wide">{t('department')}</th><th>{L('المجلد', 'Folder')}</th><th className="text-center">{L('العدد', 'Count')}</th><th className="ev-names-col">{L('أسماء الملفات في مجلد الكود', 'Names of the files in the code folder')}</th>{isFocal && <th>{L('الاستلام', 'Intake')}</th>}</tr></thead>
               <tbody>{shown.slice(0, limit).map(r => <tr key={r.c.id} className={`ev-r-${r.flag}`}>
                 <td className="ev-code"><a className="code-id no-underline" href={'#/code/' + r.c.id}>{r.c.id}</a><span className="ev-clip" title={pickDesc(lang, r.c)}>{pickDesc(lang, r.c)}</span></td>
-                <td className="text-sm ev-wide">{deptName(cfg, r.dept, lang) || '—'}</td>
+                <td className="text-sm ev-wide">{deptName(cfg, r.dept, lang) || '—'}{isFocal && <Partners deptId={r.dept} mode="line" />}</td>
                 <td><span className={`pill pill-${FLAG[r.flag][0]}`} title={FLAG[r.flag][2]}>{FLAG[r.flag][1]}</span>{r.approvedEmpty && <span className="pill pill-bad ms-1" title={`${L('اعتُمد الكود في', 'The code was approved on')} ${day(new Date(r.approvedAt).getTime())}`}>{L('معتمد بلا ملفات', 'Approved, no files')}</span>}{r.folder && <div className="ev-dir mt-1 ev-wide" dir="auto">{r.folder}</div>}</td>
                 <td className="num text-center font-bold">{r.files.length || <span className="text-muted font-normal">0</span>}</td>
                 <td>{r.files.length === 0 ? <span className="text-muted text-sm">{r.flag === 'empty' ? L('لا توجد ملفات في المجلد', 'No files in the folder') : L('لا يوجد مجلد لهذا الكود', 'This code has no folder')}</span> :
@@ -384,6 +385,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
           <button className="btn" disabled={!!moving} onClick={() => setRev(null)}>{t('cancel')}</button>
           <button className="btn btn-primary" disabled={!!moving || revMissing || !revChanged} onClick={() => { void confirmReview() }}><Icon name="check" />{revOk ? <>{L('قبول ونقل', 'Accept and transfer')} (<span className="num">{revOk}</span>)</> : L('حفظ القرار', 'Save the decision')}</button></>}>
         <p className="text-sm text-muted m-0 mb-3">{L('افتح كل ملف وتحقق منه، ثم حدّد قرارك. الملف المقبول يُنسخ إلى مجلد الكود في مجلد أدلة الفريق ويُضاف دليلًا على متطلبات الكود. الملف غير المقبول لا يُنسخ ويُسجَّل سببه. لا يتغيّر شيء في مجلد المنسقين.', 'Open each file and check it, then mark your decision. An accepted file is copied into the code\'s folder in the team evidence folder and added as evidence on the code\'s requirements. A file that is not accepted is not copied, and its reason is recorded. Nothing changes in the focal points\' folder.')}</p>
+        {revRow && <div className="ev-review-by"><div className="label !m-0">{L('قدّم هذه الأدلة', 'This evidence was provided by')}: <b>{deptName(cfg, revRow.dept, lang) || L('إدارة غير محددة', 'no department set')}</b></div><Partners deptId={revRow.dept} empty /></div>}
         <ol className="ev-review">{revSel.map(({ f, k, c, was }) => <li key={k}>
           <div className="ev-review-f"><KindTag f={f} /><span className="min-w-0"><span className="ev-name" dir="auto">{f.name}</span>{openedF.has(k) && <span className="pill pill-ok ev-new">{L('فُتح', 'Opened')}</span>}{was && <span className="pill pill-bad ev-new" title={`${uname(was.by)} · ${fmtDate(was.at, lang)}`}>{L('لم يُقبل سابقًا', 'Not accepted earlier')}</span>}<span className="ev-review-m"><bdi dir="ltr" className="num">{fmtSize(f.size)}</bdi> · <span className="num">{day(f.modified)}</span>{revRow && f.dir !== revRow.folder && f.dir.startsWith(revRow.folder + ' / ') && <> · <bdi dir="auto">{f.dir.slice(revRow.folder.length + 3)}</bdi></>}</span></span>
             <button type="button" className="btn btn-sm" disabled={!!moving} onClick={() => { void openForReview(f) }}><Icon name="eye" />{L('فتح', 'Open')}</button>

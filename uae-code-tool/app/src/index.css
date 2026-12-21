@@ -458,6 +458,11 @@ table.ev-list td { vertical-align: top; } .ev-code { min-width: 11rem; max-width
 .ev-names li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: .6rem; padding-bottom: .3rem; border-bottom: 1px dashed var(--line); } .ev-names li:last-child { border-bottom: 0; padding-bottom: 0; }
 .ev-meta { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .ev-names-col { width: 44%; }
+/* partners of a department: one short line in a table cell, or the full list */
+.partners-line { display: flex; align-items: center; gap: .3rem; margin-top: .25rem; font-size: .74rem; color: var(--muted); line-height: 1.35; }
+.partners-line .ico { width: 12px; height: 12px; flex: none; }
+.partners-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .84rem; } .partners-list li { overflow-wrap: anywhere; }
+.ev-review-by { display: grid; gap: .35rem; padding: .55rem .7rem; margin-bottom: .75rem; border-radius: var(--r-sm); background: var(--info-soft); }
 /* review of the focal point's files before accepting: one row per file with Open and the decision */
 .modal:has(.ev-review) { width: min(820px, calc(100% - 2rem)); top: 7vh; }
 .ev-review { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }

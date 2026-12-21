@@ -38,6 +38,7 @@ export function diffConfig(a: Config, b: Config): AuditChange[] {
   }
   if (!same(a.entity, b.entity)) { if (a.entity?.name_ar !== b.entity?.name_ar) out.push(ch('entity.name', undefined, a.entity?.name_ar, b.entity?.name_ar)); if (a.entity?.name_en !== b.entity?.name_en) out.push(ch('entity.name', undefined, a.entity?.name_en, b.entity?.name_en)) }
   list('dept', 'd:', a.departments, b.departments, x => x.name_ar, [['name_ar', 'name'], ['name_en', 'nameEn'], ['active', 'active', 'bool'], ['mergedInto', 'merged', 'dept']])
+  list('partner', 'n:', a.partners || [], b.partners || [], x => x.name_ar, [['name_ar', 'name'], ['name_en', 'nameEn'], ['deptId', 'dept', 'dept'], ['title', 'title'], ['email', 'email'], ['lead', 'lead', 'bool'], ['active', 'active', 'bool']])
   list('user', 'u:', a.users, b.users, x => x.name_ar, [['name_ar', 'name'], ['name_en', 'nameEn'], ['role', 'role', 'role'], ['active', 'active', 'bool'], ['email', 'email']])
   for (const y of b.users) { const x = a.users.find(q => q.id === y.id); if (!x) continue
     if (!same(x.pwd, y.pwd)) out.push(ch('user.password', 'u:' + y.id, x.pwd ? 'set' : null, y.pwd ? (x.pwd ? 'changed' : 'set') : null))   // never the value
@@ -120,6 +121,7 @@ const F: Record<string, [string, string]> = {
   'review.state': ['قرار المراجعة', 'Review decision'], 'review.reopen': ['إعادة فتح', 'Reopened'], 'review.comment': ['تعليق المراجع', 'Reviewer comment'], 'review.verified': ['التحقق من الأدلة', 'Evidence verified'],
   'clarify.reply': ['رد على التوضيح', 'Clarification reply'], 'evidence.rating': ['تقييم الدليل', 'Evidence verdict'], 'evidence.adminEdit': ['تعديل المدير للأدلة', 'Administrator evidence adjustment'],
   'dept.add': ['إضافة إدارة', 'Department added'], 'dept.remove': ['حذف إدارة', 'Department deleted'], 'dept.name': ['اسم الإدارة', 'Department name'], 'dept.nameEn': ['اسم الإدارة (إنجليزي)', 'Department name (English)'], 'dept.active': ['تفعيل الإدارة', 'Department active'], 'dept.merged': ['دمج الإدارة في', 'Department merged into'],
+  'partner.add': ['إضافة شريك', 'Partner added'], 'partner.remove': ['حذف شريك', 'Partner deleted'], 'partner.name': ['اسم الشريك', 'Partner name'], 'partner.nameEn': ['اسم الشريك (إنجليزي)', 'Partner name (English)'], 'partner.dept': ['إدارة الشريك', 'Partner\'s department'], 'partner.title': ['المسمى الوظيفي للشريك', 'Partner\'s job title'], 'partner.email': ['بريد الشريك', 'Partner\'s e-mail'], 'partner.lead': ['جهة الاتصال الرئيسية', 'Main contact'], 'partner.active': ['تفعيل الشريك', 'Partner active'],
   'user.add': ['إضافة مستخدم', 'User added'], 'user.remove': ['حذف مستخدم', 'User deleted'], 'user.name': ['اسم المستخدم', 'User name'], 'user.nameEn': ['اسم المستخدم (إنجليزي)', 'User name (English)'], 'user.role': ['دور المستخدم', 'User role'], 'user.active': ['تفعيل المستخدم', 'User active'], 'user.email': ['البريد', 'Email'], 'user.password': ['كلمة المرور', 'Password'], 'user.photo': ['الصورة', 'Photo'],
   'project.add': ['إضافة مشروع', 'Project added'], 'project.remove': ['حذف مشروع', 'Project deleted'], 'project.name': ['اسم المشروع', 'Project name'], 'project.nameEn': ['اسم المشروع (إنجليزي)', 'Project name (English)'], 'project.owner': ['مالك المشروع', 'Project owner'], 'project.active': ['تفعيل المشروع', 'Project active'],
   'cycle.add': ['إضافة دورة', 'Cycle added'], 'cycle.remove': ['حذف دورة', 'Cycle deleted'], 'cycle.name': ['اسم الدورة', 'Cycle name'], 'cycle.nameEn': ['اسم الدورة (إنجليزي)', 'Cycle name (English)'], 'cycle.start': ['بداية الدورة', 'Cycle start'], 'cycle.end': ['نهاية الدورة', 'Cycle end'], 'cycle.due': ['تاريخ الاستحقاق', 'Due date'], 'cycle.status': ['حالة الدورة', 'Cycle status'], 'cycle.prefill': ['ترحيل من دورة', 'Carried from cycle'],
@@ -158,6 +160,7 @@ export function auditSubject(c: AuditChange, lang: 'ar' | 'en', cfg: Config): { 
   const on = c.on || ''; if (on.startsWith('c:')) { const [code, req] = on.slice(2).split('#'); return { code, req } }
   const id = on.slice(2); const pickName = <T extends { id: string; name_ar: string; name_en?: string }>(xs: T[] | undefined) => { const x = (xs || []).find(y => y.id === id); return x ? (lang === 'ar' ? x.name_ar : x.name_en || x.name_ar) : '' }
   if (on.startsWith('u:')) return { text: pickName(cfg.users) || (c.f === 'user.add' ? '' : id) }; if (on.startsWith('p:')) return { text: pickName(cfg.projects) || (c.f === 'project.add' ? '' : id) }
+  if (on.startsWith('n:')) return { text: pickName(cfg.partners) || (c.f === 'partner.add' ? '' : id) }
   if (on.startsWith('d:')) return { text: pickName(cfg.departments) || (c.f === 'dept.add' ? '' : id) }; if (on.startsWith('y:')) return { text: id }
   return {}
 }
@@ -165,7 +168,7 @@ export type AuditGroup = 'folder' | 'answers' | 'review' | 'distribution' | 'dep
 export const auditGroupOf = (e: AuditEntry): AuditGroup => { const f = e.changes?.[0]?.f || ''
   if (e.action === 'evidence-folder' || e.action === 'evidence-intake' || f.startsWith('folder.')) return 'folder'
   if (f.startsWith('answer.') || f.startsWith('req.') || f === 'code.deptConfirmed') return 'answers'; if (f.startsWith('review.') || f.startsWith('clarify.') || f.startsWith('evidence.')) return 'review'
-  if (f.startsWith('code.')) return 'distribution'; if (f.startsWith('dept.')) return 'departments'; if (f.startsWith('user.')) return 'users'; if (f.startsWith('project.')) return 'projects'
+  if (f.startsWith('code.')) return 'distribution'; if (f.startsWith('dept.') || f.startsWith('partner.')) return 'departments'; if (f.startsWith('user.')) return 'users'; if (f.startsWith('project.')) return 'projects'
   if (f.startsWith('cycle.') || f === 'currentCycle') return 'cycles'; if (f === 'setting' || f.startsWith('entity.')) return 'settings'
   return e.action === 'save' || e.action === 'submit' || e.action.startsWith('evidence-') ? 'answers' : e.action === 'review' ? 'review' : 'other' }
 export const AUDIT_GROUP: Record<AuditGroup, [string, string]> = { folder: ['مجلد الأدلة', 'Evidence folder'], answers: ['الإجابات', 'Answers'], review: ['المراجعة', 'Review'], distribution: ['توزيع الأكواد', 'Code distribution'], departments: ['الإدارات', 'Departments'], users: ['المستخدمون', 'Users'], projects: ['المشاريع', 'Projects'], cycles: ['الدورات', 'Cycles'], settings: ['الإعدادات', 'Settings'], other: ['أخرى', 'Other'] }

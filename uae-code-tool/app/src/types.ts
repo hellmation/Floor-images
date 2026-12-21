@@ -36,6 +36,8 @@ export interface Settings {
 }
 /** `mergedInto`: this unit is no longer reported on its own; anything still pointing at it resolves to the unit that replaced it. */
 export interface Department { id: string; name_ar: string; name_en: string; active: boolean; mergedInto?: string }
+/** A partner: someone in another department's own team who provides the evidence for that department's codes. Partners do not sign in to the tool; they are listed so evaluators know who provided the files and whom to ask. */
+export interface Partner { id: string; deptId: string; name_ar: string; name_en?: string; title?: string; email?: string; /** the department's main contact */ lead?: boolean; active: boolean }
 export interface Config {
   version: number
   /** Organisational units from the FTA structure decree; the responsible department per code (first = primary, rest = supporting). */
@@ -50,6 +52,8 @@ export interface Config {
   /** Cycle ids renamed by a migration (old -> new); load() moves any file still carrying the old key. */
   renamedCycles?: Record<string, string>
   entity: { name_ar: string; name_en: string }
+  /** partners from the other departments, per department (optional: older data has none) */
+  partners?: Partner[]
   users: User[]
   projects: Project[]
   mapping: Record<string, string[]>            // codeId -> projectIds

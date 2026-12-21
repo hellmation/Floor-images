@@ -3,7 +3,8 @@ import { originOfCode, originPage } from '../store/viewState'
 import { useApp } from '../store/state'
 import { AuditLog } from '../components/AuditLog'
 import { auditCodes } from '../store/auditDiff'
-import { codeById, subById, pillarById, assigneeOf, effective, effectiveImpact, master, sortIds, uid, now, departmentOf, resolveDept, supportDepartments, deptName, evPartsPending, evPartsAnswered, criteriaOf, needsEvidence } from '../store/scoring'
+import { codeById, subById, pillarById, assigneeOf, effective, effectiveImpact, master, sortIds, uid, now, departmentOf, resolveDept, supportDepartments, deptName, evPartsPending, evPartsAnswered, criteriaOf, needsEvidence, partnersOf } from '../store/scoring'
+import { Partners } from '../components/Partners'
 import { pick, pickDesc, pickText } from '../i18n'
 import { ImpactPill, Pill, StatePill, StatusPill, Modal, Empty, useToast, fmtDate, errMsg, fmtDay, Req, Opt } from '../components/ui'
 import { Icon } from '../components/icons'
@@ -254,6 +255,7 @@ export default function CodeView({ id }: { id: string }) {
             <div className="text-sm"><div className="label">{t('department')}</div>
               {canSetDept ? <select className="select !py-1 text-sm" aria-label={t('department')} value={codeDept || ''} onChange={e => setDept(e.target.value)}>{depts.map(d => <option key={d.id} value={d.id}>{lang === 'ar' ? d.name_ar : d.name_en}</option>)}</select> : <div className="font-semibold">{deptName(cfg, codeDept, lang) || '—'}</div>}
               {deptLocked && <div className="text-xs text-muted mt-1 flex items-center gap-1"><Icon name="shield" style={{ width: 12, height: 12 }} />{t('deptLockedHint')}</div>}
+              {partnersOf(cfg, codeDept).length > 0 && <div className="mt-2"><div className="label">{lang === 'ar' ? 'شركاء الأدلة في الإدارة' : 'The department\'s evidence partners'}</div><Partners deptId={codeDept} /></div>}
               {supports.length > 0 && <div className="text-xs text-muted mt-1">{t('supportDepts')}: {supports.map(id => deptName(cfg, id, lang)).filter(Boolean).join(' · ')}</div>}
               {cfg.deptConfirm?.[code.id] && <div className="text-xs text-warn-ink bg-warn-soft rounded px-2 py-1 mt-1 flex items-center gap-1"><Icon name="alert" style={{ width: 13, height: 13 }} />{t('deptNeedsConfirm')}</div>}
               {cfg.deptConfirm?.[code.id] && canEdit && <label className="text-sm flex items-center gap-2 mt-1 cursor-pointer"><input type="checkbox" checked={deptConfirmed} onChange={e => { setDeptConfirmed(e.target.checked); setDirty(true) }} />{t('confirmDept')}<Req /></label>}

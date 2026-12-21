@@ -186,6 +186,9 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
   table(['المشاريع', 'Projects'], 'Projects', [CY, { h: ['معرّف المشروع', 'Project ID'], w: 9 }, { h: ['المشروع', 'Project'], w: 40 }, { h: ['المالك', 'Owner'], w: 20 }, { h: ['نشط', 'Active'], w: 7 }, { h: ['محاور فرعية مغطاة', 'Sub-pillars covered'], w: 24 }, ...aggCols],
     cfg.projects.map(p => { const list = master.codes.filter(c => (cfg.mapping[c.id] || []).includes(p.id)); return [cycleId, p.id, nm(p), uname(p.ownerId), YN(p.active), [...new Set(list.map(c => c.sub))].sort(sortIds).join(', '), ...agg(list)] }))
 
+  /* ---------- 7a. Evidence partners: who provides each department's evidence ---------- */
+  table(['شركاء الأدلة', 'Evidence partners'], 'Partners', [{ h: ['معرّف الإدارة', 'Department ID'], w: 10 }, { h: ['الإدارة', 'Department'], w: 40 }, { h: ['الاسم', 'Name'], w: 28 }, { h: ['الاسم (إنجليزي)', 'Name (English)'], w: 28 }, { h: ['المسمى الوظيفي', 'Job title'], w: 26 }, { h: ['البريد الإلكتروني', 'E-mail'], w: 30 }, { h: ['جهة الاتصال الرئيسية', 'Main contact'], w: 10 }, { h: ['نشط', 'Active'], w: 7 }],
+    (cfg.partners || []).map(p => { const d = (cfg.departments || []).find(x => x.id === p.deptId); return [p.deptId, d ? nm(d) : '', p.name_ar, p.name_en || '', p.title || '', p.email || '', YN(!!p.lead), YN(p.active)] }))
   /* ---------- 7b. Departments ---------- */
   table(['حسب الإدارة', 'Departments'], 'Departments', [CY, { h: ['معرّف الإدارة', 'Department ID'], w: 10 }, { h: ['الإدارة', 'Department'], w: 40 }, { h: ['نشطة', 'Active'], w: 7 }, { h: ['أكواد مساندة', 'Supporting on codes'], w: 9 }, ...aggCols],
     (cfg.departments || []).map(d => { const list = facts.filter(f => f.dept === d.id).map(f => f.c); return [cycleId, d.id, nm(d), YN(d.active), facts.filter(f => f.supports.includes(d.id)).length, ...agg(list)] }).filter(r => Number(r[5]) > 0 || Number(r[4]) > 0))
