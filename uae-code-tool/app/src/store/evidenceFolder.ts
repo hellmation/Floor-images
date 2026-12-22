@@ -122,15 +122,20 @@ export async function copyIntoCodeFolder(rootDir: Dir, pillar: { id: string; nam
     let d = codeDir; const path = [...segments]
     for (const seg of it.sub) { const n = safeName(seg) || '_'; d = await d.getDirectoryHandle(n, { create: true }); path.push(n) }
     const base = safeFile(it.file.name); const dot = base.lastIndexOf('.'); const stem = dot > 0 ? base.slice(0, dot) : base, ext = dot > 0 ? base.slice(dot) : ''
-    let name = base, already = false
-    for (let i = 2; i < 200; i++) { const size = await sizeOf(d, name); if (size === null) break; if (size === it.file.size) { already = true; break } name = `${stem} (${i})${ext}` }
+    let name = base, already = false, free = false
+    for (let i = 2; i < 200; i++) { const size = await sizeOf(d, name); if (size === null) { free = true; break } if (size === it.file.size) { already = true; break } name = `${stem} (${i})${ext}` }
+    if (!already && !free) throw new Error('no free file name')   // never write over a name that was not confirmed free
     if (!already) { const fh = await d.getFileHandle(name, { create: true })
       try { const w = await fh.createWritable(); await w.write(it.file); await w.close() } catch (e) { try { await d.removeEntry(name) } catch { /* nothing usable was left */ } throw e } }
     out.push({ savedAs: name, to: path.join(' / '), already })
   }
   return { segments, createdCode, files: out }
 }
-async function sizeOf(d: Dir, name: string): Promise<number | null> { try { return (await (await d.getFileHandle(name)).getFile()).size } catch { return null } }
+/** Size of the file with this name, null when no such file exists, -1 when the name is taken by a folder. Any other error is passed on:
+ *  a file that could not be read is not the same as a file that is not there, and must never be written over. */
+async function sizeOf(d: Dir, name: string): Promise<number | null> { let h: FileSystemFileHandle
+  try { h = await d.getFileHandle(name) } catch (e) { const n = (e as DOMException)?.name; if (n === 'NotFoundError') return null; if (n === 'TypeMismatchError') return -1; throw e }
+  return (await h.getFile()).size }
 const safeFile = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'file'
 async function exists(d: Dir, name: string) { try { await d.getFileHandle(name); return true } catch { return false } }
 
@@ -192,7 +197,7 @@ for (const [k, exts] of Object.entries({ pdf: 'pdf', word: 'doc docx docm dotx r
   mail: 'msg eml', media: 'mp4 mov avi mkv wmv webm mp3 wav m4a', zip: 'zip rar 7z gz tar', text: 'txt md json xml html htm log', link: 'url lnk webloc' } as Record<FileKind, string>)) for (const e of exts.split(' ')) KIND[e] = k as FileKind
 export const kindOf = (ext: string): FileKind => KIND[ext.toLowerCase()] || 'other'
 export interface ScanFile { name: string; ext: string; kind: FileKind; size: number; modified: number; /** folder of the file, relative to the scanned root */ dir: string; codeId: string | null; pillarId: string | null }
-export interface ScanResult { root: string; at: string; ms: number; files: ScanFile[]; /** code id -> its folder (relative path), also when the folder is empty */ codeFolders: Record<string, string>; folders: number; truncated: boolean; errors: number }
+export interface ScanResult { root: string; at: string; ms: number; files: ScanFile[]; /** code id -> its folder (relative path), also when the folder is empty */ codeFolders: Record<string, string>; folders: number; truncated: boolean; errors: number; /** the reading did not cover the whole folder: stopped, cut at the file limit, or a sub-folder could not be read */ partial?: boolean }
 const CODE_AT_START = /^\s*(?:(?:الكود|كود|Code)\s*[-_#]?\s*)?(\d+\.\d+\.\d+[a-z]?)(?!\d|\.\d)/i
 const SKIP_FILE = /^(?:\.|~\$|Thumbs\.db$|desktop\.ini$|_فحص ربط الأداة)/i
 const MAX_FILES = 25000, MAX_DEPTH = 9
@@ -215,13 +220,13 @@ export const canOpenScanned = (f: { dir: string; name: string }, root: string) =
  *  code folders directly in the root); a loose file whose own name starts with a code number is filed under that code. */
 export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: string[], onProgress?: (files: number, folder: string) => void, stop?: { now: boolean }): Promise<ScanResult> {
   const t0 = Date.now(); const known = new Map(codeIds.map(id => [id.toLowerCase(), id])); const res: ScanResult = { root: rootDir.name, at: new Date().toISOString(), ms: 0, files: [], codeFolders: {}, folders: 0, truncated: false, errors: 0 }
-  const handles = new Map<string, FileSystemFileHandle>(); scanHandles.set(rootDir.name, handles)
+  const handles = new Map<string, FileSystemFileHandle>(); let unread = 0
   const codeOf = (name: string) => { const m = CODE_AT_START.exec(latin(name)); return m ? known.get(m[1].toLowerCase()) || null : null }
   const walk = async (d: Dir, path: string[], codeId: string | null, pillarId: string | null, depth: number): Promise<void> => {
     if (stop?.now || res.truncated) return
     const subs: [string, Dir][] = []; const files: [string, FileSystemFileHandle][] = []
     try { for await (const [name, h] of d as unknown as AsyncIterable<[string, FileSystemHandle]>) { if (h.kind === 'directory') subs.push([name, h as Dir]); else if (!SKIP_FILE.test(name)) files.push([name, h as FileSystemFileHandle]) } }
-    catch (e) { if (depth === 0) throw e; res.errors++; return }   // an unreadable root is a failed scan, never an empty inventory
+    catch (e) { if (depth === 0) throw e; res.errors++; unread++; return }   // an unreadable root is a failed scan, never an empty inventory
     res.folders++; const dir = path.join(' / '); onProgress?.(res.files.length, dir)
     for (let i = 0; i < files.length; i += 12) {
       await Promise.all(files.slice(i, i + 12).map(async ([name, h]) => {
@@ -244,6 +249,9 @@ export async function scanEvidence(rootDir: Dir, codeIds: string[], pillarIds: s
     }
   }
   await walk(rootDir, [], null, null, 0)
+  if (stop?.now || res.truncated || unread) res.partial = true
+  /* the files of the reading in use stay openable until this one ends; an unfinished reading adds to them, it does not replace them */
+  const before = scanHandles.get(rootDir.name); scanHandles.set(rootDir.name, res.partial && before ? new Map([...before, ...handles]) : handles)
   res.ms = Date.now() - t0; return res
 }
 /** Whether a folder can be read right now without asking. */

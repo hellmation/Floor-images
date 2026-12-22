@@ -66,6 +66,8 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   /* a finished reading is shown at once, then compared with the shared previous reading: what appeared, disappeared or changed is written to the change log */
   const apply = (r: ScanResult, _prev: ScanResult | null, announce: boolean) => {
     M.scan = r; void rememberScan(r, scanKey); if (alive.current) setScan(r)
+    /* an unfinished reading is shown but never saved as the folder's shared record: the files it did not reach would be logged as removed */
+    if (r.partial) return
     void recordFolderScan(r, isFocal ? 'focal' : undefined).then(d => { if (!d) return
       M.seen = new Map(d.inv.files.filter(f => f.seen).map(f => [scanFileKey(f), f.seen as string])); if (!alive.current) return
       setSeen(M.seen); if (d.first) { setFresh(new Set()); return }
@@ -74,7 +76,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       if (n && announce) toast(`${L('تغيّر مجلد الأدلة', 'The evidence folder changed')}: ${[d.added.length && `+${d.added.length} ${L('ملف جديد', 'new')}`, d.removed.length && `−${d.removed.length} ${L('محذوف', 'removed')}`, d.modified.length && `${d.modified.length} ${L('معدّل', 'modified')}`].filter(Boolean).join(' · ')} — ${L('سُجّل في سجل التغييرات', 'recorded in the change log')}`, 'ok') })
   }
   const refresh = async () => {
-    if (scanning || document.hidden) return
+    if (scanning || moving || document.hidden) return   // never re-read the folder in the middle of a transfer
     let dir = M.dir
     if (dir && !(await canReadDir(dir))) { if (alive.current) setNeed(true); return }
     if (!dir) { const st = await S.state(); if (!alive.current) return
@@ -118,7 +120,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       scanning = true; setNeed(false); stop.current = { now: false }; setBusy({ n: 0, dir: '' }); let last = 0
       const r = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id), (n, d) => { const now = Date.now(); if (now - last > 120) { last = now; setBusy({ n, dir: d }) } }, stop.current)
       M.dir = dir; apply(r, M.scan, true); setAutoErr(false)
-      toast(`${L('تم الفحص', 'Scan complete')}: ${n0(r.files.length)} ${L('ملف في', 'files in')} ${n0(r.folders)} ${L('مجلد', 'folders')}`, 'ok')
+      toast(`${r.partial ? L('فحص غير مكتمل', 'Scan not complete') : L('تم الفحص', 'Scan complete')}: ${n0(r.files.length)} ${L('ملف في', 'files in')} ${n0(r.folders)} ${L('مجلد', 'folders')}`, r.partial ? 'bad' : 'ok')
     } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') } finally { scanning = false; setBusy(null) }
   }
 
@@ -184,7 +186,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     if (rv && edited.length) { try { await saveReviews(rv, `evidence-link ${edited.length}: ${edited.slice(0, 40).join(', ')}`) } catch (err) { console.error(err); out.linked -= edited.length; out.manual += edited.length } }
     return out
   }
-  type Choice = Map<string, { ok: boolean; reason: string }>
+  type Choice = Map<string, { ok: boolean; reason: string; /** the window showed this file as already not accepted */ sawNo?: boolean }>
   /* the files are read through this tab's last reading of the folder; when there is none (after a reload), the folder is read again first */
   const ensureReadable = async (need: (s: ScanResult) => ScanFile[]): Promise<ScanResult | null> => {
     let cur = scan!; if (!need(cur).some(f => !canOpenScanned(f, cur.root))) return cur
@@ -200,8 +202,11 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     try {
       const latest = (await loadIntake())?.intake.codes || taken || {}   // someone else may have taken the same files a moment ago
       const plan = (s: ScanResult) => codeIds.map(id => { const v = intakeOf(s.files.filter(f => f.codeId === id), latest[id]); const cand = choice ? [...v.waiting, ...v.declined.keys()] : v.waiting
-        return { id, files: cand.filter(f => !choice || choice.get(intakeSig(f))?.ok === true),
+        return { id, files: cand.filter(f => { if (!choice) return true; const c = choice.get(intakeSig(f)); return c?.ok === true && (!!c.sawNo || !v.declined.has(f)) }),
           no: choice ? cand.flatMap(f => { const c = choice.get(intakeSig(f)); const why = c && !c.ok ? c.reason.trim() : ''; return why && v.declined.get(f)?.reason !== why ? [{ f, reason: why }] : [] }) : [] } }).filter(x => x.files.length || x.no.length)
+      /* a colleague marked a file not accepted after this window was opened: nothing is saved, the reviewer looks again */
+      const clash = choice ? codeIds.reduce((n, id) => n + [...intakeOf(scan.files.filter(f => f.codeId === id), latest[id]).declined.keys()].filter(f => { const c = choice.get(intakeSig(f)); return !!c?.ok && !c.sawNo }).length, 0) : 0
+      if (clash) { toast(`${L('أثناء فتح النافذة سجّل زميل عدم قبول بعض هذه الملفات', 'While this window was open a colleague marked some of these files as not accepted')}: ${clash}. ${L('لم يُحفظ شيء. افتح المراجعة من جديد لترى السبب.', 'Nothing was saved. Open the review again to see the reason.')}`, 'bad'); setRev(null); return false }
       let cur = scan; let team = null as Awaited<ReturnType<typeof evidenceRootReady>>
       if (plan(cur).some(x => x.files.length)) {
         team = await evidenceRootReady()
@@ -215,6 +220,11 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       const todo = plan(cur); const total = todo.reduce((n, x) => n + x.files.length, 0); const refused = todo.reduce((n, x) => n + x.no.length, 0)
       if (!total && !refused) { toast(choice ? L('تغيّرت الملفات في المجلد بعد فتح نافذة المراجعة. راجعها كما تظهر الآن ثم أكّد.', 'The files changed in the folder after you opened the review window. Check them as they are listed now, then confirm.') : L('لا توجد ملفات بانتظار النقل', 'No files are waiting to be transferred'), choice ? 'bad' : 'ok'); return false }
       setMoving({ done: 0, total, code: '' }); const add: Record<string, IntakeFile[]> = {}; const folders = new Map<string, string>(); let links = { linked: 0, onStart: 0, manual: 0 }; const cache: DirCache = new Map(); let done = 0, copied = 0, already = 0, failed = 0
+      /* what was copied is recorded and linked as the transfer goes, so a closed tab or a lost connection leaves little unrecorded */
+      const FLUSH_AT = (window as unknown as { __intakeFlushAt?: number }).__intakeFlushAt || 25; let pending = 0, flushed = Date.now()
+      const flush = async () => { if (!Object.keys(add).length) return; const part = { ...add }; const fl = [...folders]
+        await recordIntake(part, cur.root, team?.name || ''); for (const k of Object.keys(part)) delete add[k]; folders.clear()
+        const l = await linkEvidence(fl.map(([id, folder]) => ({ id, folder })).filter(x => x.folder)); links = { linked: links.linked + l.linked, onStart: links.onStart + l.onStart, manual: links.manual + l.manual } }
       try {
         for (const x of todo) { const c = codeById.get(x.id)!; const pil = pillarById.get(c.pillar)!; const base = cur.codeFolders[x.id] || ''
           for (const { f, reason } of x.no) (add[x.id] ||= []).push({ name: f.name, dir: f.dir, size: f.size, modified: f.modified, savedAs: '', to: '', at: now(), by: user!.id, declined: true, reason })
@@ -224,8 +234,9 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
               const res = await copyIntoCodeFolder(team!, { id: pil.id, name: pil.name_ar }, c.sub, c.id, [{ file, sub }], cache); const r = res.files[0]; folders.set(x.id, res.segments.join(' / '))
               ;(add[x.id] ||= []).push({ name: f.name, dir: f.dir, size: file.size, modified: file.lastModified, savedAs: r.savedAs, to: r.to, folder: res.segments.join(' / '), at: now(), by: user!.id, ...(r.already ? { already: true } : {}) })
               if (r.already) already++; else copied++ } catch (e) { console.error(e); failed++ }
-            done++ } }
-      } finally { try { if (Object.keys(add).length) { await recordIntake(add, cur.root, team?.name || ''); links = await linkEvidence([...folders].map(([id, folder]) => ({ id, folder })).filter(x => x.folder)) } } finally { setMoving(null) } }
+            done++; pending++ }
+          if (pending >= FLUSH_AT || Date.now() - flushed > 60000) { await flush(); pending = 0; flushed = Date.now() } }
+      } finally { try { await flush() } finally { setMoving(null) } }
       if (total) toast(`${L('نُسخ إلى مجلد الفريق', 'Copied to the team folder')}: ${copied} ${L('ملف', 'files')}${already ? ` · ${already} ${L('موجود مسبقًا', 'already there')}` : ''}${failed ? ` · ${failed} ${L('تعذّر نسخه', 'failed')}` : ''}`, failed ? 'bad' : 'ok')
       if (refused) toast(`${L('سُجّل عدم القبول', 'Recorded as not accepted')}: ${refused} ${L('ملف', 'files')} · ${L('لم تُنسخ', 'not copied')}`, 'ok')
       if (links.linked + links.onStart + links.manual) toast([links.linked && `${L('أُضيف مجلد الكود كدليل على المتطلبات', 'The code folder was added as evidence on the requirements')}: ${links.linked} ${L('كود', 'codes')}`, links.onStart && `${links.onStart} ${L('كود لم يبدأ: يُضاف الدليل تلقائيًا عند فتحه للإجابة', 'codes not started: the evidence is filled in when the code is opened to answer')}`, links.manual && `${links.manual} ${L('كود يضيف مقيّمه الدليل بضغطة من صفحة الكود', 'codes whose evaluator adds the evidence with one click on the code page')}`].filter(Boolean).join(' · '), 'ok')
@@ -234,21 +245,21 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   }
   /* Review before accepting: the evaluator opens each file the focal point left for the code, then marks it accepted or not
      accepted (with a reason). Only then are the accepted files copied and added to the code as evidence. */
-  const [rev, setRev] = useState<string | null>(null); const [pickd, setPickd] = useState<Record<string, { ok: boolean; reason: string }>>({}); const [openedF, setOpenedF] = useState<Set<string>>(new Set())
+  const [rev, setRev] = useState<string | null>(null); const [seenNo, setSeenNo] = useState<Set<string>>(new Set()); const [pickd, setPickd] = useState<Record<string, { ok: boolean; reason: string }>>({}); const [openedF, setOpenedF] = useState<Set<string>>(new Set())
   const revRow = rev ? rows.find(r => r.c.id === rev) : undefined
   const revSel = revRow?.iv ? [...revRow.iv.waiting, ...revRow.iv.declined.keys()].map(f => ({ f, k: intakeSig(f), c: pickd[intakeSig(f)] || { ok: true, reason: '' }, was: revRow.iv!.declined.get(f) })) : []
   const revOk = revSel.filter(x => x.c.ok).length; const revNo = revSel.length - revOk; const revMissing = revSel.some(x => !x.c.ok && !x.c.reason.trim())
   const revChanged = revOk > 0 || revSel.some(x => !x.c.ok && x.was?.reason !== x.c.reason.trim())
   const openReview = (id: string) => { const r = rows.find(x => x.c.id === id); if (!r?.iv) return; const p: typeof pickd = {}
     for (const f of r.iv.waiting) p[intakeSig(f)] = { ok: true, reason: '' }; for (const [f, x] of r.iv.declined) p[intakeSig(f)] = { ok: false, reason: x.reason || '' }
-    setPickd(p); setOpenedF(new Set()); setRev(id) }
+    setPickd(p); setSeenNo(new Set([...r.iv.declined.keys()].map(intakeSig))); setOpenedF(new Set()); setRev(id) }
   const openForReview = async (f: ScanFile) => { try { const cur = await ensureReadable(() => [f]); if (!cur) return
       if (await openScannedFile(f, cur.root)) setOpenedF(o => new Set(o).add(intakeSig(f))); else toast(L('تعذّر فتح الملف', 'The file could not be opened'), 'bad') } catch (e) { if ((e as DOMException)?.name !== 'AbortError') toast(errMsg(e, t), 'bad') } }
   const confirmReview = async () => { if (!rev || revMissing || !revChanged || moving) return
     const unseen = revSel.filter(x => x.c.ok && !openedF.has(x.k)).length
     if (unseen && !window.confirm(`${L('لم تفتح بعض الملفات التي ستقبلها', 'You have not opened some of the files you are accepting')}: ${unseen}\n\n${L('هل تقبلها دون فتحها؟', 'Accept them without opening them?')}`)) return
     /* the decision is taken from what the window shows now: a file that changed in the folder while the window was open counts as a new file */
-    if (await accept([rev], new Map(revSel.map(x => [x.k, x.c])))) setRev(null) }
+    if (await accept([rev], new Map(revSel.map(x => [x.k, { ...x.c, sawNo: seenNo.has(x.k) }])))) setRev(null) }
   const bulkIds = useMemo(() => shown.filter(r => r.can && r.iv && r.iv.waiting.length > 0), [shown]); const bulkFiles = bulkIds.reduce((n, r) => n + r.iv!.waiting.length, 0)
   const acceptShown = () => { if (!bulkIds.length) return
     if (window.confirm(`${L('قبول ونقل كل الملفات المنتظرة في القائمة الظاهرة؟', 'Accept and transfer every waiting file in the listed codes?')}\n\n${bulkIds.length} ${L('كود', 'codes')} · ${bulkFiles} ${L('ملف', 'files')}\n\n${L('تُقبل الملفات دون فتحها واحدًا واحدًا. للتحقق من كل ملف أولًا استخدم «مراجعة وقبول» على الكود.', 'The files are accepted without opening them one by one. To check each file first, use "Review and accept" on the code.')}\n\n${L('تُنسخ الملفات إلى مجلد الكود نفسه في مجلد أدلة الفريق. لا يتغيّر شيء في مجلد المنسقين.', 'The files are copied into the same code folder in the team evidence folder. Nothing changes in the focal points\' folder.')}`)) void accept(bulkIds.map(r => r.c.id)) }
@@ -308,7 +319,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
         {/* 1. the answer first: folders with evidence against folders still empty */}
         <section className="card results-hero mb-4" aria-labelledby="ev-title">
           <div className="results-head"><div className="min-w-0"><div className="eyebrow flex flex-wrap items-center gap-x-2">{L('آخر فحص', 'Last scan')}: <bdi className="num">{fmtDate(scan.at, lang)}</bdi>{quiet && <span className="ev-live"><span className="ev-spin sm" aria-hidden="true" />{L('يتحدّث الآن…', 'Refreshing…')}</span>}{!quiet && autoErr && <span className="text-bad-ink normal-case">{L('تعذّر التحديث التلقائي، اضغط «إعادة الفحص»', 'Automatic refresh failed, press "Scan again"')}</span>}</div><h2 id="ev-title" className="sec-title !m-0"><Icon name="folder" className="text-accent-ink" /><bdi dir="auto">{scan.root}</bdi></h2>
-            <p className="card-hint measure">{n0(tot.all)} {L('ملف', 'files')} · {fmtSize(tot.size)}{scan.truncated && <b className="text-bad-ink"> · {L('توقف الفحص عند الحد الأقصى للملفات', 'The scan stopped at the file limit')}</b>}{scan.errors > 0 && <> · {scan.errors} {L('عنصر تعذرت قراءته', 'items could not be read')}</>}</p></div>
+            <p className="card-hint measure">{n0(tot.all)} {L('ملف', 'files')} · {fmtSize(tot.size)}{scan.truncated && <b className="text-bad-ink"> · {L('توقف الفحص عند الحد الأقصى للملفات', 'The scan stopped at the file limit')}</b>}{scan.errors > 0 && <> · {scan.errors} {L('عنصر تعذرت قراءته', 'items could not be read')}</>}{scan.partial && <b className="text-bad-ink" id="scan-partial"> · {L('فحص غير مكتمل: ما يظهر هنا لا يغطي المجلد كله ولم يُحفظ في السجل المشترك. أعد الفحص.', 'Reading not complete: what is shown does not cover the whole folder and was not saved to the shared record. Scan again.')}</b>}</p></div>
             <label className="ev-auto shrink-0" title={L('يعيد قراءة المجلد عند فتح الصفحة، وعند العودة إلى النافذة، وكل 3 دقائق ما دامت الصفحة مفتوحة.', 'Re-reads the folder when the page opens, when you return to the window, and every 3 minutes while the page is open.')}><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); if (e.target.checked) void refresh() }} /><span>{L('تحديث تلقائي', 'Automatic refresh')}<small>{auto ? L('كل 3 دقائق', 'every 3 minutes') : L('متوقف', 'off')}</small></span></label></div>
           <div className="ev-hero">
             <Ring value={tot.has / master.codes.length * 100} size={150} tone="ok" sub={L('فيها أدلة', 'with evidence')} />

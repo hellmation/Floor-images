@@ -93,7 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // a write landed while this read was in progress: what we read may predate it, so read again instead of publishing it
       if (writeSeq.current !== seq) { setLoading(false); return load(ad) }
       const me = userIdRef.current
-      if (me && myFileRef.current) s.answers[me] = mergeAnswers(s.answers[me] || null, myFileRef.current)
+      if (me && myFileRef.current?.userId === me) s.answers[me] = mergeAnswers(s.answers[me] || null, myFileRef.current)
       // never let a slower read roll back a newer config/reviews copy already in memory
       setSnap(prev => prev ? { ...s, config: (prev.config.updatedAt || '') > (s.config.updatedAt || '') ? prev.config : s.config, reviews: (prev.reviews.updatedAt || '') > (s.reviews.updatedAt || '') ? prev.reviews : s.reviews } : s)
       setLastSync(now())
@@ -165,7 +165,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!adapter || !userId) throw new Error('not connected')
     try {
       return await enqueue(async () => {
-        const base: AnswersFile = myFileRef.current || snapRef.current?.answers[userId] || { userId, updatedAt: now(), cycles: {} }
+        const kept = myFileRef.current?.userId === userId ? myFileRef.current : null   // the copy kept from an earlier save belongs to whoever was signed in then
+        const base: AnswersFile = kept || snapRef.current?.answers[userId] || { userId, updatedAt: now(), cycles: {} }
         const merged = await adapter.saveAnswers(patch(base), base)
         myFileRef.current = merged
         setSnap(s => s ? { ...s, answers: { ...s.answers, [userId]: merged } } : s)
@@ -188,7 +189,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [writeMine, audit, userId, effCycle])
 
   const saveMyAnswer = useCallback(async (cy: string, codeId: string, a: CodeAnswer, action?: string) => {
-    const s0 = snapRef.current; const mineBefore = (myFileRef.current || (userId ? s0?.answers[userId] : null))?.cycles?.[cy]?.[codeId] || null
+    const s0 = snapRef.current; const mineBefore = ((myFileRef.current?.userId === userId ? myFileRef.current : null) || (userId ? s0?.answers[userId] : null))?.cycles?.[cy]?.[codeId] || null
     const before = s0 ? effective(s0, cy, codeId).state : 'none'
     const changes = s0 ? diffAnswer(codeId, mineBefore, a, before, s0.config) : []
     const merged = await writeMine(file => ({ ...file, updatedAt: now(), cycles: { ...file.cycles, [cy]: { ...(file.cycles[cy] || {}), [codeId]: a } } }))

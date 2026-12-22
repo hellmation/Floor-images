@@ -25,6 +25,8 @@ export const TipRow = ({ label, value, color }: { label: ReactNode; value: React
 export type Part = { key: string; label: string; value: number; color: string }
 
 /** Tall segmented bar: one whole split into ≤ 6 parts, each block printing its share when it fits. Legend lists names only. */
+/** The number printed on a segment must be readable on it: grey 'nothing yet' segments take the normal text colour. */
+const segTone = (color: string) => /line-2|muted|surface/.test(color) ? ' is-neutral' : ''
 export function Segmented({ parts, total, height = 28, fmt = (_v: number, pct: number) => `${Math.round(pct)}%` }: { parts: Part[]; total?: number; height?: number; fmt?: (v: number, pct: number) => string }) {
   const { box, show, hide, Tip } = useTip()
   const sum = total ?? parts.reduce((a, p) => a + p.value, 0)
@@ -33,7 +35,7 @@ export function Segmented({ parts, total, height = 28, fmt = (_v: number, pct: n
     <div className="flex w-full overflow-hidden rounded-md" style={{ height, gap: 2 }} role="img" aria-label={parts.map(p => `${p.label}: ${p.value}`).join(' · ')}>
       {sum === 0 ? <div className="flex-1 rounded-md" style={{ background: 'var(--surface-3)' }} /> : live.map(p => { const pct = p.value / sum * 100; return <button type="button" key={p.key} className="chart-seg" style={{ width: `${pct}%`, background: p.color }} aria-label={`${p.label}: ${p.value} (${Math.round(pct)}%)`}
         onPointerMove={e => show(e, <TipRow label={p.label} value={`${p.value} · ${Math.round(pct)}%`} color={p.color} />)} onPointerLeave={hide} onFocus={e => show({ clientX: e.currentTarget.getBoundingClientRect().left + 10, clientY: e.currentTarget.getBoundingClientRect().top }, <TipRow label={p.label} value={`${p.value} · ${Math.round(pct)}%`} color={p.color} />)} onBlur={hide}>
-        {pct >= 9 && <span className="chart-seg-label">{fmt(p.value, pct)}</span>}</button> })}
+        {pct >= 9 && <span className={'chart-seg-label' + segTone(p.color)}>{fmt(p.value, pct)}</span>}</button> })}
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-fg-2">{parts.map(p => <span key={p.key} className="flex items-center gap-1.5"><i className="chart-swatch" style={{ background: p.color }} />{p.label}<span className="num text-muted">{p.value}</span></span>)}</div>
     {Tip}
@@ -92,7 +94,7 @@ export function Stacked({ rows, parts, height = 18, labelW, mode = 'pct' }: { ro
     <div className="flex flex-col gap-2">{rows.map(r => { const tot = parts.reduce((a, p) => a + (r.values[p.key] || 0), 0)
       return <div key={r.key} className="chart-bar-row" tabIndex={0} onPointerMove={e => show(e, tipFor(r))} onPointerLeave={hide} onFocus={e => show({ clientX: e.currentTarget.getBoundingClientRect().left + 40, clientY: e.currentTarget.getBoundingClientRect().top }, tipFor(r))} onBlur={hide}>
         <span className="chart-bar-label" style={labelW ? { flexBasis: labelW } : undefined}>{r.label}</span>
-        <span className="flex-1 flex overflow-hidden rounded" style={{ height, gap: 2 }}>{tot === 0 ? <i className="flex-1" style={{ background: 'var(--surface-3)' }} /> : parts.filter(p => (r.values[p.key] || 0) > 0).map(p => { const pct = (r.values[p.key] || 0) / tot * 100; return <i key={p.key} className="chart-seg !rounded-none" style={{ width: `${pct}%`, background: p.color }}>{pct >= (mode === 'count' ? 7 : 12) && <span className="chart-seg-label text-[10px]">{mode === 'count' ? (r.values[p.key] || 0) : `${Math.round(pct)}%`}</span>}</i> })}</span>
+        <span className="flex-1 flex overflow-hidden rounded" style={{ height, gap: 2 }}>{tot === 0 ? <i className="flex-1" style={{ background: 'var(--surface-3)' }} /> : parts.filter(p => (r.values[p.key] || 0) > 0).map(p => { const pct = (r.values[p.key] || 0) / tot * 100; return <i key={p.key} className="chart-seg !rounded-none" style={{ width: `${pct}%`, background: p.color }}>{pct >= (mode === 'count' ? 7 : 12) && <span className={'chart-seg-label text-[10px]' + segTone(p.color)}>{mode === 'count' ? (r.values[p.key] || 0) : `${Math.round(pct)}%`}</span>}</i> })}</span>
         <span className="chart-bar-value num text-muted text-xs">{tot}</span></div> })}</div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-fg-2">{parts.map(p => <span key={p.key} className="flex items-center gap-1.5"><i className="chart-swatch" style={{ background: p.color }} />{p.label}</span>)}</div>
     {Tip}

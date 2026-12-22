@@ -92,6 +92,7 @@ export default function CodeView({ id }: { id: string }) {
     addEventListener('beforeunload', bu); return () => { removeEventListener('beforeunload', bu); window.__leaveGuard = undefined }
   }, [t])
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return; const idx = ordered.findIndex(c => c.id === id); const fwd = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = fwd === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft'; if (e.altKey && e.key === fwd && ordered[idx + 1]) location.hash = '#/code/' + ordered[idx + 1].id; if (e.altKey && e.key === back && ordered[idx - 1]) location.hash = '#/code/' + ordered[idx - 1].id }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [id, ordered])
+  const [evEdit, setEvEdit] = useState<string | null>(null)   // declared before the early return below: hooks must run on every render
   if (!code) return <Empty icon="search" title={`${t('unknownCode')}: ${id}`}><a className="btn btn-sm no-underline mt-2" href="#/browse"><Icon name="book" />{t('backToBrowse')}</a></Empty>
   const idx = ordered.findIndex(c => c.id === code.id); const prev = ordered[idx - 1], next = ordered[idx + 1]
   const sub = subById.get(code.sub)!, pil = pillarById.get(code.pillar)!
@@ -127,7 +128,6 @@ export default function CodeView({ id }: { id: string }) {
   const lateNeeded = locked ? evPartsPending(eff?.answer) : 0
   /* Administrator evidence adjustment on a submitted or approved answer. Stored in reviews.json bound to that submission,
    * so the evaluator's file is never written by someone else and the code keeps its state and approval. */
-  const [evEdit, setEvEdit] = useState<string | null>(null)
   const canAdminEv = isAdmin && locked && !!eff?.answer && (cycle?.status === 'open' || cycle?.status === 'review')
   const saveEvEdit = async (n: string, evidence: ItemAnswer['evidence'], parts: NonNullable<ItemAnswer['evidenceParts']>) => {
     if (busy || !canAdminEv) return; setBusy(true)
@@ -156,8 +156,8 @@ export default function CodeView({ id }: { id: string }) {
     try { await saveMyAnswer(cy, code!.id, { ...myOwn, updatedAt: now(), items: out }, 'evidence-files'); toast(t('evLateLinked'), 'ok') } catch (e) { toast(errMsg(e, t), 'bad') } finally { setBusy(false) }
   }
   const saveLate = async () => {
-    if (busy || !canLate || !latePending) return; setBusy(true)
-    const cur = eff!.answer!; const nextItems = { ...cur.items }
+    const own = myOwn; if (busy || !canLate || !latePending || !own) return; setBusy(true)
+    const cur = own; const nextItems = { ...cur.items }   // the person's own file, not the copy with the administrator's evidence adjustment applied
     for (const [n, parts] of Object.entries(late)) { const it = nextItems[n]; if (!it) continue; const merged = { ...(it.evidenceParts || {}) }
       for (const k of ['doc', 'exec', 'monitor'] as const) if (typeof merged[k] !== 'boolean' && typeof parts[k] === 'boolean') merged[k] = parts[k] // answered questions stay as they were
       nextItems[n] = { ...it, evidenceParts: merged } }
@@ -201,7 +201,7 @@ export default function CodeView({ id }: { id: string }) {
           </div>
           {focalEv && <section className="card pad intake-card flex flex-col gap-3">
             <h2 className="card-title !m-0"><Icon name="users" className="text-accent-ink" />{lang === 'ar' ? 'أدلة منسق الإدارة لهذا الكود' : 'Evidence from the department\'s focal point'}</h2>
-            {focalEv.waiting.length > 0 && <div><h3><span className="pill pill-warn">{lang === 'ar' ? 'بانتظار القبول والنقل' : 'Waiting to be accepted'} · <span className="num">{focalEv.waiting.length}</span></span>{(isAdmin || user!.id === assignee) && <a className="btn btn-primary btn-sm no-underline" href={'#/focal?q=' + code.id}><Icon name="download" />{lang === 'ar' ? 'فتح أرشيف المنسقين لمراجعتها وقبولها' : 'Open the focal points archive to review and accept them'}</a>}</h3>
+            {focalEv.waiting.length > 0 && <div><h3><span className="pill pill-warn">{lang === 'ar' ? 'بانتظار القبول والنقل' : 'Waiting to be accepted'} · <span className="num">{focalEv.waiting.length}</span></span>{(isAdmin || user!.id === assignee) && <a className="btn btn-primary btn-sm no-underline !whitespace-normal text-start" href={'#/focal?q=' + code.id}><Icon name="download" />{lang === 'ar' ? 'فتح أرشيف المنسقين لمراجعتها وقبولها' : 'Review in the focal points archive'}</a>}</h3>
               <ol className="ev-names">{focalEv.waiting.map(f => <li key={f.dir + '/' + f.name}><span /><span className="ev-name min-w-0" dir="auto">{f.name}</span><span /><span className="ev-meta num">{f.modified ? fmtDay(new Date(f.modified).toISOString(), lang) : ''}</span></li>)}</ol>
               {focalEv.readAt && <p className="text-xs text-muted m-0 mt-2">{lang === 'ar' ? 'حسب آخر قراءة لمجلد المنسقين' : 'As of the last reading of the focal points\' folder'}: <bdi className="num">{fmtDate(focalEv.readAt, lang)}</bdi></p>}</div>}
             {focalEv.no.length > 0 && <div><h3><span className="pill pill-bad">{lang === 'ar' ? 'لم تُقبل بعد المراجعة (لم تُنسخ)' : 'Not accepted after review (not copied)'} · <span className="num">{focalEv.no.length}</span></span></h3>
@@ -251,7 +251,7 @@ export default function CodeView({ id }: { id: string }) {
           <div className="card pad flex flex-col gap-3">
             <div><div className="label">{t('requirementsNav')}</div><div className="step-rail">{code.requirements.map(r => { const s = items[String(r.n)]?.status; return <a key={r.n} href={'#req-' + r.n} onClick={e => { e.preventDefault(); document.getElementById('req-' + r.n)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}><span className={`n ${s || ''}`}>{s ? '✓' : r.n}</span><span className="truncate">{pickText(lang, r)}</span></a> })}</div></div>
             <div className="divider" />
-            <div className="text-sm"><div className="label">{t('assignedTo')}</div><div className="font-semibold">{userName(assignee)}</div>{isAdmin && <select className="select !py-1 text-xs mt-1" value={cfg.overrides[cy]?.[code.id] || ''} onChange={e => override(e.target.value)}><option value="">{t('auto')}</option>{cfg.users.filter(u => u.active).map(u => <option key={u.id} value={u.id}>{lang === 'ar' ? u.name_ar : u.name_en}</option>)}</select>}</div>
+            <div className="text-sm"><div className="label">{t('assignedTo')}</div><div className="font-semibold">{userName(assignee)}</div>{isAdmin && <select className="select !py-1 text-xs mt-1" value={cfg.overrides[cy]?.[code.id] || ''} onChange={e => override(e.target.value)}><option value="">{t('auto')}</option>{cfg.users.filter(u => u.active && (u.role !== 'viewer' || u.id === cfg.overrides[cy]?.[code.id])).map(u => <option key={u.id} value={u.id}>{lang === 'ar' ? u.name_ar : u.name_en}</option>)}</select>}</div>
             <div className="text-sm"><div className="label">{t('department')}</div>
               {canSetDept ? <select className="select !py-1 text-sm" aria-label={t('department')} value={codeDept || ''} onChange={e => setDept(e.target.value)}>{depts.map(d => <option key={d.id} value={d.id}>{lang === 'ar' ? d.name_ar : d.name_en}</option>)}</select> : <div className="font-semibold">{deptName(cfg, codeDept, lang) || '—'}</div>}
               {deptLocked && <div className="text-xs text-muted mt-1 flex items-center gap-1"><Icon name="shield" style={{ width: 12, height: 12 }} />{t('deptLockedHint')}</div>}
