@@ -635,3 +635,11 @@ table.ev-list td { vertical-align: top; } .ev-code { min-width: 11rem; max-width
 .opt-tag { color: var(--muted); font-weight: 400; font-size: .85em; margin-inline-start: .35rem; text-transform: none; letter-spacing: 0; }
 /* any labelled field whose control carries the required attribute gets the asterisk automatically */
 .field:has(:required) > .label::after { content: " *"; color: var(--bad); font-weight: 800; font-size: 1.35em; line-height: .8; vertical-align: middle; }
+
+/* Pasted partners: what each line was read as, before it is added */
+.paste-preview { display: flex; flex-direction: column; gap: 6px; }
+.paste-preview ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; max-height: 260px; overflow: auto; }
+.paste-preview li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 6px 10px; font-size: 13px; border-top: 1px solid var(--line); }
+.paste-preview li:first-child { border-top: 0; }
+.paste-preview .paste-to { margin-inline-start: auto; font-size: 12px; color: var(--ok-ink, var(--muted)); font-weight: 600; }
+.paste-preview li.is-bad .paste-to { color: var(--bad-ink, #b3261e); font-weight: 500; }
