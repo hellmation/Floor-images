@@ -26,7 +26,18 @@ import { norm } from '../components/Shell'
 export type ArchiveSource = 'team' | 'focal'
 type Mem = { scan: ScanResult | null; dir: FileSystemDirectoryHandle | null; seen: Map<string, string> | null }
 const mem: Record<ArchiveSource, Mem> = { team: { scan: null, dir: null, seen: null }, focal: { scan: null, dir: null, seen: null } }
-let scanning = false
+let scanning = false; let transferring = false
+/** Re-reads the focal points' folder without showing anything, only when this computer already has permission and no reading or transfer is under way. Null when nothing (or not everything) was read. */
+export async function quietFocalRead(knownRoot = ''): Promise<ScanResult | null> {
+  if (scanning || transferring) return null
+  const M = mem.focal; const dir = M.dir && await canReadDir(M.dir) ? M.dir : await focalRootReady()
+  if (!dir || scanning || transferring || (M.scan && M.scan.root !== dir.name)) return null
+  /* another folder linked by mistake on one computer must not become everybody's numbers */
+  if (dir.name !== knownRoot && dir.name !== DEFAULT_FOCAL_ROOT.split(/[\\/]/).pop()) return null
+  scanning = true
+  try { const r = await scanEvidence(dir, master.codes.map(c => c.id), master.pillars.map(x => x.id)); if (r.partial) return null; M.dir = dir; M.scan = r; void rememberScan(r, 'scan:focal'); return r }
+  catch { return null } finally { scanning = false }
+}
 const OWNER_PS = [`$out = Join-Path ([Environment]::GetFolderPath('Desktop')) ('evidence-file-owners_' + (Get-Date -Format 'yyyy-MM-dd_HHmm') + '.csv')`,
   `Get-ChildItem -LiteralPath (Get-Location) -Recurse -File | Select-Object @{n='Folder';e={$_.DirectoryName.Substring((Get-Location).Path.Length).TrimStart('\\')}}, Name, @{n='Owner (copied by)';e={(Get-Acl -LiteralPath $_.FullName).Owner}}, @{n='Copied here (created)';e={$_.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')}}, @{n='Last modified';e={$_.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')}}, @{n='Size (bytes)';e={$_.Length}} | Sort-Object 'Copied here (created)' -Descending | Export-Csv -LiteralPath $out -NoTypeInformation -Encoding UTF8`,
   `Write-Host ('Saved: ' + $out)`].join('\r\n')
@@ -95,8 +106,11 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     const seen = () => { if (!document.hidden && (!M.scan || Date.now() - new Date(M.scan.at).getTime() > 60000)) void refreshRef.current() }
     document.addEventListener('visibilitychange', seen); window.addEventListener('focus', seen)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', seen); window.removeEventListener('focus', seen) } }, [auto])
-  const urlQ = new URLSearchParams(location.hash.split('?')[1] || '').get('q')
-  const [vs, setVs] = useViewState(isFocal ? 'evidence-focal' : 'evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late', ik: '' as '' | 'waiting' | 'done' | 'declined', who: '' }, urlQ ? { q: urlQ } : undefined)
+  const urlP = new URLSearchParams(location.hash.split('?')[1] || ''); const urlQ = urlP.get('q'); const urlIk = urlP.get('ik')
+  const fromUrl = { ...(urlQ ? { q: urlQ } : {}), ...(urlP.get('dep') ? { dep: urlP.get('dep')! } : {}), ...(urlP.get('who') ? { who: urlP.get('who')! } : {}), ...(urlIk === 'waiting' || urlIk === 'done' || urlIk === 'declined' ? { ik: urlIk as 'waiting' | 'done' | 'declined' } : {}) }
+  const [vs, setVs] = useViewState(isFocal ? 'evidence-focal' : 'evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late', ik: '' as '' | 'waiting' | 'done' | 'declined', who: '' }, fromUrl)
+  /* opened from a notification: go straight to the list it filtered */
+  const jump = useRef(!!urlIk); useEffect(() => { if (jump.current && scan) { const id = window.setTimeout(() => { jump.current = false; document.getElementById('ev-list')?.scrollIntoView({ block: 'start' }) }, 350); return () => window.clearTimeout(id) } }, [scan])
   const { p, dep, st, q, al, ik, who } = vs
   /* what was taken over from the focal points so far: read when the page opens, shared by everyone */
   useEffect(() => { void loadIntake() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -219,7 +233,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       }
       const todo = plan(cur); const total = todo.reduce((n, x) => n + x.files.length, 0); const refused = todo.reduce((n, x) => n + x.no.length, 0)
       if (!total && !refused) { toast(choice ? L('تغيّرت الملفات في المجلد بعد فتح نافذة المراجعة. راجعها كما تظهر الآن ثم أكّد.', 'The files changed in the folder after you opened the review window. Check them as they are listed now, then confirm.') : L('لا توجد ملفات بانتظار النقل', 'No files are waiting to be transferred'), choice ? 'bad' : 'ok'); return false }
-      setMoving({ done: 0, total, code: '' }); const add: Record<string, IntakeFile[]> = {}; const folders = new Map<string, string>(); let links = { linked: 0, onStart: 0, manual: 0 }; const cache: DirCache = new Map(); let done = 0, copied = 0, already = 0, failed = 0
+      transferring = true; setMoving({ done: 0, total, code: '' }); const add: Record<string, IntakeFile[]> = {}; const folders = new Map<string, string>(); let links = { linked: 0, onStart: 0, manual: 0 }; const cache: DirCache = new Map(); let done = 0, copied = 0, already = 0, failed = 0
       /* what was copied is recorded and linked as the transfer goes, so a closed tab or a lost connection leaves little unrecorded */
       const FLUSH_AT = (window as unknown as { __intakeFlushAt?: number }).__intakeFlushAt || 25; let pending = 0, flushed = Date.now()
       const flush = async () => { if (!Object.keys(add).length) return; const part = { ...add }; const fl = [...folders]
@@ -236,7 +250,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
               if (r.already) already++; else copied++ } catch (e) { console.error(e); failed++ }
             done++; pending++ }
           if (pending >= FLUSH_AT || Date.now() - flushed > 60000) { await flush(); pending = 0; flushed = Date.now() } }
-      } finally { try { await flush() } finally { setMoving(null) } }
+      } finally { try { await flush() } finally { transferring = false; setMoving(null) } }
       if (total) toast(`${L('نُسخ إلى مجلد الفريق', 'Copied to the team folder')}: ${copied} ${L('ملف', 'files')}${already ? ` · ${already} ${L('موجود مسبقًا', 'already there')}` : ''}${failed ? ` · ${failed} ${L('تعذّر نسخه', 'failed')}` : ''}`, failed ? 'bad' : 'ok')
       if (refused) toast(`${L('سُجّل عدم القبول', 'Recorded as not accepted')}: ${refused} ${L('ملف', 'files')} · ${L('لم تُنسخ', 'not copied')}`, 'ok')
       if (links.linked + links.onStart + links.manual) toast([links.linked && `${L('أُضيف مجلد الكود كدليل على المتطلبات', 'The code folder was added as evidence on the requirements')}: ${links.linked} ${L('كود', 'codes')}`, links.onStart && `${links.onStart} ${L('كود لم يبدأ: يُضاف الدليل تلقائيًا عند فتحه للإجابة', 'codes not started: the evidence is filled in when the code is opened to answer')}`, links.manual && `${links.manual} ${L('كود يضيف مقيّمه الدليل بضغطة من صفحة الكود', 'codes whose evaluator adds the evidence with one click on the code page')}`].filter(Boolean).join(' · '), 'ok')

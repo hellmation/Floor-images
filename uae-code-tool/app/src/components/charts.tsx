@@ -109,7 +109,7 @@ export function Heatmap({ rows, fill, fmt = (v: number | null) => v === null ? '
   return <div ref={box} className="relative overflow-x-auto">
     <div className="grid gap-1" style={{ gridTemplateColumns: `minmax(120px, 1.3fr) repeat(${cols}, minmax(52px, 1fr))` }}>
       {rows.map(r => <div key={r.key} className="contents">
-        <div className="text-sm pe-2 py-1 flex items-center min-w-0"><span className="truncate">{r.label}</span></div>
+        <div className="text-sm pe-2 py-1 flex items-center min-w-0"><span className="leading-snug">{r.label}</span></div>
         {r.cells.map(c => { const node = tip ? tip(c) : <div className="flex flex-col gap-0.5"><div className="font-semibold">{c.label}</div><TipRow label={c.sub} value={fmt(c.value)} /></div>
           const common = { className: 'chart-cell', style: { background: fill(c.value) }, onPointerMove: (e: RPE<Element>) => show(e, node), onPointerLeave: hide, onFocus: (e: { currentTarget: Element }) => { const b = e.currentTarget.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }, node) }, onBlur: hide, 'aria-label': `${c.label}: ${fmt(c.value)}` }
           const body = <><span className="code-id text-[10px]">{c.key}</span><span className="num font-semibold text-xs">{fmt(c.value)}</span></>
@@ -156,7 +156,7 @@ export function Spark({ values, color = 'var(--accent)' }: { values: (number | n
 /** Horizontal bars (legacy layout kept for other pages). */
 export function HBars({ rows }: { rows: { key: string; label: ReactNode; prefix?: ReactNode; value: number; max: number; right?: ReactNode; tone?: 'ok' | 'warn' | 'bad'; href?: string }[] }) {
   return <div className="flex flex-col gap-2">{rows.map(r => {
-    const inner = <><span className="w-9 shrink-0">{r.prefix}</span><span className="flex-1 min-w-0 truncate text-sm">{r.label}</span><span className="w-40 shrink-0 hidden sm:block"><div className="bar"><i className={r.tone || ''} style={{ width: (r.max ? Math.round(r.value / r.max * 100) : 0) + '%' }} /></div></span><span className="w-20 shrink-0 text-end num text-sm">{r.right}</span></>
+    const inner = <><span className="w-9 shrink-0">{r.prefix}</span><span className="flex-1 min-w-0 leading-snug text-sm">{r.label}</span><span className="w-40 shrink-0 hidden sm:block"><div className="bar"><i className={r.tone || ''} style={{ width: (r.max ? Math.round(r.value / r.max * 100) : 0) + '%' }} /></div></span><span className="w-20 shrink-0 text-end num text-sm">{r.right}</span></>
     return r.href ? <a key={r.key} href={r.href} className="flex items-center gap-3 no-underline text-fg rounded px-1 py-0.5 hover:bg-surface-2">{inner}</a> : <div key={r.key} className="flex items-center gap-3 px-1 py-0.5">{inner}</div>
   })}</div>
 }
@@ -187,7 +187,7 @@ export function Donut({ parts, total, center, size = 190, legend = true, fit = f
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center pointer-events-none"><div><div className="num font-bold" style={{ fontSize: Math.round(size * (fit ? 0.22 : center[0].length > 5 ? 0.116 : 0.137)), lineHeight: 1.1 }}>{center[0]}</div>{center[1] && <div className="text-muted mt-0.5" style={{ fontSize: fit ? Math.max(8, Math.round(size * 0.105)) : Math.max(10, Math.round(size * 0.063)) }}>{center[1]}</div>}</div></div>
     </div>
-    {legend && <div className="legend">{parts.map(p => <div key={p.key} className="lg"><span className="dot" style={{ background: p.color }} /><span className="truncate">{p.label}</span><span className="cnt num">{p.value.toLocaleString('en')}</span><span className="pct num">{sum ? Math.round(p.value / sum * 100) : 0}%</span></div>)}</div>}
+    {legend && <div className="legend">{parts.map(p => <div key={p.key} className="lg"><span className="dot" style={{ background: p.color }} /><span className="min-w-0 leading-snug">{p.label}</span><span className="cnt num">{p.value.toLocaleString('en')}</span><span className="pct num">{sum ? Math.round(p.value / sum * 100) : 0}%</span></div>)}</div>}
     {Tip}
   </div>
 }

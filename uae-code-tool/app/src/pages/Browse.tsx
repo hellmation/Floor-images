@@ -119,7 +119,7 @@ export default function Browse() {
         <span className="text-sm num"><b>{sel.size}</b> {t('selectedN')}</span>
         <button className="btn btn-sm" disabled={!shown.length} onClick={() => toggle(shown, !allShown)}>{allShown ? t('clearShown') : `${t('selectShown')} (${shown.length})`}</button>
         {sel.size > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}><Icon name="x" />{t('clearSelection')}</button>}
-        <span className="flex flex-wrap items-center gap-2 ms-auto min-w-0 max-w-full">
+        <span className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <select className="select !w-auto !py-1.5 text-sm max-w-full min-w-0" aria-label={t('bulkDept')} value={bDept} onChange={e => setBDept(e.target.value)}><option value="">{t('bulkDept')}…</option>{depts.map(d => <option key={d.id} value={d.id}>{lang === 'ar' ? d.name_ar : d.name_en}</option>)}</select>
           <button className="btn btn-primary btn-sm" disabled={!sel.size || !bDept} onClick={() => setAsk('dept')}><Icon name="check" />{t('apply')}</button>
           <span className="w-px self-stretch bg-line mx-1" />
