@@ -1,0 +1,16 @@
+{
+  "note": "Evidence partners named by the other departments (names only). Shown until the admin edits the list; after that the saved list is used.",
+  "partners": [
+    { "deptId": "tso", "name": "Ayman Amer" },
+    { "deptId": "tps", "name": "Shareef Alblooshi" },
+    { "deptId": "admin", "name": "Shahad Abdulla" },
+    { "deptId": "hr", "name": "Shaikha Ali Alketbi" },
+    { "deptId": "itsector", "name": "Salem Obaidulla" },
+    { "deptId": "itsector", "name": "Zainab Salman" },
+    { "deptId": "itsector", "name": "Fatma Al Fahim" },
+    { "deptId": "comms", "name": "Fatma Almheiri" },
+    { "deptId": "strategy", "name": "Hamdan Ali Aljasmi" },
+    { "deptId": "strategy", "name": "Ahmad Ali Khalfan Almheiri" },
+    { "deptId": "strategy", "name": "Kamal Ibrahim" }
+  ]
+}

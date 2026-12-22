@@ -4,7 +4,7 @@ import { useViewState } from '../store/viewState'
 import type React from 'react'
 import { useApp } from '../store/state'
 import { AuditLog } from '../components/AuditLog'
-import { master, uid, assigneeOf, deptName, workdaysUntil, DEFAULT_WEEKEND, resolveDept, partnersOf } from '../store/scoring'
+import { master, uid, assigneeOf, deptName, workdaysUntil, DEFAULT_WEEKEND, resolveDept, partnersOf, listedPartners } from '../store/scoring'
 import { Avatar, PageHeader, useToast, errMsg, Modal, Req, Opt, fmtDay } from '../components/ui'
 import { makePassword } from '../store/password'
 import { DEFAULT_EVIDENCE_ROOT } from '../store/evidenceFolder'
@@ -62,12 +62,12 @@ export default function Admin() {
     for (const k of Object.keys(c.deptMapping)) if (c.deptMapping[k].includes(id)) c.deptMapping[k] = [...new Set(c.deptMapping[k].map(x => x === id ? (to || '') : x).filter(Boolean))]
     c.deptAlias = { ...(c.deptAlias || {}) }; for (const k of Object.keys(c.deptAlias)) if (c.deptAlias[k] === id) { if (to) c.deptAlias[k] = to; else delete c.deptAlias[k] }
     if (to) c.deptAlias[id] = to
-    if (to && c.partners) c.partners = c.partners.map(p => p.deptId === id ? { ...p, deptId: to } : p)   // its partners move with its codes
+    if (to && listedPartners(c).some(p => p.deptId === id)) c.partners = listedPartners(c).map(p => p.deptId === id ? { ...p, deptId: to } : p)   // its partners move with its codes
     commit(c, `department delete ${id}${to ? ' -> ' + to : ''}`); setDelDept(null); setDelTo('') }
   /* Evidence partners: the people in each department's own team who provide that department's evidence. They are only listed
      (name, job title, e-mail, main contact); they do not sign in. Evaluators see them wherever they handle that department's evidence. */
   const L = (ar: string, en: string) => lang === 'ar' ? ar : en
-  const partners = cfg.partners || []; const blankP = { deptId: '', name_ar: '', name_en: '', title: '', email: '', lead: false }
+  const partners = listedPartners(cfg); const blankP = { deptId: '', name_ar: '', name_en: '', title: '', email: '', lead: false }
   const [nq, setNq] = useState(blankP); const [pdep, setPdep] = useState(''); const [paste, setPaste] = useState<string | null>(null); const nqName = useRef<HTMLInputElement>(null)
   const activeDepts = cfg.departments.filter(d => d.active).slice().sort((a, b) => deptName(cfg, a.id, lang).localeCompare(deptName(cfg, b.id, lang), lang))
   const pDept = (p: Partner) => resolveDept(cfg, p.deptId) || ''
@@ -132,6 +132,7 @@ export default function Admin() {
         <div className="card pad flex flex-col gap-3">
           <div className="card-title !m-0"><Icon name="user" className="text-accent-ink" />{L('شركاء الأدلة من الإدارات الأخرى', 'Evidence partners from the other departments')}</div>
           <p className="text-sm text-muted m-0 measure">{L('لكل إدارة فريقها الذي يوفّر أدلة أكوادها ويضعها في مجلد المنسقين المشترك. سجّل أسماءهم هنا ليعرف المقيّمون من قدّم الدليل ومن يسألون. الشركاء لا يدخلون إلى الأداة، وتظهر أسماؤهم في أرشيف أدلة المنسقين، وفي نافذة مراجعة الأدلة، وفي صفحة الكود.', 'Each department has its own team that provides the evidence for its codes and puts it in the shared focal points folder. List their names here so evaluators know who provided the evidence and whom to ask. Partners do not sign in to the tool; their names appear on the Focal points archive, in the evidence review window and on the code page.')}</p>
+          {cfg.partners === undefined && partners.length > 0 && <p className="text-sm m-0 measure" id="partners-start"><Icon name="info" className="text-info-ink" /> {L('هذه قائمة البداية بالأسماء التي أرسلتها الإدارات. عدّلها كما تشاء؛ أي تغيير تحفظه يصبح هو القائمة المعتمدة.', 'This is the starting list of the names the departments sent. Change it as you like; once you save a change, your list is the one that counts.')}</p>}
           <div className="flex flex-wrap items-center gap-2 text-sm"><span className="pill">{L('الشركاء', 'Partners')} · <b className="num">{partners.filter(p => p.active).length}</b></span><span className="pill pill-ok">{L('إدارات لها شركاء', 'Departments with partners')} · <b className="num">{respIds.length - noPartner.length}</b> / <span className="num">{respIds.length}</span></span>{noPartner.length > 0 && <span className="pill pill-warn">{L('إدارات مسؤولة عن أكواد وبلا شركاء', 'Departments responsible for codes with no partner')} · <b className="num">{noPartner.length}</b></span>}</div>
           {noPartner.length > 0 && <div className="flex flex-wrap gap-1.5">{noPartner.map(d => <button key={d.id} type="button" className="btn btn-sm" title={L('اختر هذه الإدارة لإضافة شركائها', 'Choose this department to add its partners')} onClick={() => { setNq({ ...nq, deptId: d.id }); nqName.current?.focus() }}><Icon name="plus" />{deptName(cfg, d.id, lang)}</button>)}</div>}
         </div>

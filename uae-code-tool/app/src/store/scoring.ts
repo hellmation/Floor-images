@@ -1,5 +1,6 @@
 import type { Code, Config, Snapshot, CodeAnswer, Review, WorkState, Impact, AnswerStatus, EvidenceEdit, ItemAnswer, Partner } from '../types'
 import masterJson from '../data/master.json'
+import partnersSeed from '../data/partners-seed.json'
 import type { Master, Item } from '../types'
 
 export const master = masterJson as unknown as Master
@@ -53,9 +54,13 @@ export function reviewApplies(review: Review | null, answer: CodeAnswer | null, 
   return review.reviewedAt >= (answer.submittedAt || answer.updatedAt)
 }
 
+const SEED_PARTNERS: Partner[] = (partnersSeed as { partners: { deptId: string; name: string }[] }).partners.map((p, i) => ({ id: 'n-seed-' + String(i + 1).padStart(2, '0'), deptId: p.deptId, name_ar: p.name, name_en: p.name, active: true }))
+/** The partner list. Until the admin saves a change to it, this is the starting list of names the departments gave; after that only the saved list counts (an emptied list stays empty). */
+export function listedPartners(cfg: Config): Partner[] { return cfg.partners ?? SEED_PARTNERS.map(p => ({ ...p })) }
+
 /** The active partners of a department (the people in its own team who provide its evidence), main contact first. A merged department's partners count for the one that replaced it. */
 export function partnersOf(cfg: Config, deptId: string | null | undefined): Partner[] { const id = resolveDept(cfg, deptId); if (!id) return []
-  return (cfg.partners || []).filter(p => p.active && resolveDept(cfg, p.deptId) === id).sort((a, b) => Number(!!b.lead) - Number(!!a.lead) || a.name_ar.localeCompare(b.name_ar, 'ar')) }
+  return listedPartners(cfg).filter(p => p.active && resolveDept(cfg, p.deptId) === id).sort((a, b) => Number(!!b.lead) - Number(!!a.lead) || a.name_ar.localeCompare(b.name_ar, 'ar')) }
 export const partnerName = (p: Partner, lang: 'ar' | 'en') => lang === 'ar' ? p.name_ar : (p.name_en || p.name_ar)
 /** Responsible department for a code: the owner's own choice (in their answers file) wins over the configured primary department. */
 /** A department that was merged into another resolves to the one that replaced it. */
