@@ -790,3 +790,6 @@ html[dir="rtl"] .rg-hero { background: linear-gradient(240deg, var(--surface) 50
 @media (max-width: 900px) { .rg-hero { grid-template-columns: 1fr; } .rg-art { max-height: 130px; order: -1; } .rg-reason { grid-template-columns: 1fr; } .rg-angles > div { grid-template-columns: 1fr; } .rg-thread { font-size: .74rem; } }
 @media print { .rg-art { max-height: 150px; } .rg .card, .rg-close { break-inside: avoid; } .rg-hero { background: none; border: 0; padding: 0; } }
 @media print { .rg { display: block; } .rg > * + * { margin-top: .8rem; } .rg > .grid { break-inside: avoid; } .rg-head { break-after: avoid; margin-top: 1.1rem; } .rg-close { margin-top: 1rem; padding: 1.75rem 1.25rem; } .rg-reason { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: .5rem 1.25rem; } .rg-n { font-size: 2.2rem; } .rg-time { font-size: 2.6rem; } }
+/* Dashboard: executive and analyst views */
+.dash-views { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: -.4rem 0 1.1rem; } .dash-views .seg.ftabs > button { padding-inline: 1.1rem; font-size: .95rem; }
+.dash-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .8rem 1.1rem; border: 1px dashed var(--line-2); border-radius: var(--r-card); color: var(--fg-2); font-size: .92rem; }

@@ -57,7 +57,7 @@ export default function App() {
     case 'ready': body = <Ready />; break
     case 'notes': body = <Notes />; break
     case 'code': body = <CodeView id={decodeURIComponent(route[1] || '')} />; break
-    case 'dashboard': body = <Dashboard />; break
+    case 'dashboard': body = <Dashboard key={hash} />; break
     case 'fulfil': body = <Fulfil />; break
     case 'evidence': body = <Evidence key="team" />; break
     case 'focal': body = <Evidence key="focal" source="focal" />; break

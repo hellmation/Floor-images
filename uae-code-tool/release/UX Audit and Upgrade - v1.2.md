@@ -60,7 +60,7 @@ Method: automated WCAG 2.x A and AA check (axe-core) on all 17 pages, visual rev
 | 16 | Empty lists showed an icon in a circle | 14 places | Low | Fixed. Illustrated empty state |
 | 17 | On a 1366 × 768 laptop the admin menu still scrolls (about 90 px hidden) | Menu | Low | Open. Shadow shows it scrolls. See recommendation 2 |
 | 18 | On a phone the evidence archive table scrolls sideways | Evidence archives | Low | Open, as before |
-| 19 | Dashboard is long: results, readiness, departments, heat map, trend and more on one page | Dashboard | Moderate | Open. See recommendation 3 |
+| 19 | Dashboard is long: results, readiness, departments, heat map, trend and more on one page | Dashboard | Moderate | Fixed in v1.3. The dashboard now has an Executive view and an Analyst view; every card is in exactly one of them |
 
 ## 5. What changed
 
@@ -127,7 +127,7 @@ All tests ran on made-up data in a test browser. Not tested: a real screen reade
 |---|---|---|---|
 | 1 | Watch three evaluators and one reviewer do a normal task, and time it | Real use will show what the audit cannot | Half a day |
 | 2 | Let the menu collapse to icons | Fits every laptop screen and gives tables more room | Small |
-| 3 | Split the dashboard into an executive view and an analyst view | One long page serves neither managers nor analysts well | Medium |
+| 3 | Split the dashboard into an executive view and an analyst view | One long page serves neither managers nor analysts well | Done in v1.3 |
 | 4 | Saved views on Browse and Review ("My high-impact codes without evidence") | Filters are remembered, but only the last set | Medium |
 | 5 | Supply approved FTA photographs for the sign-in and Home pages | Gives the tool an identity that generated pictures cannot | Small once photos exist |
 | 6 | Board view of My work by status | Quicker to see what is stuck | Medium |
@@ -143,3 +143,20 @@ All tests ran on made-up data in a test browser. Not tested: a real screen reade
 - Superhuman, how to build a remarkable command palette: https://blog.superhuman.com/how-to-build-a-remarkable-command-palette/
 - Atlassian Design System, empty state: https://atlassian.design/components/empty-state
 - Carbon Design System, empty states pattern: https://carbondesignsystem.com/patterns/empty-states-pattern/
+
+## Update, v1.3: dashboard split
+
+The dashboard is now two views of the same data, chosen with a switch under the page title. No calculation changed and no card was removed.
+
+| View | For | Contents |
+|---|---|---|
+| Executive (opens first) | Managers | Results of the whole Code; what needs attention (timeline, needs your action, risks); results by department; compliance by pillar; trend across cycles |
+| Analyst | The team | Performance by evaluator; code pipeline; answers by impact level; answers by department; evidence coverage; evidence by department; by project; points lost; sub-pillar heat map; top gaps |
+
+- The tool remembers the last view used. "Everything answered / Approved only" and "Compare with" apply to both views and are kept when switching.
+- The search box has two new entries: "Dashboard: Executive view" and "Dashboard: Analyst view".
+- "PDF report" prints the view on screen, and the printed header names it. To print everything, print each view.
+- The "More analytics" fold is gone; its charts are now part of the Analyst view, always visible.
+- Trend chart: the two end labels no longer print on top of each other when the values are close.
+
+Checks on made-up data in a test browser: the 17 cards of the old dashboard were compared with the two views one by one (17 found, text identical, none shown twice); no sideways scroll at 1440, 1180 and 390 px in English and Arabic; automated accessibility check clean for both views in both languages and both themes; all earlier regression scripts pass.

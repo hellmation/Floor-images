@@ -12,12 +12,14 @@ const query = () => location.hash.split('?')[1] || ''
 const clean = <T,>(o?: Partial<T>): Partial<T> => { const r: Partial<T> = {}; if (o) for (const k of Object.keys(o) as (keyof T)[]) if (o[k] !== undefined && o[k] !== null) r[k] = o[k]; return r }
 
 /** State of a page's filters that survives leaving the page. Values given in the address (a drill-down link) start a
- *  fresh set; returning to the same address continues with whatever the person had changed since. */
-export function useViewState<T extends object>(page: string, defaults: T, fromUrl?: Partial<T>): [T, (patch: Partial<T>) => void] {
+ *  fresh set; returning to the same address continues with whatever the person had changed since.
+ *  With `keep`, a value in the address changes only that value and the rest stays as the person left it
+ *  (the dashboard: a link to one of its two views must not undo "Approved only" or the comparison). */
+export function useViewState<T extends object>(page: string, defaults: T, fromUrl?: Partial<T>, keep = false): [T, (patch: Partial<T>) => void] {
   const key = 'view:' + page
   const [v, setV] = useState<T>(() => {
     const s = read<{ src: string; v: Partial<T> }>(key); const q = query()
-    const init = s && s.src === q ? { ...defaults, ...s.v } : { ...defaults, ...clean(fromUrl) }
+    const init = s && s.src === q ? { ...defaults, ...s.v } : { ...defaults, ...(keep && s ? s.v : {}), ...clean(fromUrl) }
     write(key, { src: q, v: init }); return init
   })
   const set = useCallback((patch: Partial<T>) => setV(p => { const n = { ...p, ...patch }; write(key, { src: query(), v: n }); return n }), [key])

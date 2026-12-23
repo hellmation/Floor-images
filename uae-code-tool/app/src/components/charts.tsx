@@ -130,16 +130,18 @@ export function Trend({ series, labels, height = 180, fmt = (v: number) => `${Ma
   const x = (i: number) => padL + (n === 1 ? (w - padL - padR) / 2 : (i / (n - 1)) * (w - padL - padR))
   const y = (v: number) => padT + (1 - v / 100) * (h - padT - padB)
   const area = (s: typeof series[number]) => { const pts = s.values.map((v, i) => v === null ? null : [x(i), y(v)] as [number, number]).filter(Boolean) as [number, number][]; if (pts.length < 2) return ''; return `M${pts[0][0]},${y(0)} ` + pts.map(p => `L${p[0]},${p[1]}`).join(' ') + ` L${pts[pts.length - 1][0]},${y(0)} Z` }
+  const lastY = series.map(s => { const v = s.values.filter(v => v !== null).slice(-1)[0]; return v === undefined || v === null ? null : y(v) })
   const onMove = (e: RPE<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width * w; let best = 0; for (let i = 1; i < n; i++) if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; setHi(best); show(e, <div className="flex flex-col gap-1"><div className="font-semibold">{labels[best]}</div>{series.map(s => <TipRow key={s.name} label={s.name} value={s.values[best] === null ? '—' : fmt(s.values[best]!)} color={s.color} />)}{more && more(best)}</div>) }
   return <div ref={box} className="relative">
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" style={{ direction: 'ltr' }} role="img" aria-label={series.map(s => s.name).join(' · ')} onPointerMove={onMove} onPointerLeave={() => { setHi(null); hide() }}>
       {[0, 25, 50, 75, 100].map(g => <g key={g}><line x1={padL} x2={w - padR} y1={y(g)} y2={y(g)} stroke="var(--line)" /><text x={padL - 6} y={y(g) + 3.5} fontSize="10" textAnchor="end" fill="var(--muted)">{g}%</text></g>)}
       {labels.map((l, i) => <text key={l} x={x(i)} y={h - 8} fontSize="10" textAnchor="middle" fill={hi === i ? 'var(--fg)' : 'var(--muted)'} fontWeight={hi === i ? 600 : 400}>{l}</text>)}
       {hi !== null && <line x1={x(hi)} x2={x(hi)} y1={padT} y2={y(0)} stroke="var(--line-2)" />}
+      {/* end labels: the higher point's label sits above it, the lower one's below, so close values never print on top of each other */}
       {series.map((s, si) => { const pts = s.values.map((v, i) => v === null ? null : [x(i), y(v)] as [number, number]).filter(Boolean) as [number, number][]; const last = pts[pts.length - 1]
         return <g key={s.name}>{si === 0 && <path d={area(s)} fill={s.color} opacity="0.08" />}{pts.length > 1 && <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
           {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={hi === i ? 5 : 4} fill={s.color} stroke="var(--surface)" strokeWidth="2" />)}
-          {last && <text x={last[0] + 8} y={last[1] + 3.5 + (si ? 10 : -4)} fontSize="11" fontWeight="600" fill="var(--fg)" className="num">{fmt(s.values.filter(v => v !== null).slice(-1)[0] as number)}</text>}</g> })}
+          {last && <text x={last[0] + 8} y={last[1] + 3.5 + (lastY.some((o, oi) => oi !== si && o !== null && (o < last[1] || (o === last[1] && oi < si))) ? 10 : -4)} fontSize="11" fontWeight="600" fill="var(--fg)" className="num">{fmt(s.values.filter(v => v !== null).slice(-1)[0] as number)}</text>}</g> })}
     </svg>
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-fg-2">{series.map(s => <span key={s.name} className="flex items-center gap-1.5"><i className="chart-key" style={{ background: s.color }} />{s.name}</span>)}</div>
     {Tip}
