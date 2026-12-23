@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useApp } from '../store/state'
-import { master, effective, effectiveImpact, codeScore, codePoints, isComplete, fulfilRows, rollup } from '../store/scoring'
+import { master, effective, effectiveImpact, codeScore, codePoints, competitionScore, isComplete, fulfilRows, rollup } from '../store/scoring'
 import type { Code, Impact } from '../types'
 import { InfoTip } from './ui'
 
@@ -13,7 +13,7 @@ import { InfoTip } from './ui'
 export type CalcKey =
   | 'overall' | 'assessed' | 'codeScore' | 'gaps' | 'fulfil' | 'fulfilAssessed' | 'pointsLost' | 'readiness' | 'approvedOf'
   | 'stDone' | 'stProgress' | 'stPending' | 'reqAnswers' | 'pctOfCodes' | 'daysLeft' | 'pace' | 'progress' | 'evQuestions'
-  | 'points' | 'approvalRate' | 'share' | 'tiles' | 'heat' | 'trend' | 'byProject' | 'evCoverage' | 'evVerdict' | 'evFolders' | 'myProgress' | 'answerMix' | 'fulfilPct'
+  | 'deptScore' | 'points' | 'approvalRate' | 'share' | 'tiles' | 'heat' | 'trend' | 'byProject' | 'evCoverage' | 'evVerdict' | 'evFolders' | 'myProgress' | 'answerMix' | 'fulfilPct'
 
 export function Calc({ k, codes, approvedOnly = false, live, now, className, scope, children }: { k: CalcKey; /** the codes the figure covers; the whole Code when omitted */ codes?: Code[]; /** the page's "approved only" switch */ approvedOnly?: boolean;
   /** the page's own working, for figures only it can work out */ live?: ReactNode | (() => ReactNode); now?: ReactNode; className?: string; /** names what `codes` are, shown beside the working's title */ scope?: ReactNode; /** when given, the figure itself opens the note */ children?: ReactNode }) {
@@ -108,6 +108,10 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, sco
       what: L('عدد أكواد المقيّم التي ما زالت فيها أسئلة الدليل الثلاثة (وثيقة منظِّمة، إثبات التنفيذ، مراقبة الجودة) دون إجابة.', 'How many of the evaluator\'s codes still have the three evidence questions (governing document, proof of execution, quality monitoring) unanswered.'),
       how: L('نعدّ كل كود بدأ العمل عليه وفيه سؤال دليل واحد على الأقل لم يُجب عنه.', 'Count every started code that has at least one evidence question unanswered.'),
       ex: <>{L('مقيّم بدأ 30 كودًا، و26 منها مكتملة أسئلة الدليل. إذن الرقم الظاهر:', 'An evaluator has started 30 codes and 26 of them have all evidence questions answered. So the figure shown is:')}<bdi dir="ltr" className="calc">30 − 26 = 4</bdi></> },
+    deptScore: { title: L('نتيجة الإدارة', 'Department score'),
+      what: L('مدى امتثال الإدارة لأكوادها هي، بالأدلة المقبولة فقط. لذلك تُقارن إدارة عليها 190 كودًا بإدارة عليها 20 على أساس واحد: الدرجة الكاملة 100% للجميع.', 'How far the department complies with its own codes, counting accepted evidence only. So a department with 190 codes and one with 20 are compared on the same basis: full marks are 100% for both.'),
+      how: L(`النقاط المحققة ÷ نقاط أكواد الإدارة كلها (عالي ${P.high}، متوسط ${P.medium}، منخفض ${P.low}). الكود يكسب نتيجته × نقاطه بعد اعتماده. الإجابة «نعم» أو «جزئي» بلا دليل مقبول تكسب صفرًا، والكود غير المعتمد يكسب صفرًا. الدليل المقبول: مرفق بالمتطلب ولم يقيّمه المراجع «ضعيف».`, `Points earned ÷ the points of all the department's codes (High ${P.high}, Medium ${P.medium}, Low ${P.low}). A code earns its score × its points once approved. A Yes or Partial without accepted evidence earns zero, and so does a code not yet approved. Accepted evidence is attached to the requirement and was not rated Weak by the reviewer.`),
+      ex: <>{L(`إدارة عليها كودان عاليا الأثر: الأول معتمد بنتيجة 100% بأدلة مقبولة، والثاني غير معتمد.`, `A department has two high-impact codes: one approved at 100% with accepted evidence, one not approved.`)}<bdi dir="ltr" className="calc">{P.high} ÷ ({P.high}×2) = 50%</bdi></> },
     points: { title: t('points'),
       what: L('نقاط المقيّم في الترتيب. تجمع بين سرعة الاعتماد وجودة النتيجة.', 'The evaluator\'s points in the standings. They combine how much is approved with how good the result is.'),
       how: L('نصف نسبة الاعتماد + نصف نسبة الامتثال على الأكواد المكتملة الإجابة.', 'Half the approval rate + half the compliance on fully answered codes.'),
@@ -170,8 +174,8 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, sco
   const states = () => { const m = { approved: 0, submitted: 0, returned: 0, draft: 0, none: 0 }; for (const c of cs) m[effective(snap!, cy, c.id).state]++; return m }
   /* compliance in points: every code is worth its impact points and earns score × points. Shown per impact level, with one real code as the pattern.
      `zeroRest`: codes outside `take` earn zero but still count in the possible points (overall); otherwise they are left out (assessed). */
-  const weighted = (take: (f: ReturnType<typeof facts>[number]) => boolean, zeroRest: boolean) => {
-    const F = facts(); const rowsI = IMP.map(([imp, label]) => { const g = F.filter(f => f.imp === imp); const inn = g.filter(f => take(f) && f.s !== null); const base = zeroRest ? g.filter(f => !take(f) || f.s !== null) : inn; const pts = codePoints(cfg, imp)
+  const weighted = (take: (f: ReturnType<typeof facts>[number]) => boolean, zeroRest: boolean, F = facts()) => {
+    const rowsI = IMP.map(([imp, label]) => { const g = F.filter(f => f.imp === imp); const inn = g.filter(f => take(f) && f.s !== null); const base = zeroRest ? g.filter(f => !take(f) || f.s !== null) : inn; const pts = codePoints(cfg, imp)
       return { label, pts, n: base.length, k: inn.length, earned: inn.reduce((a, f) => a + (f.s as number) / 100 * pts, 0), possible: base.length * pts } }).filter(r => r.n > 0 || r.k > 0)
     const top = rowsI.reduce((a, r) => a + r.earned, 0), bot = rowsI.reduce((a, r) => a + r.possible, 0)
     if (!bot) return none(L('لا توجد أكواد تدخل في هذا الحساب بعد.', 'No codes enter this calculation yet.'))
@@ -195,6 +199,8 @@ export function Calc({ k, codes, approvedOnly = false, live, now, className, sco
   const ratio = (a: number, b: number, la: string, lb: string) => <><ul><li>{la}: <b className="num">{a.toLocaleString('en')}</b></li><li>{lb}: <b className="num">{b.toLocaleString('en')}</b></li></ul><Eq res>{a.toLocaleString('en')} ÷ {b.toLocaleString('en')} = {pct(a, b)}</Eq></>
   const built: Partial<Record<CalcKey, () => ReactNode>> = {
     overall: () => weighted(f => f.e.state === 'approved', true),
+    deptScore: () => { const C = new Map(cs.map(c => [c.id, competitionScore(snap!, cy, c)])); const un = [...C.values()].reduce((a, x) => a + x.unbacked, 0)
+      return <>{weighted(f => f.e.state === 'approved', true, facts().map(f => ({ ...f, s: C.get(f.c.id)!.score })))}{un > 0 && <ul><li>{L('إجابات «نعم» أو «جزئي» لم تكسب نقاطًا لعدم وجود دليل مقبول:', 'Yes or Partial answers that earned nothing for want of accepted evidence:')} <b className="num">{un}</b></li></ul>}</> },
     assessed: () => weighted(f => approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c), false),
     heat: () => weighted(f => approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c), false), byProject: undefined,
     gaps: () => { const F = facts().filter(f => (approvedOnly ? f.e.state === 'approved' : isComplete(f.e.answer, f.c)) && f.s !== null); const full = F.filter(f => (f.s as number) >= 100).length

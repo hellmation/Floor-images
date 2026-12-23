@@ -216,6 +216,41 @@ export function standings(snap: Snapshot, cycleId: string): Standing[] {
   return rows
 }
 
+/** Has the reviewer accepted the evidence of this requirement? It has a link, and the reviewer did not rate all the rated links weak. Only asked of approved codes. */
+export function evidenceAccepted(snap: Snapshot, cycleId: string, codeId: string, it: ItemAnswer | undefined): boolean {
+  const ev = it?.evidence || []; if (!ev.length) return false
+  const vs = ev.map(x => snap.reviews.evidenceRatings?.[cycleId]?.[codeId]?.[x.id]?.rating).filter(Boolean)
+  return !vs.length || vs.includes('strong')
+}
+/** What a code earns in the department competition, 0–100: the code score, where a Yes or Partial without accepted evidence earns nothing. A code not yet
+ *  approved earns 0; an approved code that is wholly not applicable is null (left out). `unbacked` counts the answers that lost their points for want of accepted evidence. */
+export function competitionScore(snap: Snapshot, cycleId: string, code: Code): { score: number | null; unbacked: number; approved: boolean } {
+  const e = effective(snap, cycleId, code.id); if (e.state !== 'approved' || !e.answer) return { score: 0, unbacked: 0, approved: false }
+  let sum = 0, n = 0, unbacked = 0
+  for (const r of code.requirements) { const it = e.answer.items[String(r.n)]; const s = itemScore(it?.status ?? null, snap.config); if (s === null) continue; n++
+    if (needsEvidence(it?.status) && !evidenceAccepted(snap, cycleId, code.id, it)) unbacked++; else sum += s }
+  return { score: n ? sum / n : null, unbacked, approved: true }
+}
+/** Departments have from 1 to 190 codes, so each is scored out of its own codes and compared by size as well. Below MIN_RANKED codes one code moves the
+ *  score by more than 10 points: such a department is ranked among the small ones only, not in the overall list. */
+export type DeptSize = 'large' | 'medium' | 'small'
+export const LARGE_FROM = 50, MIN_RANKED = 10
+export const sizeOf = (codes: number): DeptSize => codes >= LARGE_FROM ? 'large' : codes >= MIN_RANKED ? 'medium' : 'small'
+export interface DeptStanding { dept: string; rank: number | null; size: DeptSize; codes: Code[]; approved: number; earned: number; possible: number; score: number; unbacked: number }
+/** The department competition: points earned ÷ points possible over the department's own codes, each code worth its impact points. Equal scores share a rank;
+ *  a department that has earned nothing yet has no rank. */
+export function deptStandings(snap: Snapshot, cycleId: string, group: DeptSize | 'all' = 'all'): DeptStanding[] {
+  const by = new Map<string, Code[]>(); for (const c of master.codes) { const d = departmentOf(snap, cycleId, c.id); if (d) by.set(d, [...(by.get(d) || []), c]) }
+  const rows: DeptStanding[] = [...by].map(([dept, codes]) => { let earned = 0, possible = 0, approved = 0, unbacked = 0
+    for (const c of codes) { const s = competitionScore(snap, cycleId, c); if (s.approved) approved++; unbacked += s.unbacked; if (s.score === null) continue; const w = codePoints(snap.config, effectiveImpact(c, snap.config)); earned += s.score / 100 * w; possible += w }
+    return { dept, rank: null, size: sizeOf(codes.length), codes, approved, earned, possible, score: possible ? Math.round(earned / possible * 1000) / 10 : 0, unbacked } })
+    .filter(r => group === 'all' || r.size === group)
+  const ranks = (r: DeptStanding) => r.score > 0 && (group !== 'all' || r.size !== 'small')
+  rows.sort((a, b) => Number(ranks(b)) - Number(ranks(a)) || b.score - a.score || b.codes.length - a.codes.length)
+  rows.forEach((r, i) => { if (ranks(r)) r.rank = i && rows[i - 1].score === r.score ? rows[i - 1].rank : i + 1 })
+  return rows
+}
+
 export function sortIds(a: string, b: string) {
   const ka = a.replace(/b$/, '').split('.').map(Number), kb = b.replace(/b$/, '').split('.').map(Number)
   for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return (ka[i] ?? -1) - (kb[i] ?? -1)

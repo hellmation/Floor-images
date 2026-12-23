@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
-import { master, rollup, assigneeOf, standings, effective, evPartsPending, departmentOf, deptName } from '../store/scoring'
+import { master, rollup, assigneeOf, deptStandings, effective, evPartsPending, departmentOf, deptName } from '../store/scoring'
 import { pick } from '../i18n'
-import { Bar, Avatar, fmtPct, tone, fmtDay } from '../components/ui'
+import { Bar, fmtPct, tone, fmtDay } from '../components/ui'
 import { Icon } from '../components/icons'
 import { Field } from '../components/Field'
 import { Donut, STATE_COLOR, Ring } from '../components/charts'
@@ -21,7 +21,7 @@ export default function Home() {
   const byDept = useMemo(() => { const g = new Map<string, typeof master.codes>(); for (const c of master.codes) { const k = departmentOf(snap!, cy, c.id) || '_none'; g.set(k, [...(g.get(k) || []), c]) }
     return [...g.entries()].map(([k, codes]) => ({ k, codes, name: k === '_none' ? t('noDept') : deptName(snap!.config, k, lang), r: rollup(snap!, cy, codes, true) }))
       .sort((a, b) => (a.k === '_none' ? 1 : 0) - (b.k === '_none' ? 1 : 0) || b.r.total - a.r.total) }, [snap, cy, lang, t])
-  const table = useMemo(() => standings(snap!, cy), [snap, cy])
+  const table = useMemo(() => deptStandings(snap!, cy).filter(s => s.rank), [snap, cy])
   const acts = useMemo(() => { let returned = 0, drafts = 0, unanswered = 0, replies = 0, evq = 0
     for (const c of mineCodes) { const e = effective(snap!, cy, c.id); if (e.state !== 'none' && evPartsPending(e.answer) > 0) evq++; if (e.state === 'returned') returned++; else if (e.state === 'draft') drafts++; else if (e.state === 'none') unanswered++
       for (const r of c.requirements) { const it = e.answer?.items[String(r.n)]; if (it?.clarify?.flag && snap!.reviews.clarifications?.[cy]?.[c.id]?.[String(r.n)]) replies++ } }
@@ -31,8 +31,6 @@ export default function Home() {
   const total = cycle ? Math.max(1, (Math.max(new Date(cycle.end).getTime(), new Date(cycle.due).getTime()) - new Date(cycle.start).getTime()) / 86400000) : 1
   const elapsed = cycle ? Math.min(100, Math.max(0, ((Date.now() - new Date(cycle.start).getTime()) / 86400000) / total * 100)) : 0
   const cname = cycle ? (lang === 'ar' ? cycle.name : (cycle.name_en || cycle.name)) : ''
-  const uname = (id: string) => { const u = cfg.users.find(x => x.id === id); return u ? (lang === 'ar' ? u.name_ar : u.name_en) : t('unassigned') }
-  const photo = (id: string) => cfg.users.find(x => x.id === id)?.photo
   type Act = { n: number; label: string; href: string; icon: 'alert' | 'edit' | 'question' | 'tasks'; kind: 'bad' | 'warn' | 'flag' | 'muted' }
   const actions: Act[] = ([
     { n: acts.returned, label: t('returnedToYou'), href: '#/my?f=returned', icon: 'alert', kind: 'bad' }, { n: acts.replies, label: t('awaitingYourReply'), href: '#/my?f=clarify', icon: 'question', kind: 'flag' },
@@ -88,7 +86,7 @@ export default function Home() {
           </section>
           <section className="card pad">
             <div className="flex items-center justify-between mb-2"><h2 className="card-title"><Icon name="trophy" className="text-accent-ink" />{t('standings')}</h2><a href="#/standings" className="text-sm">{t('viewAll')}</a></div>
-            {table.length === 0 ? <div className="text-sm text-muted">—</div> : <ol className="m-0 p-0 list-none flex flex-col gap-1">{table.slice(0, 5).map(s => <li key={s.userId} className={`flex items-center gap-2 text-sm rounded-lg px-2 py-1.5 ${s.userId === user!.id ? 'bg-accent-soft' : ''}`}><span className="num w-6 text-center font-bold">{s.rank <= 3 ? ['🥇', '🥈', '🥉'][s.rank - 1] : s.rank}</span><Avatar name={uname(s.userId)} photo={photo(s.userId)} /><span className="flex-1 min-w-0 font-medium leading-snug">{uname(s.userId)}</span><span className="num text-muted text-xs lg:max-xl:hidden">{s.approved}/{s.total}</span><span className="num font-bold w-8 text-end"><Calc k="points" codes={master.codes.filter(c => assigneeOf(c.id, cy, snap!.config) === s.userId)}>{Math.round(s.points)}</Calc></span></li>)}</ol>}
+            {table.length === 0 ? <div className="text-sm text-muted">{t('stNoneYet')}</div> : <ol className="m-0 p-0 list-none flex flex-col gap-1">{table.slice(0, 5).map(s => <li key={s.dept} className="flex items-center gap-2 text-sm rounded-lg px-2 py-1.5"><span className="num w-6 text-center font-bold">{s.rank! <= 3 ? ['🥇', '🥈', '🥉'][s.rank! - 1] : s.rank}</span><span className="flex-1 min-w-0 font-medium leading-snug">{deptName(snap!.config, s.dept, lang)}</span><span className="num text-muted text-xs lg:max-xl:hidden">{s.approved}/{s.codes.length}</span><span className="num font-bold text-end"><Calc k="deptScore" codes={s.codes}>{s.score.toFixed(1)}%</Calc></span></li>)}</ol>}
           </section>
         </div>
       </div>

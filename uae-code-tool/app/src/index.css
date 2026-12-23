@@ -727,3 +727,7 @@ td.code-id { display: table-cell; background: transparent; border-radius: 0; pad
 /* evidence archive: date added and last modified of each file */
 .ev-dates { min-width: 11.4rem; display: grid; gap: .05rem; font-size: .76rem; color: var(--muted); white-space: nowrap; } .ev-dates b { font-weight: 500; } .ev-dates .ev-added { color: var(--fg-2); } .ev-dates .ev-added b { font-weight: 600; }
 @media (max-width: 640px) { .ev-dates { grid-column: 2; white-space: normal; min-width: 0; } }
+/* department standings */
+.st-row > td { vertical-align: middle; } .st-open { display: inline-flex; align-items: center; gap: .45rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer; } .st-open .ico { flex: none; color: var(--muted); transition: transform .2s; } .st-open[aria-expanded="true"] .ico { transform: rotate(180deg); } .st-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.st-codes > td { background: var(--surface-2) !important; } .st-codes h3 { margin: 0 0 .4rem; font-size: .84rem; font-weight: 600; } .st-codes section + section { margin-top: .9rem; } .st-chip { display: inline-flex; gap: .4rem; align-items: baseline; text-decoration: none; }
+.st-rules { list-style: disc; margin: 0; padding-inline-start: 1.2rem; display: grid; gap: .35rem; font-size: .92rem; color: var(--fg-2); }

@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs'
 import { AUDIT_GROUP, auditField, auditGroupOf, auditSubject, auditValue } from '../store/auditDiff'
 import type { Lang, Snapshot, Code } from '../types'
-import { master, listedPartners, criteriaOf, codePoints, effective, codeScore, effectiveImpact, assigneeOf, rollup, standings, sortIds, subById, pillarById, departmentOf, resolveDept, supportDepartments, fulfilRows, fulfilSum, type FulfilRow } from '../store/scoring'
+import { master, listedPartners, criteriaOf, codePoints, effective, codeScore, effectiveImpact, assigneeOf, rollup, standings, deptStandings, sortIds, subById, pillarById, departmentOf, resolveDept, supportDepartments, fulfilRows, fulfilSum, type FulfilRow } from '../store/scoring'
 
 let LANG: Lang = 'ar'
 const H = (ar: string, en: string) => LANG === 'ar' ? ar : en
@@ -123,7 +123,8 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
     [H('نتيجة الكود', 'Code score'), H('متوسط درجات متطلباته (0–100)', 'Average of its requirement scores (0–100)')],
     [H('الامتثال', 'Compliance'), H('مجموع (نتيجة الكود × نقاط أثره) ÷ مجموع نقاط الأكواد', 'Sum of (code score × its impact points) ÷ sum of the codes\' points')],
     [H('الامتثال الكلي', 'Overall compliance'), H('الامتثال محسوبًا على كل الأكواد: المعتمد بنتيجته، وغير المعتمد صفر، والمعتمد «لا ينطبق» بالكامل مستبعد', 'Compliance taken over all codes: an approved code with its score, any other code as zero, a fully not-applicable approved code left out')],
-    [H('نقاط الترتيب', 'Standings points'), H('نصف نسبة الاعتماد + نصف الامتثال على ما أُجيب عنه', 'Half approval rate + half compliance on answered codes')],
+    [H('ترتيب الإدارات', 'Department standings'), H('النقاط المحققة ÷ نقاط أكواد الإدارة كلها. لا يكسب إلا الكود المعتمد، والإجابة بلا دليل مقبول تكسب صفرًا. الإدارة التي عليها أقل من 10 أكواد لا تدخل الترتيب العام', 'Points earned ÷ the points of all the department\'s codes. Only approved codes earn, and an answer without accepted evidence earns zero. A department with fewer than 10 codes is not ranked overall')],
+    [H('نقاط المقيّمين', 'Evaluator points'), H('نصف نسبة الاعتماد + نصف الامتثال على ما أُجيب عنه', 'Half approval rate + half compliance on answered codes')],
   ]
   s.addRows(rows); s.getColumn(1).font = { bold: true }
   rows.forEach((r, i) => { const n = i + 1; const label = String(r[0] || '')
@@ -207,7 +208,12 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
     table(['الاستيفاء', 'Fulfilment'], 'Fulfilment', [CY, { h: ['المستوى', 'Level'], w: 10 }, { h: ['المعرّف', 'ID'], w: 10 }, { h: ['الاسم', 'Name'], w: 40 }, ...FC], groups)
   }
 
-  /* ---------- 8. Evaluators (standings) ---------- */
+  /* ---------- 8. Department standings, then evaluators ---------- */
+  const SZ = { large: H('كبيرة (50 فأكثر)', 'Large (50+)'), medium: H('متوسطة (10–49)', 'Medium (10–49)'), small: H('صغيرة (أقل من 10)', 'Small (under 10)') }
+  const inSize = new Map((['large', 'medium', 'small'] as const).flatMap(g => deptStandings(snap, cycleId, g).map(r => [r.dept, r.rank] as const)))
+  table(['ترتيب الإدارات', 'Department standings'], 'DeptStandings', [CY, { h: ['المركز العام', 'Overall rank'], w: 8 }, { h: ['الإدارة', 'Department'], w: 38 }, { h: ['الحجم', 'Size'], w: 18 }, { h: ['المركز في الفئة', 'Rank in size group'], w: 9 }, { h: ['الأكواد', 'Codes'], w: 8 }, { h: ['معتمد', 'Approved'], w: 9 }, { h: ['النقاط المحققة', 'Points earned'], w: 10, fmt: NUM }, { h: ['النقاط الممكنة', 'Points possible'], w: 10, fmt: NUM }, { h: ['النتيجة', 'Score'], w: 9, fmt: PCT }, { h: ['إجابات بلا دليل مقبول', 'Answers without accepted evidence'], w: 12 }],
+    deptStandings(snap, cycleId).map(r => { const d = cfg.departments?.find(x => x.id === r.dept); return [cycleId, r.rank, d ? nm(d) : r.dept, SZ[r.size], inSize.get(r.dept) ?? null, r.codes.length, r.approved, Math.round(r.earned * 10) / 10, r.possible, r.possible ? r.earned / r.possible : null, r.unbacked] }))
+
   const st = standings(snap, cycleId)
   table(['المقيّمون', 'Evaluators'], 'Evaluators', [CY, { h: ['المركز', 'Rank'], w: 7 }, { h: ['المقيّم', 'Evaluator'], w: 22 }, { h: ['المعرّف', 'User ID'], w: 18 }, { h: ['الدور', 'Role'], w: 10 }, { h: ['المشاريع', 'Projects'], w: 8 }, { h: ['أكواد مُسندة', 'Assigned codes'], w: 9 }, { h: ['مُجاب', 'Answered'], w: 8 }, { h: ['معتمد', 'Approved'], w: 8 }, { h: ['نسبة الاعتماد', 'Approval rate'], w: 9, fmt: PCT }, { h: ['الامتثال', 'Compliance'], w: 9, fmt: PCT }, { h: ['النقاط', 'Points'], w: 8, fmt: NUM }, { h: ['توضيحات مفتوحة', 'Open clarifications'], w: 9 }],
     cfg.users.filter(u => u.active && u.role !== 'viewer').map(u => { const sx = st.find(x => x.userId === u.id); const mine = facts.filter(f => f.assignee === u.id)
