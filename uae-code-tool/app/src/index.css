@@ -793,3 +793,23 @@ html[dir="rtl"] .rg-hero { background: linear-gradient(240deg, var(--surface) 50
 /* Dashboard: executive and analyst views */
 .dash-views { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: -.4rem 0 1.1rem; } .dash-views .seg.ftabs > button { padding-inline: 1.1rem; font-size: .95rem; }
 .dash-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .8rem 1.1rem; border: 1px dashed var(--line-2); border-radius: var(--r-card); color: var(--fg-2); font-size: .92rem; }
+/* Collapsible menu: on desktop widths the menu can shrink to a strip of icons; names appear beside an icon on hover or keyboard focus.
+   The stylesheet !important wins over the inline --rail set by the resize grip, so the chosen width comes back on expanding. */
+.rail { transition: transform .25s var(--ease), width .2s var(--ease); } .content { transition: margin-inline-start .2s var(--ease); }
+.rail-tip { display: none; }
+@media (min-width: 1025px) {
+  html.rail-mini { --rail: 64px !important; }
+  html.rail-mini .rail-grip, html.rail-mini .rail-cycle, html.rail-mini .rail .rail-hide { display: none; }
+  html.rail-mini .rail-brand { justify-content: center; padding-inline: 0; }
+  html.rail-mini .rail-nav { padding-inline: .6rem; }
+  html.rail-mini .rail .nav-group { font-size: 0; padding: 0; height: 1px; margin: .55rem .5rem; background: var(--line); }
+  html.rail-mini .rail-nav > div:first-child > .nav-group { display: none; }
+  html.rail-mini .rail .nav-rule { margin-inline: .5rem; }
+  html.rail-mini .rail .nav-link { justify-content: center; padding-inline: 0; min-height: 2.25rem; }
+  html.rail-mini .rail .nav-link .ico { width: 20px; height: 20px; }
+  html.rail-mini .rail .nav-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html.rail-mini .rail .nav-n { position: absolute; top: 1px; inset-inline-end: 1px; min-width: 1.05rem; height: 1.05rem; padding: 0 .22rem; font-size: .62rem; }
+  html.rail-mini .rail-user { flex-direction: column; padding-inline: 0; gap: .35rem; }
+  html.rail-mini .rail-tip { display: block; position: fixed; inset-inline-start: calc(var(--rail) + 8px); transform: translateY(-50%); z-index: 60; pointer-events: none; padding: .35rem .65rem; border-radius: 8px; background: var(--fg); color: var(--bg); font-size: .82rem; font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-2); }
+}
+@media (min-width: 1025px) and (max-height: 820px) { html.rail-mini .rail .nav-link { min-height: 2rem; padding-block: .2rem; } html.rail-mini .rail .nav-group, html.rail-mini .rail .nav-rule { margin-block: .3rem; } html.rail-mini .rail-brand { padding-block: .6rem .4rem; } html.rail-mini .rail-user { padding-block: .45rem; gap: .15rem; } }

@@ -126,7 +126,7 @@ All tests ran on made-up data in a test browser. Not tested: a real screen reade
 | # | Recommendation | Why | Size |
 |---|---|---|---|
 | 1 | Watch three evaluators and one reviewer do a normal task, and time it | Real use will show what the audit cannot | Half a day |
-| 2 | Let the menu collapse to icons | Fits every laptop screen and gives tables more room | Small |
+| 2 | Let the menu collapse to icons | Fits every laptop screen and gives tables more room | Done in v1.4 |
 | 3 | Split the dashboard into an executive view and an analyst view | One long page serves neither managers nor analysts well | Done in v1.3 |
 | 4 | Saved views on Browse and Review ("My high-impact codes without evidence") | Filters are remembered, but only the last set | Medium |
 | 5 | Supply approved FTA photographs for the sign-in and Home pages | Gives the tool an identity that generated pictures cannot | Small once photos exist |
@@ -160,3 +160,15 @@ The dashboard is now two views of the same data, chosen with a switch under the 
 - Trend chart: the two end labels no longer print on top of each other when the values are close.
 
 Checks on made-up data in a test browser: the 17 cards of the old dashboard were compared with the two views one by one (17 found, text identical, none shown twice); no sideways scroll at 1440, 1180 and 390 px in English and Arabic; automated accessibility check clean for both views in both languages and both themes; all earlier regression scripts pass.
+
+## Update, v1.4: collapsible menu
+
+On desktop widths the side menu can shrink to a 64 px strip of icons, which gives tables and charts about 184 px more width at the default menu size.
+
+- Three ways to collapse or expand: the button at the start of the top bar, the `[` key, or the search box ("Collapse the menu to icons" / "Expand the menu").
+- Collapsed, each icon shows its page name beside it on hover and on keyboard focus. The names stay available to screen readers.
+- The choice is remembered on the computer. A menu width set by dragging comes back when the menu is expanded again.
+- On phones and tablets nothing changes: the menu is still a drawer with full names.
+- Collapsed, the full administrator menu (16 links) fits a 1366 x 768 laptop screen without scrolling.
+
+Checks on made-up data in a test browser: button, key and search in English and Arabic, light and dark, administrator and evaluator; automated accessibility check clean on 12 pages with the menu collapsed; all earlier regression scripts pass.

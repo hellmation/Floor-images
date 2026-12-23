@@ -44,6 +44,7 @@ const P: Record<string, string> = {
   grid: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z',
   compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm3.6-12.6-2 5.2-5.2 2 2-5.2z',
   arrowUp: 'M12 19V5m-6 6 6-6 6 6',
+  sidebar: 'M4 5h16v14H4zM9.5 5v14',
   keyboard: 'M3 7h18v10H3zM7 10.5h.01M11 10.5h.01M15 10.5h.01M7.5 14h9',
   print: 'M7 8V3h10v5M7 17H4V9.5h16V17h-3M7 14h10v7H7z',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z',

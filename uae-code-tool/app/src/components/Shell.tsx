@@ -12,13 +12,17 @@ import { exportWorkbook } from '../export/excel'
 import { FolderUpdatesBar, useFolderUpdates } from './FolderUpdates'
 import { pushRecent, readRecent } from '../store/local'
 
-const RAIL_KEY = 'uae-code-tool:rail-width', RAIL_DEFAULT = 248, RAIL_MIN = 200, RAIL_MAX = 440
+const MINI_KEY = 'uae-code-tool:rail-mini', RAIL_KEY = 'uae-code-tool:rail-width', RAIL_DEFAULT = 248, RAIL_MIN = 200, RAIL_MAX = 440
 export function Shell({ page, children }: { page: string; children: ReactNode }) {
   const app = useApp(); const { t, lang, setLang, theme, setTheme, snap, user, isAdmin, canReview, cycleId, setCycleId, refresh, adapter, lastSync, error, needsReconnect, reconnect } = app
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [pal, setPal] = useState(false)
   const [help, setHelp] = useState(false)
+  /* The menu can shrink to a strip of icons (desktop widths only; on a phone it stays a drawer). The choice is kept on this computer. */
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem(MINI_KEY) === '1' } catch { return false } })
+  const [tip, setTip] = useState<{ text: string; y: number } | null>(null)
+  useEffect(() => { document.documentElement.classList.toggle('rail-mini', mini); try { localStorage.setItem(MINI_KEY, mini ? '1' : '0') } catch { /* not saved */ } if (!mini) setTip(null) }, [mini])
   const [far, setFar] = useState(false)
   const [railPx, setRailPx] = useState(RAIL_DEFAULT)
   const [busy, setBusy] = useState(false)
@@ -57,6 +61,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
   const doExport = async () => { if (!cycleId) return; setBusy(true); try { await exportWorkbook(snap!, cycleId, lang); toast(t('exportDone'), 'ok') } catch (e) { toast(t('exportFailed'), 'bad'); console.error(e) } finally { setBusy(false) } }
   const uname = lang === 'ar' ? user!.name_ar : user!.name_en
   /* Every page the person can open, for the search, the tab title and the keyboard shortcuts. */
+  const showTip = (e: { currentTarget: HTMLElement }, text: string) => { if (!mini || innerWidth <= 1024) return; const b = e.currentTarget.getBoundingClientRect(); setTip({ text, y: b.top + b.height / 2 }) }
   const pages = [...groups.filter(g => !g.rule).flatMap(g => g.items), ...(slim ? follow : [])]
   const codeId = page === 'code' ? decodeURIComponent(location.hash.replace(/^#\/code\//, '').split('?')[0]) : ''
   useEffect(() => { const name = pages.find(([k]) => k === page)?.[1]; document.title = [codeId, codeId ? t('browse') : name, t('appName')].filter(Boolean).join(' · ') })
@@ -70,6 +75,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
       if (e.ctrlKey || e.metaKey || e.altKey || !el || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || document.querySelector('[role="dialog"]')) return
       if (e.code === 'Slash') { e.preventDefault(); if (e.shiftKey) setHelp(true); else setPal(true); return }
       if (e.shiftKey) return
+      if (e.code === 'BracketLeft') { e.preventDefault(); setMini(m => !m); return }
       if (e.code === 'KeyG') { gAt.current = Date.now(); return }
       if (GO[e.code] && Date.now() - gAt.current < 1500) { gAt.current = 0; e.preventDefault(); location.hash = '#/' + GO[e.code] } }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
@@ -83,6 +89,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
     { id: 'print', label: t('actPrint'), icon: 'print', alt: both('actPrint') + ' pdf', run: () => setTimeout(() => window.print(), 80) },
     { id: 'dexec', label: `${t('dashboard')}: ${t('dashExec')}`, icon: 'flag', alt: both('dashboard') + ' ' + both('dashExec') + ' manager management', run: () => { location.hash = '#/dashboard?view=exec' } },
     { id: 'danalyst', label: `${t('dashboard')}: ${t('dashAnalyst')}`, icon: 'chart', alt: both('dashboard') + ' ' + both('dashAnalyst') + ' analysis details gaps heat map', run: () => { location.hash = '#/dashboard?view=analyst' } },
+    { id: 'mini', label: t(mini ? 'menuExpand' : 'menuCollapse'), icon: 'sidebar', kbd: '[', alt: both('menuExpand') + ' ' + both('menuCollapse') + ' ' + both('menu') + ' sidebar icons', run: () => setMini(m => !m) },
     { id: 'keys', label: t('kbTitle'), icon: 'keyboard', kbd: '?', alt: both('kbTitle'), run: () => setHelp(true) }]
   // Mouse spotlight on glass cards: the card under the pointer gets --mx/--my for its radial highlight.
   useEffect(() => { let raf = 0; let ev: PointerEvent | null = null; const h = (e: PointerEvent) => { ev = e; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const c = (ev?.target as Element | null)?.closest?.('.card') as HTMLElement | null; if (!c || !ev) return; const b = c.getBoundingClientRect(); c.style.setProperty('--mx', ((ev.clientX - b.left) / b.width * 100).toFixed(1) + '%'); c.style.setProperty('--my', ((ev.clientY - b.top) / b.height * 100).toFixed(1) + '%') }) }; document.addEventListener('pointermove', h, { passive: true }); return () => { document.removeEventListener('pointermove', h); cancelAnimationFrame(raf) } }, [])
@@ -91,17 +98,19 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
       <button type="button" className="skip-link" onClick={() => { const m = document.getElementById('main'); m?.focus(); m?.scrollIntoView() }}>{t('skipToContent')}</button>
       <aside className={`rail ${open ? 'open' : ''}`}>
         <div className="rail-grip" role="separator" aria-orientation="vertical" aria-valuenow={railPx} aria-valuemin={RAIL_MIN} aria-valuemax={RAIL_MAX} aria-label={t('resizeMenu')} title={t('resizeMenu')} tabIndex={0} onPointerDown={startResize} onDoubleClick={() => setRail(RAIL_DEFAULT)} onKeyDown={e => { const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0; if (!d) return; e.preventDefault(); setRail(railW.current + d * (document.documentElement.dir === 'rtl' ? -1 : 1)) }} />
-        <a href="#/home" className="flex items-center gap-3 px-4 pt-4 pb-3 no-underline text-fg">
-          <img src={emblem} alt="" className="w-9 h-9" /><div className="min-w-0"><div className="font-bold leading-tight">{t('appName')}</div><div className="text-xs text-muted truncate">{lang === 'ar' ? cfg.entity.name_ar : cfg.entity.name_en}</div></div>
+        <a href="#/home" className="rail-brand flex items-center gap-3 px-4 pt-4 pb-3 no-underline text-fg" title={mini ? t('appName') : undefined}>
+          <img src={emblem} alt="" className="w-9 h-9" /><div className="rail-hide min-w-0"><div className="font-bold leading-tight">{t('appName')}</div><div className="text-xs text-muted truncate">{lang === 'ar' ? cfg.entity.name_ar : cfg.entity.name_en}</div></div>
         </a>
-        <div className="px-3 pb-2"><div className="panel px-3 py-2 text-xs"><div className="text-muted">{t('currentCycle')}</div><div className="font-semibold leading-snug hidden md:block">{cname(cycle)}</div><select className="select !py-1 text-xs md:hidden" value={cycleId || ''} onChange={e => { if (window.__leaveGuard && !window.__leaveGuard()) { e.target.value = cycleId || ''; return } setCycleId(e.target.value) }} aria-label={t('cycle')}>{cfg.cycles.map(c => <option key={c.id} value={c.id}>{cname(c)}</option>)}</select>{cycle && <div className="text-muted">{t('dueDate')}: <bdi>{fmtDay(cycle.due, lang)}</bdi></div>}</div></div>
-        <nav className="rail-nav px-3 flex-1 overflow-y-auto" aria-label={t('menu')}>{groups.map(g => <div key={g.label || 'follow'}>{g.rule ? <div className="nav-rule" /> : <div className="nav-group">{g.label}</div>}{g.items.map(([k, l, ic]) => <a key={k} href={'#/' + k} className="nav-link" aria-current={(g.rule ? inFollow : page === k) || (page === 'code' && k === 'browse') ? 'page' : undefined}><Icon name={ic} /><span className="nav-t">{l}</span>{k === 'focal' && waitingN > 0 && <b className="nav-n num" title={lang === 'ar' ? 'ملفات بانتظار المراجعة' : 'Files waiting for review'}>{waitingN}</b>}</a>)}</div>)}</nav>
-        <div className="p-3 border-t border-line flex items-center gap-2"><Avatar name={uname} photo={user!.photo} /><div className="min-w-0 flex-1"><div className="font-semibold text-sm truncate">{uname}</div><div className="text-xs text-muted">{t(user!.role === 'admin' ? 'adminRole' : user!.role === 'viewer' ? 'viewerRole' : 'evaluatorRole')}</div></div><button className="btn btn-ghost btn-icon" title={t('signOut')} onClick={() => app.setUserId(null)}><Icon name="logout" className="ico-mirror" /></button></div>
+        <div className="rail-cycle px-3 pb-2"><div className="panel px-3 py-2 text-xs"><div className="text-muted">{t('currentCycle')}</div><div className="font-semibold leading-snug hidden md:block">{cname(cycle)}</div><select className="select !py-1 text-xs md:hidden" value={cycleId || ''} onChange={e => { if (window.__leaveGuard && !window.__leaveGuard()) { e.target.value = cycleId || ''; return } setCycleId(e.target.value) }} aria-label={t('cycle')}>{cfg.cycles.map(c => <option key={c.id} value={c.id}>{cname(c)}</option>)}</select>{cycle && <div className="text-muted">{t('dueDate')}: <bdi>{fmtDay(cycle.due, lang)}</bdi></div>}</div></div>
+        <nav className="rail-nav px-3 flex-1 overflow-y-auto" aria-label={t('menu')}>{groups.map(g => <div key={g.label || 'follow'}>{g.rule ? <div className="nav-rule" /> : <div className="nav-group">{g.label}</div>}{g.items.map(([k, l, ic]) => <a key={k} href={'#/' + k} className="nav-link" onPointerEnter={e => showTip(e, l)} onFocus={e => showTip(e, l)} onPointerLeave={() => setTip(null)} onBlur={() => setTip(null)} aria-current={(g.rule ? inFollow : page === k) || (page === 'code' && k === 'browse') ? 'page' : undefined}><Icon name={ic} /><span className="nav-t">{l}</span>{k === 'focal' && waitingN > 0 && <b className="nav-n num" title={lang === 'ar' ? 'ملفات بانتظار المراجعة' : 'Files waiting for review'}>{waitingN}</b>}</a>)}</div>)}</nav>
+        <div className="rail-user p-3 border-t border-line flex items-center gap-2"><span className="shrink-0" title={mini ? uname : undefined}><Avatar name={uname} photo={user!.photo} /></span><div className="rail-hide min-w-0 flex-1"><div className="font-semibold text-sm truncate">{uname}</div><div className="text-xs text-muted">{t(user!.role === 'admin' ? 'adminRole' : user!.role === 'viewer' ? 'viewerRole' : 'evaluatorRole')}</div></div><button className="btn btn-ghost btn-icon" title={t('signOut')} onClick={() => app.setUserId(null)}><Icon name="logout" className="ico-mirror" /></button></div>
       </aside>
+      {mini && tip && <div className="rail-tip" style={{ top: tip.y }} aria-hidden="true">{tip.text}</div>}
       {open && <div className="backdrop lg:hidden" style={{ zIndex: 25 }} onClick={() => setOpen(false)} />}
       <div className="content">
         <header className="topbar">
           <button className="btn btn-ghost btn-icon lg:hidden" onClick={() => setOpen(o => !o)} aria-label={t('menu')}><Icon name="menu" /></button>
+          <button type="button" className="rail-toggle btn btn-ghost btn-icon hidden lg:inline-flex" onClick={() => setMini(m => !m)} aria-expanded={!mini} aria-label={t(mini ? 'menuExpand' : 'menuCollapse')} title={`${t(mini ? 'menuExpand' : 'menuCollapse')}  [`}><Icon name="sidebar" className="ico-mirror" /></button>
           <button className="search-btn hidden sm:inline-flex" onClick={() => setPal(true)}><Icon name="search" /><span className="flex-1 text-start">{t('searchHint')}</span><span className="kbd">{navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K'}</span></button>
           <button className="btn btn-ghost btn-icon sm:hidden" onClick={() => setPal(true)} aria-label={t('search')}><Icon name="search" /></button>
           <div className="ms-auto flex items-center gap-2">
@@ -121,7 +130,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
       {help && <Shortcuts onClose={() => setHelp(false)} rows={[
         [[navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K', '/'], t('kbSearch')],
         ...([['H', 'home'], ['M', 'my'], ['B', 'browse'], ['D', 'dashboard'], ['S', 'standings']] as const).map(([k, p]) => [['G', t('kbThen'), k], pages.find(x => x[0] === p)?.[1] || t(p === 'my' ? 'myWork' : p)] as [string[], string]),
-        [['Alt ←', 'Alt →'], t('kbCode')], [['?'], t('kbHelp')], [['Esc'], t('kbEsc')]]} />}
+        [['Alt ←', 'Alt →'], t('kbCode')], [['['], t('kbMenu')], [['?'], t('kbHelp')], [['Esc'], t('kbEsc')]]} />}
     </div>
   )
 }
