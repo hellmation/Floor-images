@@ -211,3 +211,23 @@ A new page in the Guidance group, written as material for a guidance session. It
 **Size.** The single file grows from 3.4 MB to about 5.3 MB, almost all of it the four pictures.
 
 Checks on made-up data in a test browser: every scene in English light and Arabic dark at 1440 x 900 and 1366 x 768; presenter view at 1366 x 768 and 1920 x 1080 (every scene fits above the control bar); phone width 390 (no overflow); reduced motion; print; calculator and quiz results; links; search; an evaluator's view; automated accessibility check clean in both languages and themes; all earlier regression scripts pass. Not checked: a real projector, a screen reader, or a browser older than 2023.
+
+## Update, v1.7: Evidence guidelines as a workshop page
+
+The Evidence guidelines page now works the way "Introducing the Code" does: eleven scenes in one scroll, with motion, photographs and a presenter view. Both pages run on one shared engine.
+
+**What it covers.** The five steps for judging a requirement; the four answers; the three things evidence proves; strong or weak evidence, and protecting the data; the seventeen types in numbers; the types in five families; a practice quiz; a suggested 45-minute workshop plan with three activities; the full searchable list of types; next steps.
+
+**What did not change.** The wording of the guidance and of every type is the wording already in the tool. The full list keeps its search, "Open all", and the codes that use each type. The label under a criterion on a code page still opens its type here. Nothing on this page changes an answer or a score.
+
+**What is new and is my arrangement, not text from the UAE Code.** The five families (On paper, What the customer sees, By the numbers, Behind the service, In the field), the workshop plan and activities, and the quiz. The quiz shows four real monitoring criteria from the Code (codes 2.4.8, 1.4.1, 8.6.3 and 1.9.6) and asks which evidence fits; the choices are the tool's own "best evidence" lines. The page says this.
+
+**Photographs.** Seven photographs from the Open Images set, each listed there under the Creative Commons Attribution 2.0 licence with its author and source page: a library aisle, book stacks, a fountain pen on a written page, a keyboard, a measuring dial, a padlock with its key, and a lobby. They are cropped and lightly colour-graded, credited on the page with links to the source pages, and none shows a person. They are 1,024 pixels wide, so where one fills the screen it is softened on purpose, and elsewhere they sit in frames. The licence is taken from the set's own listing; the source pages could not be opened from the build machine to check it again. The Unsplash research dataset was downloaded and then deleted unused, because its terms do not allow republishing.
+
+**Motion.** A collage of five photographs that rises in and drifts with the scroll; word-by-word titles; a line that draws through the five steps; bars that grow while their figures count up; a scene that stays in place while the scroll walks through the five families, with the photograph cross-fading; cards that arrive in sequence; a quiz that reacts. All of it is off under reduced motion.
+
+**Presenter view.** The same as on the introduction page. The full list of types is the one scene that scrolls instead of being scaled to fit.
+
+**Also.** Choosing a bar or a family card opens that type in the full list. "Print the guidelines" opens every type first, then prints (16 A4 pages, without photographs or the quiz). The single file grows from about 5.3 MB to about 6.0 MB.
+
+Checks on made-up data in a test browser: every scene in English light and Arabic dark at 1440 x 900 and 1366 x 768; presenter view at 1366 x 768 (every scene fits, keys, auto-play, stop, Esc); the link from a code page; bars, cards, search, open all; the quiz; phone width 390 (no overflow); reduced motion; print; an evaluator's view; automated accessibility check clean in English light, English dark and Arabic dark; the introduction page retested after the engine was shared; all earlier regression scripts pass. Not checked: a real projector, a screen reader, or a browser older than 2023.
