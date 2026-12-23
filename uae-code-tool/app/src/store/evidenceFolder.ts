@@ -197,7 +197,8 @@ for (const [k, exts] of Object.entries({ pdf: 'pdf', word: 'doc docx docm dotx r
   mail: 'msg eml', media: 'mp4 mov avi mkv wmv webm mp3 wav m4a', zip: 'zip rar 7z gz tar', text: 'txt md json xml html htm log', link: 'url lnk webloc' } as Record<FileKind, string>)) for (const e of exts.split(' ')) KIND[e] = k as FileKind
 export const kindOf = (ext: string): FileKind => KIND[ext.toLowerCase()] || 'other'
 export interface ScanFile { name: string; ext: string; kind: FileKind; size: number; modified: number; /** folder of the file, relative to the scanned root */ dir: string; codeId: string | null; pillarId: string | null }
-export interface ScanResult { root: string; at: string; ms: number; files: ScanFile[]; /** code id -> its folder (relative path), also when the folder is empty */ codeFolders: Record<string, string>; folders: number; truncated: boolean; errors: number; /** the reading did not cover the whole folder: stopped, cut at the file limit, or a sub-folder could not be read */ partial?: boolean }
+export interface Known { firstAt: string; seen: Map<string, string> }
+export interface ScanResult { root: string; at: string; ms: number; files: ScanFile[]; /** code id -> its folder (relative path), also when the folder is empty */ codeFolders: Record<string, string>; folders: number; truncated: boolean; errors: number; /** when the tool first saw each file (empty for files already there at the first reading), kept with the reading so the dates show before the folder is read again */ known?: Known; /** the reading did not cover the whole folder: stopped, cut at the file limit, or a sub-folder could not be read */ partial?: boolean }
 const CODE_AT_START = /^\s*(?:(?:الكود|كود|Code)\s*[-_#]?\s*)?(\d+\.\d+\.\d+[a-z]?)(?!\d|\.\d)/i
 const SKIP_FILE = /^(?:\.|~\$|Thumbs\.db$|desktop\.ini$|_فحص ربط الأداة)/i
 const MAX_FILES = 25000, MAX_DEPTH = 9

@@ -9,9 +9,9 @@ import { normaliseUrl } from './CodeView'
 import type { ItemAnswer, ReviewsFile } from '../types'
 import { intakeOf, intakeFolderPath, intakeSig, type IntakeFile } from '../store/intake'
 import { AuditLog } from '../components/AuditLog'
-import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvidenceRoot, linkFocalRoot, focalRootReady, focalRootState, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, scannedFile, copyIntoCodeFolder, type DirCache, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
+import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvidenceRoot, linkFocalRoot, focalRootReady, focalRootState, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, scannedFile, copyIntoCodeFolder, type DirCache, type Known, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
 import { pick, pickDesc } from '../i18n'
-import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp, Modal } from '../components/ui'
+import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp, InfoTip, Modal } from '../components/ui'
 import { FilterBar, FilterChip, FilterSearch, FilterTabs } from '../components/filters'
 import { Ring } from '../components/charts'
 import { Icon, type IconName } from '../components/icons'
@@ -24,8 +24,8 @@ import { norm } from '../components/Shell'
 /* The page serves two folders: the team's own evidence folder ("team") and the folder where the departments' focal points
  * leave their evidence ("focal"). Each keeps its own last reading, folder link and first-seen times for this tab. */
 export type ArchiveSource = 'team' | 'focal'
-type Mem = { scan: ScanResult | null; dir: FileSystemDirectoryHandle | null; seen: Map<string, string> | null }
-const mem: Record<ArchiveSource, Mem> = { team: { scan: null, dir: null, seen: null }, focal: { scan: null, dir: null, seen: null } }
+type Mem = { scan: ScanResult | null; dir: FileSystemDirectoryHandle | null; known: Known | null }
+const mem: Record<ArchiveSource, Mem> = { team: { scan: null, dir: null, known: null }, focal: { scan: null, dir: null, known: null } }
 let scanning = false; let transferring = false
 /** Re-reads the focal points' folder without showing anything, only when this computer already has permission and no reading or transfer is under way. Null when nothing (or not everything) was read. */
 export async function quietFocalRead(knownRoot = ''): Promise<ScanResult | null> {
@@ -73,15 +73,15 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const setAuto = (v: boolean) => { setAutoRaw(v); try { localStorage.setItem(AUTO_KEY, v ? '1' : '0') } catch { /* this visit only */ } }
   const alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  const [seen, setSeen] = useState<Map<string, string> | null>(M.seen)
+  const [known, setKnown] = useState<Known | null>(M.known); const seen = known?.seen || null
   /* a finished reading is shown at once, then compared with the shared previous reading: what appeared, disappeared or changed is written to the change log */
   const apply = (r: ScanResult, _prev: ScanResult | null, announce: boolean) => {
     M.scan = r; void rememberScan(r, scanKey); if (alive.current) setScan(r)
     /* an unfinished reading is shown but never saved as the folder's shared record: the files it did not reach would be logged as removed */
     if (r.partial) return
     void recordFolderScan(r, isFocal ? 'focal' : undefined).then(d => { if (!d) return
-      M.seen = new Map(d.inv.files.filter(f => f.seen).map(f => [scanFileKey(f), f.seen as string])); if (!alive.current) return
-      setSeen(M.seen); if (d.first) { setFresh(new Set()); return }
+      M.known = { firstAt: d.inv.firstAt, seen: new Map(d.inv.files.map(f => [scanFileKey(f), f.seen || ''])) }; if (M.scan === r) void rememberScan({ ...r, known: M.known }, scanKey); if (!alive.current) return
+      setKnown(M.known); if (d.first) { setFresh(new Set()); return }
       if (d.added.length) setFresh(x => new Set([...x, ...d.added.map(scanFileKey)]))
       const n = d.added.length + d.removed.length + d.modified.length
       if (n && announce) toast(`${L('تغيّر مجلد الأدلة', 'The evidence folder changed')}: ${[d.added.length && `+${d.added.length} ${L('ملف جديد', 'new')}`, d.removed.length && `−${d.removed.length} ${L('محذوف', 'removed')}`, d.modified.length && `${d.modified.length} ${L('معدّل', 'modified')}`].filter(Boolean).join(' · ')} — ${L('سُجّل في سجل التغييرات', 'recorded in the change log')}`, 'ok') })
@@ -99,7 +99,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   }
   const refreshRef = useRef(refresh); refreshRef.current = refresh
   useEffect(() => { let on = true
-    const start = async () => { if (!M.scan) { const r = await recallScan(scanKey); if (on && r && !M.scan) { M.scan = r; setScan(r) } } if (on && autoPref()) void refreshRef.current() }
+    const start = async () => { if (!M.scan) { const r = await recallScan(scanKey); if (on && r && !M.scan) { M.scan = r; setScan(r); if (r.known && !M.known) { M.known = r.known; setKnown(r.known) } } } if (on && autoPref()) void refreshRef.current() }
     void start(); return () => { on = false } }, [])
   useEffect(() => { if (!auto) return
     const id = window.setInterval(() => { void refreshRef.current() }, AUTO_EVERY)
@@ -121,6 +121,14 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   const [limit, setLimit] = useState(PAGE)
   useEffect(() => { setLimit(PAGE) }, [p, dep, st, q, al, ik, who])
   const day = (ms: number) => ms ? new Date(ms).toLocaleDateString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+  /* When a file was added. A browser cannot read that from the folder, so it is the first reading that showed the file; for a file the
+     tool copied here itself, the time it was copied. `before`: the file was already there at the first reading, so only the latest possible date is known. */
+  const addedOf = (f: { dir: string; name: string }, copied?: IntakeFile): { at: string; before: boolean } | null => { const s = known?.seen.get(scanFileKey(f)); if (s === undefined) return null
+    return s ? { at: s, before: false } : copied && !copied.already && copied.at < known!.firstAt ? { at: copied.at, before: false } : { at: known!.firstAt, before: true } }
+  const addedText = (a: { at: string; before: boolean }) => `${a.before ? L('في أو قبل', 'on or before') + ' ' : ''}${day(new Date(a.at).getTime())}`
+  const Dates = ({ f, copied }: { f: ScanFile; copied?: IntakeFile }) => { const a = addedOf(f, copied)
+    return <span className="ev-dates"><span className="ev-added" title={a ? `${a.before ? L('كان موجودًا عند أول قراءة للمجلد', 'Already there when the folder was first read') : L('رُصد أول مرة', 'First seen')}: ${fmtDate(a.at, lang)}` : L('يُسجَّل عند القراءة القادمة للمجلد', 'Recorded at the next reading of the folder')}><b>{L('أُضيف', 'Added')}</b> <span className="num">{a ? addedText(a) : '—'}</span></span><span><b>{L('عُدّل', 'Modified')}</b> <span className="num">{day(f.modified)}</span></span></span> }
+  const stampLocal = (v: string | number) => { if (!v) return ''; const d = new Date(v); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
   const n0 = (x: number) => x.toLocaleString('en')
   const kindName = (k: FileKind) => { const x = KIND.get(k)!; return lang === 'ar' ? x.ar : x.en }
 
@@ -281,14 +289,15 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
 
   const exportCsv = () => {
     const esc = (v: string | number) => { const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
-    const head = [L('الكود', 'Code'), L('المحور', 'Pillar'), L('الإدارة المسؤولة', 'Responsible department'), L('حالة المجلد', 'Folder state'), L('عدد الملفات', 'Files'), L('اسم الملف', 'File name'), L('النوع', 'Type'), L('الحجم', 'Size'), L('آخر تعديل', 'Last modified'), L('المجلد', 'Folder'), ...(isFocal ? [L('قرار المراجعة', 'Review decision'), L('من', 'By'), L('نُسخ إلى / سبب عدم القبول', 'Copied to / reason not accepted'), L('شركاء الإدارة', 'Department partners')] : [])]
+    const head = [L('الكود', 'Code'), L('المحور', 'Pillar'), L('الإدارة المسؤولة', 'Responsible department'), L('حالة المجلد', 'Folder state'), L('عدد الملفات', 'Files'), L('اسم الملف', 'File name'), L('النوع', 'Type'), L('الحجم', 'Size'), L('تاريخ الإضافة', 'Date added'), L('آخر تعديل', 'Last modified'), L('المجلد', 'Folder'), ...(isFocal ? [L('قرار المراجعة', 'Review decision'), L('من', 'By'), L('نُسخ إلى / سبب عدم القبول', 'Copied to / reason not accepted'), L('شركاء الإدارة', 'Department partners')] : [])]
     const dec = (r: typeof shown[number], f: ScanFile) => { if (!isFocal) return []; const a = r.iv?.taken.get(f), d = r.iv?.declined.get(f); const who = partnersOf(cfg, r.dept).map(x => partnerName(x, lang) + (x.email ? ` <${x.email}>` : '')).join('; '); return a ? [L('مقبول ومنقول', 'Accepted and transferred'), uname(a.by), `${a.to} / ${a.savedAs}`, who] : d ? [L('غير مقبول', 'Not accepted'), uname(d.by), d.reason || '', who] : [L('بانتظار المراجعة', 'Waiting for review'), '', '', who] }
     const pad = isFocal ? ['', '', '', ''] : []
+    const addedCsv = (f: ScanFile, copied?: IntakeFile) => { const a = addedOf(f, copied); return a ? (a.before ? L('في أو قبل', 'on or before') + ' ' : '') + stampLocal(a.at) : '' }
     const lines: string[] = []
     for (const r of shown) { const base = [r.c.id, r.c.pillar, depName(r.dept || '_none'), FLAG[r.flag][1], r.files.length]
-      if (!r.files.length) lines.push([...base, '', '', '', '', r.folder, ...pad].map(esc).join(','))
-      for (const f of r.files) lines.push([...base, f.name, kindName(f.kind), fmtSize(f.size), f.modified ? new Date(f.modified).toISOString().slice(0, 16).replace('T', ' ') : '', f.dir, ...dec(r, f)].map(esc).join(',')) }
-    if (!active) for (const f of loose) lines.push(['', f.pillarId || '', '', L('خارج مجلدات الأكواد', 'Outside code folders'), '', f.name, kindName(f.kind), fmtSize(f.size), f.modified ? new Date(f.modified).toISOString().slice(0, 16).replace('T', ' ') : '', f.dir, ...pad].map(esc).join(','))
+      if (!r.files.length) lines.push([...base, '', '', '', '', '', r.folder, ...pad].map(esc).join(','))
+      for (const f of r.files) lines.push([...base, f.name, kindName(f.kind), fmtSize(f.size), addedCsv(f, r.fromFocal?.get(scanFileKey(f))), stampLocal(f.modified), f.dir, ...dec(r, f)].map(esc).join(',')) }
+    if (!active) for (const f of loose) lines.push(['', f.pillarId || '', '', L('خارج مجلدات الأكواد', 'Outside code folders'), '', f.name, kindName(f.kind), fmtSize(f.size), addedCsv(f), stampLocal(f.modified), f.dir, ...pad].map(esc).join(','))
     const blob = new Blob(['﻿' + [head.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `UAE-Code-Evidence-Archive_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   }
@@ -371,7 +380,10 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
             <FilterSearch value={q} onChange={v => setVs({ q: v })} placeholder={L('ابحث باسم الملف أو رقم الكود', 'Search by file name or code number')} />
           </FilterBar>
           {shown.length === 0 ? <Empty icon="search" title={t('noMatches')}><button className="btn btn-sm mt-2" onClick={clear}>{t('resetFilters')}</button></Empty> :
-            <div className="card overflow-x-auto"><table className="tbl ev-tbl ev-list"><thead><tr><th>{t('code')}</th><th className="ev-wide">{t('department')}</th><th>{L('المجلد', 'Folder')}</th><th className="text-center">{L('العدد', 'Count')}</th><th className="ev-names-col">{L('أسماء الملفات في مجلد الكود', 'Names of the files in the code folder')}</th>{isFocal && <th>{L('الاستلام', 'Intake')}</th>}</tr></thead>
+            <div className="card overflow-x-auto"><table className="tbl ev-tbl ev-list"><thead><tr><th>{t('code')}</th><th className="ev-wide">{t('department')}</th><th>{L('المجلد', 'Folder')}</th><th className="text-center">{L('العدد', 'Count')}</th><th className="ev-names-col">{L('الملفات في مجلد الكود وتاريخ إضافتها', 'Files in the code folder and date added')} <InfoTip hint={L('كيف يُحدَّد تاريخ الإضافة', 'How the date added is set')} title={L('تاريخ الإضافة', 'Date added')}>
+              <p className="what">{L('أول مرة رصدت فيها الأداة الملف داخل المجلد. المتصفح لا يستطيع قراءة وقت النسخ الفعلي، وقد يكون أبكر قليلًا.', 'The first time the tool saw the file in the folder. A browser cannot read the actual copy time, which may be a little earlier.')}</p>
+              <div className="row"><b>{L('في أو قبل', 'On or before')}</b><span>{L('كان الملف موجودًا عند أول قراءة للمجلد، فلا يُعرف تاريخ إضافته بالضبط.', 'The file was already there when the folder was first read, so its exact date is not known.')}</span></div>
+              <div className="row"><b>{L('عُدّل', 'Modified')}</b><span>{L('آخر مرة حُفظ فيها محتوى الملف، وقد تكون قبل إضافته إلى المجلد.', 'The last time the file\'s content was saved, which can be before it was added to the folder.')}</span></div></InfoTip></th>{isFocal && <th>{L('الاستلام', 'Intake')}</th>}</tr></thead>
               <tbody>{shown.slice(0, limit).map(r => <tr key={r.c.id} className={`ev-r-${r.flag}`}>
                 <td className="ev-code"><a className="code-id no-underline" href={'#/code/' + r.c.id}>{r.c.id}</a><span className="ev-clip" title={pickDesc(lang, r.c)}>{pickDesc(lang, r.c)}</span></td>
                 <td className="text-sm ev-wide">{deptName(cfg, r.dept, lang) || '—'}{isFocal && <Partners deptId={r.dept} mode="line" />}</td>
@@ -379,7 +391,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
                 <td className="num text-center font-bold">{r.files.length || <span className="text-muted font-normal">0</span>}</td>
                 <td>{r.files.length === 0 ? <span className="text-muted text-sm">{r.flag === 'empty' ? L('لا توجد ملفات في المجلد', 'No files in the folder') : L('لا يوجد مجلد لهذا الكود', 'This code has no folder')}</span> :
                   <ol className="ev-names">{r.files.map(f => { const sub = f.dir === r.folder ? '' : f.dir.startsWith(r.folder + ' / ') ? f.dir.slice(r.folder.length + 3) : f.dir
-                    return <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} />{fresh.has(scanFileKey(f)) && <span className="pill pill-ok ev-new">{L('جديد', 'New')}</span>}{r.iv?.taken.has(f) && <span className="pill pill-ok ev-new" title={`${uname(r.iv.taken.get(f)!.by)} · ${fmtDate(r.iv.taken.get(f)!.at, lang)} → ${r.iv.taken.get(f)!.to} / ${r.iv.taken.get(f)!.savedAs}`}>{L('نُقل', 'Transferred')}</span>}{r.iv?.declined.has(f) && <span className="pill pill-bad ev-new" title={`${uname(r.iv.declined.get(f)!.by)} · ${fmtDate(r.iv.declined.get(f)!.at, lang)} · ${r.iv.declined.get(f)!.reason || ''}`}>{L('لم يُقبل', 'Not accepted')}</span>}{r.fromFocal?.has(scanFileKey(f)) && <span className="pill pill-info ev-new" title={`${L('قبله ونقله', 'Accepted and transferred by')} ${uname(r.fromFocal.get(scanFileKey(f))!.by)} · ${fmtDate(r.fromFocal.get(scanFileKey(f))!.at, lang)}`}>{L('من المنسقين', 'From focal points')}</span>}{r.late.has(scanFileKey(f)) && <span className="pill pill-warn ev-new" title={`${L('رُصد أول مرة', 'First seen')} ${fmtDate(seen!.get(scanFileKey(f)), lang)} · ${L('اعتُمد الكود', 'code approved')} ${fmtDate(r.approvedAt, lang)}`}>{L('بعد الاعتماد', 'After approval')}</span>}{sub && <span className="ev-dir" dir="auto"> · {sub}</span>}</span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li> })}</ol>}</td>
+                    return <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} />{fresh.has(scanFileKey(f)) && <span className="pill pill-ok ev-new">{L('جديد', 'New')}</span>}{r.iv?.taken.has(f) && <span className="pill pill-ok ev-new" title={`${uname(r.iv.taken.get(f)!.by)} · ${fmtDate(r.iv.taken.get(f)!.at, lang)} → ${r.iv.taken.get(f)!.to} / ${r.iv.taken.get(f)!.savedAs}`}>{L('نُقل', 'Transferred')}</span>}{r.iv?.declined.has(f) && <span className="pill pill-bad ev-new" title={`${uname(r.iv.declined.get(f)!.by)} · ${fmtDate(r.iv.declined.get(f)!.at, lang)} · ${r.iv.declined.get(f)!.reason || ''}`}>{L('لم يُقبل', 'Not accepted')}</span>}{r.fromFocal?.has(scanFileKey(f)) && <span className="pill pill-info ev-new" title={`${L('قبله ونقله', 'Accepted and transferred by')} ${uname(r.fromFocal.get(scanFileKey(f))!.by)} · ${fmtDate(r.fromFocal.get(scanFileKey(f))!.at, lang)}`}>{L('من المنسقين', 'From focal points')}</span>}{r.late.has(scanFileKey(f)) && <span className="pill pill-warn ev-new" title={`${L('رُصد أول مرة', 'First seen')} ${fmtDate(seen!.get(scanFileKey(f)), lang)} · ${L('اعتُمد الكود', 'code approved')} ${fmtDate(r.approvedAt, lang)}`}>{L('بعد الاعتماد', 'After approval')}</span>}{sub && <span className="ev-dir" dir="auto"> · {sub}</span>}</span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><Dates f={f} copied={r.fromFocal?.get(scanFileKey(f))} /></li> })}</ol>}</td>
                 {isFocal && <td className="ev-intake">{!r.iv || r.iv.state === 'none' ? <span className="text-muted">—</span> : <>
                   <span className={`pill pill-${IN[r.iv.state][0]}`}>{IN[r.iv.state][1]}{(r.iv.state === 'waiting' || r.iv.state === 'more') && <span className="num"> · {r.iv.waiting.length}</span>}{r.iv.state === 'declined' && <span className="num"> · {r.iv.declined.size}</span>}</span>
                   {r.iv.state !== 'declined' && r.iv.declined.size > 0 && <span className="pill pill-bad">{L('لم تُقبل', 'Not accepted')}<span className="num"> · {r.iv.declined.size}</span></span>}
@@ -403,7 +415,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
 
         {loose.length > 0 && <section className="card pad mt-4"><h2 className="card-title"><Icon name="alert" className="text-warn-ink" />{L('ملفات خارج مجلدات الأكواد', 'Files outside the code folders')} <span className="pill pill-warn num">{loose.length}</span></h2>
           <p className="card-hint mb-3">{L('ملفات ليست داخل مجلد يحمل رقم كود، فلا تُحسب لأي كود. انقلها إلى مجلد الكود الصحيح.', 'Files that are not inside a folder carrying a code number, so they count for no code. Move them into the right code folder.')}</p>
-          <ol className="ev-names">{loose.slice(0, 200).map(f => <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} /><span className="ev-dir" dir="auto"> · {f.dir || '/'}</span></span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><span className="ev-meta num">{day(f.modified)}</span></li>)}</ol></section>}
+          <ol className="ev-names">{loose.slice(0, 200).map(f => <li key={f.dir + '/' + f.name}><KindTag f={f} /><span className="min-w-0"><FileName f={f} /><span className="ev-dir" dir="auto"> · {f.dir || '/'}</span></span><span className="ev-meta num" dir="ltr">{fmtSize(f.size)}</span><Dates f={f} /></li>)}</ol></section>}
       </>}
       <Modal open={!!revRow} onClose={() => { if (!moving) setRev(null) }} title={<>{L('مراجعة أدلة المنسق', 'Review the focal point\'s evidence')} · <bdi className="num">{rev}</bdi></>}
         footer={<><span className="text-sm text-muted me-auto">{moving ? <>{L('جارٍ النسخ', 'Copying')} <bdi className="num">{moving.done} / {moving.total}</bdi></> : <>{L('مقبول', 'Accepted')} <b className="num">{revOk}</b> · {L('غير مقبول', 'Not accepted')} <b className="num">{revNo}</b></>}</span>
@@ -412,7 +424,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
         <p className="text-sm text-muted m-0 mb-3">{L('افتح كل ملف وتحقق منه، ثم حدّد قرارك. الملف المقبول يُنسخ إلى مجلد الكود في مجلد أدلة الفريق ويُضاف دليلًا على متطلبات الكود. الملف غير المقبول لا يُنسخ ويُسجَّل سببه. لا يتغيّر شيء في مجلد المنسقين.', 'Open each file and check it, then mark your decision. An accepted file is copied into the code\'s folder in the team evidence folder and added as evidence on the code\'s requirements. A file that is not accepted is not copied, and its reason is recorded. Nothing changes in the focal points\' folder.')}</p>
         {revRow && <div className="ev-review-by"><div className="label !m-0">{L('قدّم هذه الأدلة', 'This evidence was provided by')}: <b>{deptName(cfg, revRow.dept, lang) || L('إدارة غير محددة', 'no department set')}</b></div><Partners deptId={revRow.dept} empty /></div>}
         <ol className="ev-review">{revSel.map(({ f, k, c, was }) => <li key={k}>
-          <div className="ev-review-f"><KindTag f={f} /><span className="min-w-0"><span className="ev-name" dir="auto">{f.name}</span>{openedF.has(k) && <span className="pill pill-ok ev-new">{L('فُتح', 'Opened')}</span>}{was && <span className="pill pill-bad ev-new" title={`${uname(was.by)} · ${fmtDate(was.at, lang)}`}>{L('لم يُقبل سابقًا', 'Not accepted earlier')}</span>}<span className="ev-review-m"><bdi dir="ltr" className="num">{fmtSize(f.size)}</bdi> · <span className="num">{day(f.modified)}</span>{revRow && f.dir !== revRow.folder && f.dir.startsWith(revRow.folder + ' / ') && <> · <bdi dir="auto">{f.dir.slice(revRow.folder.length + 3)}</bdi></>}</span></span>
+          <div className="ev-review-f"><KindTag f={f} /><span className="min-w-0"><span className="ev-name" dir="auto">{f.name}</span>{openedF.has(k) && <span className="pill pill-ok ev-new">{L('فُتح', 'Opened')}</span>}{was && <span className="pill pill-bad ev-new" title={`${uname(was.by)} · ${fmtDate(was.at, lang)}`}>{L('لم يُقبل سابقًا', 'Not accepted earlier')}</span>}<span className="ev-review-m"><bdi dir="ltr" className="num">{fmtSize(f.size)}</bdi> · {(() => { const a = addedOf(f); return a && <>{L('أُضيف', 'Added')} <span className="num">{addedText(a)}</span> · </> })()}{L('عُدّل', 'Modified')} <span className="num">{day(f.modified)}</span>{revRow && f.dir !== revRow.folder && f.dir.startsWith(revRow.folder + ' / ') && <> · <bdi dir="auto">{f.dir.slice(revRow.folder.length + 3)}</bdi></>}</span></span>
             <button type="button" className="btn btn-sm" disabled={!!moving} onClick={() => { void openForReview(f) }}><Icon name="eye" />{L('فتح', 'Open')}</button>
             <div className="seg" role="group" aria-label={f.name}><button type="button" aria-pressed={c.ok} disabled={!!moving} onClick={() => setPickd(p => ({ ...p, [k]: { ok: true, reason: c.reason } }))}>{L('مقبول', 'Accept')}</button><button type="button" aria-pressed={!c.ok} disabled={!!moving} onClick={() => setPickd(p => ({ ...p, [k]: { ok: false, reason: c.reason } }))}>{L('غير مقبول', 'Not accepted')}</button></div></div>
           {!c.ok && <input className="input mt-2" dir="auto" maxLength={300} disabled={!!moving} aria-invalid={!c.reason.trim()} aria-label={L('سبب عدم القبول', 'Reason it is not accepted')} placeholder={L('سبب عدم القبول (مطلوب)، مثال: الوثيقة غير معتمدة، أو لا تخص هذا الكود', 'Reason it is not accepted (required), e.g. the document is not approved, or it is not about this code')} value={c.reason} onChange={e => setPickd(p => ({ ...p, [k]: { ok: false, reason: e.target.value } }))} />}</li>)}</ol>
