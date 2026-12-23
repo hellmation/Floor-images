@@ -13,6 +13,7 @@ import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvide
 import { pick, pickDesc } from '../i18n'
 import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp, InfoTip, Modal } from '../components/ui'
 import { FilterBar, FilterChip, FilterSearch, FilterTabs } from '../components/filters'
+import { SavedViews } from '../components/SavedViews'
 import { Ring } from '../components/charts'
 import { Icon, type IconName } from '../components/icons'
 import { norm } from '../components/Shell'
@@ -371,6 +372,9 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
         {/* 3. every code folder with the exact names of the files in it */}
         <div id="ev-list" className="scroll-mt-20">
           <FilterBar sticky shown={shown.length} total={rows.length} active={active} onClear={clear}
+            views={<SavedViews page={isFocal ? 'focal' : 'evidence'} current={{ p, dep, st, q, al, ik, who }} neutral={{ p: '', dep: '', st: '', q: '', al: '', ik: '', who: '' }} onApply={v => setVs(v as typeof vs)}
+              describe={v => [v.st && FLAG[v.st as Flag]?.[1], v.p && `${t('pillar')} ${v.p}`, v.dep && depName(v.dep), v.ik && (v.ik === 'waiting' ? L('بانتظار المراجعة والقبول', 'Waiting to be reviewed') : v.ik === 'declined' ? L('فيها ملفات لم تُقبل', 'With files not accepted') : L('نُقلت كلها', 'Fully transferred')),
+                v.al && (v.al === 'approvedEmpty' ? L('معتمد والمجلد بلا ملفات', 'Approved, folder without files') : L('ملفات أضيفت بعد الاعتماد', 'Files added after approval')), v.who && uname(v.who), v.q && `“${v.q}”`].filter(Boolean) as string[]} />}
             extra={canAccept ? <button className="btn btn-primary btn-sm" disabled={!bulkFiles || !!moving || !!busy} onClick={acceptShown} title={L('ينسخ كل الملفات المنتظرة في القائمة الظاهرة إلى مجلدات أكوادها في مجلد أدلة الفريق', 'Copies every waiting file in the listed codes into their code folders in the team evidence folder')}><Icon name="download" />{isAdmin ? L('قبول ونقل الظاهر', 'Accept and transfer listed') : L('قبول ونقل أكوادي الظاهرة', 'Accept and transfer my listed codes')} <span className="num">({bulkFiles})</span></button> : undefined}
             tabs={<FilterTabs label={L('حالة المجلد', 'Folder state')} value={st} onChange={k => setVs({ st: k })} tabs={[{ k: '' as '' | Flag, label: t('all'), n: inScope.has + inScope.empty + inScope.nofolder }, { k: 'has', label: L('فيها أدلة', 'With evidence'), n: inScope.has }, { k: 'empty', label: L('فارغة', 'Empty'), n: inScope.empty }, { k: 'nofolder', label: FLAG.nofolder[1], n: inScope.nofolder }]} />}>
             <FilterChip label={t('pillar')} icon="layers" value={p} onChange={v => setVs({ p: v })}><option value="">{t('all')}</option>{master.pillars.map(x => <option key={x.id} value={x.id}>{x.id} · {pick(lang, x)}</option>)}</FilterChip>

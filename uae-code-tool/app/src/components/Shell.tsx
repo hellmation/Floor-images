@@ -10,7 +10,7 @@ import lockupLight from '../assets/brand/fta-lockup-light.png'
 import lockupDark from '../assets/brand/fta-lockup-dark.png'
 import { exportWorkbook } from '../export/excel'
 import { FolderUpdatesBar, useFolderUpdates } from './FolderUpdates'
-import { pushRecent, readRecent } from '../store/local'
+import { pushRecent, readRecent, readViews, openSavedView, VIEW_PAGES } from '../store/local'
 
 const MINI_KEY = 'uae-code-tool:rail-mini', RAIL_KEY = 'uae-code-tool:rail-width', RAIL_DEFAULT = 248, RAIL_MIN = 200, RAIL_MAX = 440
 export function Shell({ page, children }: { page: string; children: ReactNode }) {
@@ -91,6 +91,8 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
     { id: 'danalyst', label: `${t('dashboard')}: ${t('dashAnalyst')}`, icon: 'chart', alt: both('dashboard') + ' ' + both('dashAnalyst') + ' analysis details gaps heat map', run: () => { location.hash = '#/dashboard?view=analyst' } },
     { id: 'mini', label: t(mini ? 'menuExpand' : 'menuCollapse'), icon: 'sidebar', kbd: '[', alt: both('menuExpand') + ' ' + both('menuCollapse') + ' ' + both('menu') + ' sidebar icons', run: () => setMini(m => !m) },
     { id: 'keys', label: t('kbTitle'), icon: 'keyboard', kbd: '?', alt: both('kbTitle'), run: () => setHelp(true) }]
+  /* the person's saved filters, offered in the search box for the pages they can open; read only while the box is open */
+  const savedViews: PalAction[] = pal ? VIEW_PAGES.flatMap(pg => { const pl = pages.find(x => x[0] === pg); return pl ? readViews(user!.id, pg).map(v => ({ id: `sv-${pg}-${v.id}`, label: `${pl[1]}: ${v.name}`, icon: 'bookmark' as IconName, alt: both('savedFilters'), run: () => openSavedView(pg, v.v) })) : [] }) : []
   // Mouse spotlight on glass cards: the card under the pointer gets --mx/--my for its radial highlight.
   useEffect(() => { let raf = 0; let ev: PointerEvent | null = null; const h = (e: PointerEvent) => { ev = e; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const c = (ev?.target as Element | null)?.closest?.('.card') as HTMLElement | null; if (!c || !ev) return; const b = c.getBoundingClientRect(); c.style.setProperty('--mx', ((ev.clientX - b.left) / b.width * 100).toFixed(1) + '%'); c.style.setProperty('--my', ((ev.clientY - b.top) / b.height * 100).toFixed(1) + '%') }) }; document.addEventListener('pointermove', h, { passive: true }); return () => { document.removeEventListener('pointermove', h); cancelAnimationFrame(raf) } }, [])
   return (
@@ -126,7 +128,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
         <footer className="px-6 py-4 text-xs text-muted flex flex-wrap items-center gap-3 border-t border-line"><img src={lockupLight} alt="" className="brand-wordmark dark:hidden" /><img src={lockupDark} alt="" className="brand-wordmark hidden dark:inline" /><span className="ms-auto">{adapter?.kind === 'folder' ? `${t('folderLabel')}: ${adapter.label}` : t('localModeLabel')} · {t('lastSync')}: {lastSync ? new Date(lastSync).toLocaleTimeString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { timeStyle: 'short' }) : '—'}</span><span>{t('developedBy')} · {t('version')} {__APP_VERSION__} · {t('build')} <bdi dir="ltr">{__BUILD__.replace(' UTC', '')}</bdi></span></footer>
       </div>
       {far && <button type="button" className="to-top no-print" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label={t('backToTop')} title={t('backToTop')}><Icon name="arrowUp" /></button>}
-      {pal && <Palette onClose={() => setPal(false)} pages={pages} actions={actions} recent={readRecent(user!.id)} />}
+      {pal && <Palette onClose={() => setPal(false)} pages={pages} actions={actions} views={savedViews} recent={readRecent(user!.id)} />}
       {help && <Shortcuts onClose={() => setHelp(false)} rows={[
         [[navigator.platform.startsWith('Mac') ? '⌘ K' : 'Ctrl K', '/'], t('kbSearch')],
         ...([['H', 'home'], ['M', 'my'], ['B', 'browse'], ['D', 'dashboard'], ['S', 'standings']] as const).map(([k, p]) => [['G', t('kbThen'), k], pages.find(x => x[0] === p)?.[1] || t(p === 'my' ? 'myWork' : p)] as [string[], string]),
@@ -140,7 +142,7 @@ export const norm = (s: string) => s.toLowerCase().replace(/[\u064B-\u0652\u0670
 type PalAction = { id: string; label: string; icon: IconName; run: () => void; kbd?: string; alt?: string }
 type PalRow = { key: string; label: string; icon: IconName; sub: string; href?: string; run?: () => void; kbd?: string }
 /** One search for everything: the codes opened last, every page, any code by number or wording, and a few actions. */
-function Palette({ onClose, pages, actions, recent }: { onClose: () => void; pages: [string, string, IconName][]; actions: PalAction[]; recent: string[] }) {
+function Palette({ onClose, pages, actions, views, recent }: { onClose: () => void; pages: [string, string, IconName][]; actions: PalAction[]; views: PalAction[]; recent: string[] }) {
   const { t, lang } = useApp()
   const [q, setQ] = useState(''); const [i, setI] = useState(0)
   const sections = useMemo(() => {
@@ -150,9 +152,10 @@ function Palette({ onClose, pages, actions, recent }: { onClose: () => void; pag
     const p: PalRow[] = pages.filter(x => !s || norm(x[1]).includes(s) || (hasKey(x[0]) && (norm(tr('ar', x[0])).includes(s) || norm(tr('en', x[0])).includes(s)))).map(x => ({ key: 'p' + x[0], href: '#/' + x[0], label: x[1], icon: x[2], sub: '' }))
     const c = !s ? [] : master.codes.filter(x => x.id.includes(s) || norm(x.desc_ar + ' ' + x.desc_en + ' ' + x.requirements.map(r => r.text_ar + ' ' + (r.text_en || '')).join(' ')).includes(s)).sort((a, b) => sortIds(a.id, b.id)).slice(0, 8).map(code)
     const a: PalRow[] = actions.filter(x => !s || norm(x.label + ' ' + (x.alt || '')).includes(s)).map(x => ({ key: 'a' + x.id, label: x.label, icon: x.icon, sub: '', run: x.run, kbd: x.kbd }))
+    const v: PalRow[] = views.filter(x => !s || norm(x.label + ' ' + (x.alt || '')).includes(s)).map(x => ({ key: x.id, label: x.label, icon: x.icon, sub: '', run: x.run }))
     let n = 0
-    return ([[t('palRecent'), r], [t('palPages'), s ? p.slice(0, 8) : p], ...(s ? [[t('palActions'), a], [t('palCodes'), c]] : [[t('palActions'), a]])] as [string, PalRow[]][]).filter(([, l]) => l.length).map(([title, list]) => { const from = n; n += list.length; return { title, list, from } })
-  }, [q, lang, pages, actions, recent, t])
+    return ([[t('palRecent'), r], [t('palPages'), s ? p.slice(0, 8) : p], [t('savedFilters'), v], ...(s ? [[t('palActions'), a], [t('palCodes'), c]] : [[t('palActions'), a]])] as [string, PalRow[]][]).filter(([, l]) => l.length).map(([title, list]) => { const from = n; n += list.length; return { title, list, from } })
+  }, [q, lang, pages, actions, views, recent, t])
   const results = sections.flatMap(x => x.list)
   useEffect(() => { setI(0) }, [q])
   useEffect(() => { document.getElementById('pal-' + i)?.scrollIntoView({ block: 'nearest' }) }, [i])

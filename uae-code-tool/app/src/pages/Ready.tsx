@@ -94,10 +94,10 @@ export default function Ready() {
         <button type="button" className="btn btn-sm" onClick={() => go('rg-lens')}>{L('العدسات الثلاث', 'The three lenses')}</button><button type="button" className="btn btn-sm" onClick={() => go('rg-check')}>{L('الفحص السريع', 'Quick check')}</button></div></div>
 
     <section id="rg-1" className="card pad rg-reason">
-      <div><div className="rg-n display num">1</div><h3>{L('أنتم تعملون للجائزة... لا بالتميز بالريادة', 'You work for the award, not through pioneering excellence')}</h3></div>
+      <div><div className="rg-n display num">1</div><h3>{L('أنتم تعملون للجائزة... لا بالتميز والريادة', 'You work for the award, not through excellence and leadership')}</h3></div>
       <div><p className="rg-lead">{L('والمقيّم يكتشف ذلك بثلاثة أسئلة فقط:', 'An assessor sees through it with three questions:')} {tally('q', 3)}</p>
         <div className="rg-checks">{QUESTIONS.map((q, i) => check('q' + i, x(q)))}</div>
-        <p className="rg-say">{L('التميز بالريادة ليس مشروعًا موسميًا. هو طريقة عمل يومية، والجائزة فقط تكشفها.', 'Pioneering excellence is not a seasonal project. It is a daily way of working, and the award simply reveals it.')}</p>
+        <p className="rg-say">{L('التميز والريادة ليس مشروعًا موسميًا. هو طريقة عمل يومية، والجائزة فقط تكشفها.', 'Excellence and leadership are not a seasonal project. They are a daily way of working, and the award simply reveals it.')}</p>
         {bridge("#/evidence", L('افتح أرشيف الأدلة', 'Open the evidence archive'), L('أرشيف الأدلة يعرض تاريخ إضافة كل ملف، فترى أي الأكواد لديها دليل حديث.', 'The evidence archive shows the date each file was added, so you can see which codes have recent evidence.'))}</div>
     </section>
 
@@ -139,11 +139,11 @@ export default function Ready() {
     </div>
 
     <section className="rg-close">
-      <h2>{L('الجائزة لا تصنع التميز بالريادة...', 'Awards do not create pioneering excellence.')} <em>{L('لكنها تكشفه', 'They reveal it.')}</em></h2>
+      <h2>{L('الجائزة لا تصنع التميز والريادة...', 'Awards do not create excellence and leadership.')} <em>{L('لكنها تكشفه', 'They reveal it.')}</em></h2>
       <div className="rg-rule" />
       <div className="rg-kicker">{L('سؤال لكل قائد', 'A question for every leader')}</div>
       <p>{L('لو وصل فريق التقييم إلى مؤسستك صباح الغد دون موعد، واختار أي موظف عشوائيًا:', 'If an assessment team arrived tomorrow without notice and chose any employee at random,')}</p>
-      <p className="rg-q display">{L('هل سيسمع القصة نفسها', 'would they hear the same story')} <em>{L('المكتوبة في ملفكم؟', 'written in your submission?')}</em></p>
+      <p className="rg-q display">{L('هل سيسمع القصة نفسها', 'would they hear the same story')} <em>{L('المكتوبة في ملفاتكم؟', 'written in your files?')}</em></p>
     </section>
     <p className="text-xs text-muted m-0 measure">{L('المصدر: «دليل الجاهزية للتقييم» (PDF من خمس صفحات). النص كما ورد في الدليل؛ تُرجمت أسئلة الزوايا الخمس إلى الإنجليزية وأسماء نقاط الخيط الذهبي إلى العربية لأن الدليل يذكرها بلغة واحدة. ملاحظات «في هذه الأداة» مضافة من الأداة وليست من الدليل.', 'Source: “Assessment Readiness Guide” (five-page PDF). The wording is the guide’s own; the five angle questions were translated into English and the golden thread labels into Arabic, because the guide gives them in one language. The “In this tool” notes are added by the tool and are not part of the guide.')}</p>
   </div>

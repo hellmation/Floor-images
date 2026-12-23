@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { FilterBar, FilterChip, FilterTabs } from '../components/filters'
+import { SavedViews } from '../components/SavedViews'
 import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
@@ -89,7 +90,14 @@ export default function Review() {
   }
   return (
     <div>
-      <PageHeader eyebrow={t('administration')} title={t('review')} sub={`${queue.length} ${t('pending')} · ${clarCount('pending')} ${t('clarificationQueue')}`} actions={<><RefreshButton /><div className="seg ftabs"><button aria-pressed={tab === 'queue'} onClick={() => setTab('queue')}><Icon name="shield" />{t('pending')} <span className="num">{queue.length}</span></button><button aria-pressed={tab === 'clar'} onClick={() => setTab('clar')}><Icon name="question" />{t('clarificationQueue')} <span className="num">{clarCount('pending')}</span></button><button aria-pressed={tab === 'approved'} onClick={() => setTab('approved')}><Icon name="checkCircle" />{t('approved')} <span className="num">{approved.length}</span></button></div></>} />
+      <PageHeader eyebrow={t('administration')} title={t('review')} sub={`${queue.length} ${t('pending')} · ${clarCount('pending')} ${t('clarificationQueue')}`} actions={<><RefreshButton />
+        {/* a saved filter here keeps the tab and that tab's filters; choosing one clears any ticked rows, as changing a filter does */}
+        <SavedViews page="review" current={{ tab, evFilter, whoF, clarF, qWho, qEv }} neutral={{ tab: 'queue', evFilter: 'any', whoF: '', clarF: 'pending', qWho: '', qEv: 'any' }} onApply={v => { setVs(v as Partial<typeof vs>); setSel(new Set()); setQsel(new Set()) }}
+          describe={v => [v.tab === 'queue' ? t('pending') : v.tab === 'clar' ? t('clarificationQueue') : t('approved'),
+            ...(v.tab === 'queue' ? [v.qEv !== 'any' && `${t('evidence')}: ${t(({ complete: 'evCompleteOnly', none: 'evNone', missAny: 'evMissingAny', unrated: 'evUnratedOnly', rated: 'evRatedReady' } as const)[v.qEv as 'none'])}`, v.qWho && userName(v.qWho)]
+              : v.tab === 'clar' ? [v.clarF !== 'pending' && t(v.clarF === 'all' ? 'all' : CLAR_LABEL[v.clarF as ClarStatus])]
+              : [v.evFilter !== 'any' && `${t('evidence')}: ${t(({ none: 'evNone', missAny: 'evMissingAny', missDoc: 'evMissDoc', missExec: 'evMissExec', missMonitor: 'evMissMonitor', weak: 'evWeak', unrated: 'evUnrated', notStrong: 'evNotStrong', editable: 'evEditable' } as const)[v.evFilter as 'none'])}`, v.whoF && userName(v.whoF)])].filter(Boolean) as string[]} />
+        <div className="seg ftabs"><button aria-pressed={tab === 'queue'} onClick={() => setTab('queue')}><Icon name="shield" />{t('pending')} <span className="num">{queue.length}</span></button><button aria-pressed={tab === 'clar'} onClick={() => setTab('clar')}><Icon name="question" />{t('clarificationQueue')} <span className="num">{clarCount('pending')}</span></button><button aria-pressed={tab === 'approved'} onClick={() => setTab('approved')}><Icon name="checkCircle" />{t('approved')} <span className="num">{approved.length}</span></button></div></>} />
       <div className="flex flex-col gap-3">
         {!canReview && <div className="text-sm text-warn-ink bg-warn-soft rounded-lg px-3 py-2">{t(cycle?.status === 'closed' ? 'cycleClosedNotice' : 'cyclePlanningNotice')}</div>}
         {tab === 'queue' && queue.length > 0 && <FilterBar className="bulk-bar !mb-0" selected={qsel.size > 0} shown={queueRows.length} total={queue.length} active={[qEv !== 'any', qWho].filter(Boolean).length} onClear={() => { setVs({ qEv: 'any', qWho: '' }); setQsel(new Set()) }}

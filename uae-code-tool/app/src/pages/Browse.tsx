@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { FilterBar, FilterChip, FilterSearch } from '../components/filters'
+import { SavedViews } from '../components/SavedViews'
 import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
 import { master, assigneeOf, effective, effectiveImpact, sortIds, departmentOf, deptName, pillarById, criteriaOf } from '../store/scoring'
@@ -105,7 +106,10 @@ export default function Browse() {
         </div>
       </Modal>
       <div className="sticky-tools no-print">
-      <FilterBar shown={list.length} total={master.codes.length} active={[p, q, who, st, imp, dep, prj].filter(Boolean).length} onClear={() => setVs({ p: '', q: '', who: '', st: '', imp: '', dep: '', prj: '' })}>
+      <FilterBar shown={list.length} total={master.codes.length} active={[p, q, who, st, imp, dep, prj].filter(Boolean).length} onClear={() => setVs({ p: '', q: '', who: '', st: '', imp: '', dep: '', prj: '' })}
+        views={<SavedViews page="browse" current={{ p, q, who, st, imp, dep, prj }} neutral={{ p: '', q: '', who: '', st: '', imp: '', dep: '', prj: '' }} onApply={setVs}
+          describe={v => [v.p && `${t('pillar')} ${v.p}`, v.who && (v.who === user!.id ? t('myCodes') : userName(v.who)), v.st && stLabel(v.st), v.dep && deptName(cfg, v.dep, lang), v.prj && (v.prj === '_none' ? t('noProject') : projName(v.prj)), v.imp && `${t('impact')}: ${t(v.imp as 'high')}`, v.q && `“${v.q}”`].filter(Boolean) as string[]}
+          presets={[{ name: t('svPreHigh'), v: { imp: 'high', st: 'none' } }, { name: t('svPreReturned'), v: { who: user!.id, st: 'returned' } }, { name: t('svPreWaiting'), v: { st: 'submitted' } }]} />}>
         <FilterChip label={t('pillar')} icon="layers" value={p} onChange={v => setVs({ p: v })}><option value="">{t('all')}</option>{master.pillars.map(x => <option key={x.id} value={x.id}>{x.id} · {pick(lang, x)}</option>)}</FilterChip>
         <FilterChip label={t('assignedTo')} icon="user" value={who} onChange={v => setVs({ who: v })}><option value="">{t('all')}</option><option value={user!.id}>{t('myCodes')}</option>{cfg.users.filter(u => u.id !== user!.id).map(u => <option key={u.id} value={u.id}>{lang === 'ar' ? u.name_ar : u.name_en}</option>)}</FilterChip>
         <FilterChip label={t('status')} icon="checkCircle" value={st} onChange={v => setVs({ st: v })}><option value="">{t('all')}</option>{(['none', 'draft', 'submitted', 'returned', 'approved'] as const).map(s => <option key={s} value={s}>{t(s === 'none' ? 'notStarted' : s)}</option>)}</FilterChip>

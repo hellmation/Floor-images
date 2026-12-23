@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { FilterBar, FilterChip, FilterSearch, FilterTabs } from '../components/filters'
+import { SavedViews } from '../components/SavedViews'
 import { useViewState } from '../store/viewState'
 import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
@@ -57,6 +58,9 @@ export default function MyWork() {
       <PageHeader eyebrow={t('work')} title={t('myWork')} sub={cycle && `${lang === 'ar' ? cycle.name : (cycle.name_en || cycle.name)} · ${t('dueDate')}: ${fmtDay(cycle.due, lang)}${daysLeft !== null ? ` · ${daysLeft >= 0 ? `${daysLeft} ${t('daysLeft')}` : t('overdue')}` : ''}`}
         actions={<div className="flex items-center gap-3"><div className="text-end text-sm"><div className="text-muted">{t('progress')}<Calc k="myProgress" codes={mine} /></div><div className="num font-semibold">{done + sub} / {rows.length}</div></div><Donut fit legend={false} size={72} total={rows.length} center={[fmtPct(rows.length ? ((done + sub) / rows.length) * 100 : 0), '']} parts={(['approved', 'submitted', 'returned', 'draft', 'none'] as WorkState[]).map(k => ({ key: k, label: k === 'none' ? t('notStarted') : t(k), value: count(k), color: STATE_COLOR[k] }))} /></div>} />
       <FilterBar sticky shown={sorted.length} total={rows.length} active={[imp, dep, prj, q].filter(Boolean).length} onClear={reset}
+        views={<SavedViews page="my" current={{ f, imp, dep, prj, sort, q }} neutral={{ f: '', imp: '', dep: '', prj: '', sort: 'code', q: '' }} onApply={v => setVs({ ...v, sort: v.sort as Sort })}
+          describe={v => [v.f && (tabs.find(x => x[0] === v.f)?.[1] || v.f), v.imp && `${t('impact')}: ${t(v.imp as 'high')}`, v.dep && (v.dep === '_none' ? t('noDept') : deptName(cfg, v.dep, lang)), v.prj && pname(v.prj), v.q && `“${v.q}”`,
+            v.sort !== 'code' && `${t('sortBy')}: ${v.sort === 'impact' ? t('sortImpact') : v.sort === 'dept' ? t('department') : v.sort === 'project' ? t('project') : t('status')}`].filter(Boolean) as string[]} />}
         tabs={<FilterTabs label={t('status')} value={f} onChange={setF} tabs={tabs.map(([k, l, n]) => ({ k, label: l, n }))} />}>
         <FilterChip id="mw-imp" label={t('impact')} icon="target" value={imp} onChange={setImp}><option value="">{t('all')}</option>{(['high', 'medium', 'low'] as const).map(k => <option key={k} value={k}>{t(k)} ({byTab.filter(r => r.imp === k).length})</option>)}</FilterChip>
         <FilterChip id="mw-dep" label={t('department')} icon="users" value={dep} onChange={setDep}><option value="">{t('all')}</option>{deptOpts.map(o => <option key={o.k} value={o.k}>{o.label} ({o.n})</option>)}</FilterChip>

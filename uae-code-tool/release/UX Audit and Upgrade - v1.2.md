@@ -128,7 +128,7 @@ All tests ran on made-up data in a test browser. Not tested: a real screen reade
 | 1 | Watch three evaluators and one reviewer do a normal task, and time it | Real use will show what the audit cannot | Half a day |
 | 2 | Let the menu collapse to icons | Fits every laptop screen and gives tables more room | Done in v1.4 |
 | 3 | Split the dashboard into an executive view and an analyst view | One long page serves neither managers nor analysts well | Done in v1.3 |
-| 4 | Saved views on Browse and Review ("My high-impact codes without evidence") | Filters are remembered, but only the last set | Medium |
+| 4 | Saved views on Browse and Review ("My high-impact codes without evidence") | Filters are remembered, but only the last set | Done in v1.5 |
 | 5 | Supply approved FTA photographs for the sign-in and Home pages | Gives the tool an identity that generated pictures cannot | Small once photos exist |
 | 6 | Board view of My work by status | Quicker to see what is stuck | Medium |
 | 7 | Test with a screen reader in Arabic and English | The automated check finds about half of accessibility problems | Half a day |
@@ -172,3 +172,22 @@ On desktop widths the side menu can shrink to a 64 px strip of icons, which give
 - Collapsed, the full administrator menu (16 links) fits a 1366 x 768 laptop screen without scrolling.
 
 Checks on made-up data in a test browser: button, key and search in English and Arabic, light and dark, administrator and evaluator; automated accessibility check clean on 12 pages with the menu collapsed; all earlier regression scripts pass.
+
+## Update, v1.5: saved filters, and two faults found on the way
+
+**Saved filters.** A person can keep a page's filters under a name and return to them with one click.
+
+- Where: Browse the code, My work, Review, and both Evidence archives. The button "Saved filters" sits in the filter bar (on Review, in the page header, where it also keeps the tab).
+- Saving: choose filters, open "Saved filters", type a name, Save. Saving under an existing name updates it. Up to 12 per page.
+- Returning: from the same button, or from the search box, where saved filters have their own section.
+- Browse offers three ready-made ones: "High impact, not started", "My returned codes", "Waiting for review".
+- Saved filters are personal and stay on the computer (browser storage). They are not written to the shared folder and other people do not see them.
+- On Review, choosing a saved filter clears any ticked rows, as changing a filter there already does.
+
+**Fault fixed: typing in dialogs.** In every dialog with a text box (PDF report name, reason for returning codes, password, cycle details), the focus jumped to the Close button after each typed character, so only the first character was kept unless the person clicked back into the box. The dialog now sets its focus once, when it opens, on the first control of its body.
+
+**Fault fixed: contrast of "Reset filters".** With a filter on, the button was white on bright gold (3.14:1). It now uses the dark gold of the primary buttons (5.5:1).
+
+**Assessment readiness guide.** Four Arabic lines were reworded at the owner's request ("التميز والريادة" in three lines, "ملفاتكم" in one), with their English lines adjusted to match. The downloadable original PDF is unchanged and still carries the earlier wording.
+
+Checks on made-up data in a test browser: save, reapply, update and delete on each page (the Evidence archive with a simulated folder); search box; a second person on the same computer sees none of the first person's filters; phone width in Arabic; automated accessibility check clean with the dialog open; typing checked in two existing dialogs; all earlier regression scripts pass.
