@@ -123,7 +123,7 @@ export async function exportWorkbook(snap: Snapshot, cycleId: string, lang: Lang
     [H('نتيجة الكود', 'Code score'), H('متوسط درجات متطلباته (0–100)', 'Average of its requirement scores (0–100)')],
     [H('الامتثال', 'Compliance'), H('مجموع (نتيجة الكود × نقاط أثره) ÷ مجموع نقاط الأكواد', 'Sum of (code score × its impact points) ÷ sum of the codes\' points')],
     [H('الامتثال الكلي', 'Overall compliance'), H('الامتثال محسوبًا على كل الأكواد: المعتمد بنتيجته، وغير المعتمد صفر، والمعتمد «لا ينطبق» بالكامل مستبعد', 'Compliance taken over all codes: an approved code with its score, any other code as zero, a fully not-applicable approved code left out')],
-    [H('ترتيب الإدارات', 'Department standings'), H('النقاط المحققة ÷ نقاط أكواد الإدارة كلها. لا يكسب إلا الكود المعتمد، والإجابة بلا دليل مقبول تكسب صفرًا. الإدارة التي عليها أقل من 10 أكواد لا تدخل الترتيب العام', 'Points earned ÷ the points of all the department\'s codes. Only approved codes earn, and an answer without accepted evidence earns zero. A department with fewer than 10 codes is not ranked overall')],
+    [H('ترتيب الإدارات', 'Department standings'), H('النقاط المحققة ÷ نقاط أكواد الإدارة كلها. لا يكسب إلا الكود المعتمد، والإجابة بلا دليل مقبول تكسب صفرًا', 'Points earned ÷ the points of all the department\'s codes. Only approved codes earn, and an answer without accepted evidence earns zero.')],
     [H('نقاط المقيّمين', 'Evaluator points'), H('نصف نسبة الاعتماد + نصف الامتثال على ما أُجيب عنه', 'Half approval rate + half compliance on answered codes')],
   ]
   s.addRows(rows); s.getColumn(1).font = { bold: true }

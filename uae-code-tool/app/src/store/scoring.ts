@@ -231,11 +231,11 @@ export function competitionScore(snap: Snapshot, cycleId: string, code: Code): {
     if (needsEvidence(it?.status) && !evidenceAccepted(snap, cycleId, code.id, it)) unbacked++; else sum += s }
   return { score: n ? sum / n : null, unbacked, approved: true }
 }
-/** Departments have from 1 to 190 codes, so each is scored out of its own codes and compared by size as well. Below MIN_RANKED codes one code moves the
- *  score by more than 10 points: such a department is ranked among the small ones only, not in the overall list. */
+/** Departments have from 1 to 190 codes, so each is scored out of its own codes. All are ranked together; the size groups only add a
+ *  second ranking among departments of a similar size. */
 export type DeptSize = 'large' | 'medium' | 'small'
-export const LARGE_FROM = 50, MIN_RANKED = 10
-export const sizeOf = (codes: number): DeptSize => codes >= LARGE_FROM ? 'large' : codes >= MIN_RANKED ? 'medium' : 'small'
+export const LARGE_FROM = 50, MEDIUM_FROM = 10
+export const sizeOf = (codes: number): DeptSize => codes >= LARGE_FROM ? 'large' : codes >= MEDIUM_FROM ? 'medium' : 'small'
 export interface DeptStanding { dept: string; rank: number | null; size: DeptSize; codes: Code[]; approved: number; earned: number; possible: number; score: number; unbacked: number }
 /** The department competition: points earned ÷ points possible over the department's own codes, each code worth its impact points. Equal scores share a rank;
  *  a department that has earned nothing yet has no rank. */
@@ -245,7 +245,7 @@ export function deptStandings(snap: Snapshot, cycleId: string, group: DeptSize |
     for (const c of codes) { const s = competitionScore(snap, cycleId, c); if (s.approved) approved++; unbacked += s.unbacked; if (s.score === null) continue; const w = codePoints(snap.config, effectiveImpact(c, snap.config)); earned += s.score / 100 * w; possible += w }
     return { dept, rank: null, size: sizeOf(codes.length), codes, approved, earned, possible, score: possible ? Math.round(earned / possible * 1000) / 10 : 0, unbacked } })
     .filter(r => group === 'all' || r.size === group)
-  const ranks = (r: DeptStanding) => r.score > 0 && (group !== 'all' || r.size !== 'small')
+  const ranks = (r: DeptStanding) => r.score > 0
   rows.sort((a, b) => Number(ranks(b)) - Number(ranks(a)) || b.score - a.score || b.codes.length - a.codes.length)
   rows.forEach((r, i) => { if (ranks(r)) r.rank = i && rows[i - 1].score === r.score ? rows[i - 1].rank : i + 1 })
   return rows

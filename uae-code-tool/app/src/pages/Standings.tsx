@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useApp } from '../store/state'
 import { Calc } from '../components/Calc'
-import { standings, deptStandings, competitionScore, deptName, departmentOf, sortIds, master, assigneeOf, rollup, LARGE_FROM, MIN_RANKED, type DeptSize } from '../store/scoring'
+import { standings, deptStandings, competitionScore, deptName, departmentOf, sortIds, master, assigneeOf, rollup, LARGE_FROM, MEDIUM_FROM, type DeptSize } from '../store/scoring'
 import { useViewState } from '../store/viewState'
 import { FilterTabs } from '../components/filters'
 import { Avatar, Bar, PageHeader, fmtPct, tone } from '../components/ui'
@@ -48,7 +48,7 @@ function Departments() {
     return <>{done.length > 0 && <section><h3>{L('أكواد معتمدة ونتيجة كل منها', 'Approved codes and what each scored')} (<span className="num">{done.length}</span>)</h3><div className="flex flex-wrap gap-1.5">{done.map(({ c, x }) => <a key={c.id} href={'#/code/' + c.id} className={`pill pill-${x.score === null ? 'muted' : tone(x.score)} st-chip`} title={x.unbacked ? `${L('إجابات بلا دليل مقبول', 'Answers without accepted evidence')}: ${x.unbacked}` : undefined}><b className="num">{c.id}</b><span className="num">{x.score === null ? t('na') : Math.round(x.score) + '%'}</span></a>)}</div></section>}
       {rest.length > 0 && <section><h3>{L('أكواد لم تُعتمد بعد، نتيجتها صفر حتى الآن', 'Codes not approved yet, scoring zero for now')} (<span className="num">{rest.length}</span>)</h3><div className="flex flex-wrap gap-1.5">{rest.map(({ c }) => <a key={c.id} href={'#/code/' + c.id} className="code-id no-underline">{c.id}</a>)}</div></section>}</> }
   return <>
-    <div className="mb-4 overflow-x-auto"><FilterTabs value={size} onChange={k => { setVs({ size: k }); setOpen(null) }} label={L('حجم الإدارة', 'Department size')} tabs={[{ k: 'all', label: L('كل الإدارات', 'All departments'), n: all.length }, { k: 'large', label: `${SIZE.large} (${LARGE_FROM}+)`, n: n('large') }, { k: 'medium', label: `${SIZE.medium} (${MIN_RANKED}–${LARGE_FROM - 1})`, n: n('medium') }, { k: 'small', label: `${SIZE.small} (${L('أقل من', 'under')} ${MIN_RANKED})`, n: n('small') }]} /></div>
+    <div className="mb-4 overflow-x-auto"><FilterTabs value={size} onChange={k => { setVs({ size: k }); setOpen(null) }} label={L('حجم الإدارة', 'Department size')} tabs={[{ k: 'all', label: L('كل الإدارات', 'All departments'), n: all.length }, { k: 'large', label: `${SIZE.large} (${LARGE_FROM}+)`, n: n('large') }, { k: 'medium', label: `${SIZE.medium} (${MEDIUM_FROM}–${LARGE_FROM - 1})`, n: n('medium') }, { k: 'small', label: `${SIZE.small} (${L('أقل من', 'under')} ${MEDIUM_FROM})`, n: n('small') }]} /></div>
     <section className="card pad mb-4"><h2 className="card-title mb-4"><Icon name="trophy" className="text-accent-ink" />{t('podium')}<Calc k="deptScore" /></h2>
       {ranked.length === 0 ? <p className="m-0 text-center text-muted">{t('stNoneYet')}. {L('تُكسب النقاط عند اعتماد الأكواد بأدلة مقبولة.', 'Points are earned when codes are approved with accepted evidence.')}</p>
         : <div className="podium max-w-3xl mx-auto">{top.map((s, i) => s ? <div key={s.dept} className={`step ${s.rank === 1 ? 'first' : ''}`} style={{ paddingTop: s.rank === 1 ? 28 : s.rank === 2 ? 18 : 10 }}>
@@ -56,7 +56,7 @@ function Departments() {
     <section className="card overflow-x-auto"><table className="tbl"><thead><tr><th>{t('rank')}</th><th>{t('department')}</th><th>{L('النتيجة', 'Score')}<Calc k="deptScore" /></th><th>{t('codes')}</th><th>{t('approved')}</th><th>{L('النقاط المحققة', 'Points earned')}</th><th>{L('إجابات بلا دليل مقبول', 'Answers without accepted evidence')}</th>{prevCycle && <th><bdi dir="ltr">{prevCycle.id}</bdi></th>}</tr></thead><tbody>
       {table.map(s => { const p = prev.find(x => x.dept === s.dept)?.rank; const mv = p && s.rank ? p - s.rank : null; const on = open === s.dept
         return <Fragment key={s.dept}><tr className="st-row"><td className="num font-bold text-lg">{medal(s.rank)}</td>
-          <td><button type="button" className="st-open" aria-expanded={on} onClick={() => setOpen(on ? null : s.dept)}>{name(s.dept)}<Icon name="chevronD" /></button><div className="text-xs text-muted">{SIZE[s.size]}{size === 'all' && s.size === 'small' && <> · {L('تُرتَّب ضمن الصغيرة فقط', 'ranked among small ones only')}</>}</div></td>
+          <td><button type="button" className="st-open" aria-expanded={on} onClick={() => setOpen(on ? null : s.dept)}>{name(s.dept)}<Icon name="chevronD" /></button><div className="text-xs text-muted">{SIZE[s.size]}</div></td>
           <td style={{ minWidth: 130 }}><div className="num font-bold text-lg"><Calc k="deptScore" codes={s.codes}>{pct(s.score)}</Calc></div><Bar value={s.score} max={100} thin /></td>
           <td className="num">{s.codes.length} <span className="text-muted text-xs">({Math.round(s.codes.length / master.codes.length * 100) || '<1'}%)</span></td><td className="num">{s.approved}</td><td className="num"><bdi dir="ltr">{Math.round(s.earned).toLocaleString('en')} / {s.possible.toLocaleString('en')}</bdi></td><td className={`num ${s.unbacked ? 'text-bad-ink font-semibold' : 'text-muted'}`}>{s.unbacked}</td>
           {prevCycle && <td className="num text-sm">{mv === null ? '—' : mv > 0 ? <span className="text-ok-ink">▲ {mv}</span> : mv < 0 ? <span className="text-bad-ink">▼ {-mv}</span> : '='}</td>}</tr>
@@ -65,7 +65,7 @@ function Departments() {
       <li>{L('تُقاس كل إدارة على أكوادها هي. الدرجة الكاملة 100%، سواء كان عليها 20 كودًا أو 190.', 'Each department is measured on its own codes. Full marks are 100%, whether it has 20 codes or 190.')}</li>
       <li>{L('لا تُكسب النقاط إلا من كود معتمد، وعن إجابة لها دليل مقبول. الدليل الذي قيّمه المراجع «ضعيف» لا يكسب نقاطًا.', 'Points come only from approved codes, and only for answers with accepted evidence. Evidence the reviewer rated Weak earns nothing.')}</li>
       <li>{L('الأكواد الأعلى أثرًا تساوي نقاطًا أكثر.', 'Codes with higher impact are worth more points.')}</li>
-      <li>{L(`الإدارة التي عليها أقل من ${MIN_RANKED} أكواد لا تدخل الترتيب العام، لأن كودًا واحدًا يغيّر نتيجتها كثيرًا. ترتيبها ضمن الإدارات الصغيرة.`, `A department with fewer than ${MIN_RANKED} codes is not in the overall ranking, because a single code changes its score too much. It is ranked among the small departments.`)}</li>
+      <li>{L('كل الإدارات في ترتيب عام واحد. فئات الحجم تضيف ترتيبًا بين الإدارات المتقاربة في عدد الأكواد.', 'All departments are in one overall ranking. The size groups add a ranking among departments with a similar number of codes.')}</li>
       {noDept > 0 && <li>{L('أكواد بلا إدارة مسؤولة ولا تُحسب لأي إدارة:', 'Codes with no responsible department, counted for none:')} <span className="num">{noDept}</span></li>}</ul></section>
   </>
 }
