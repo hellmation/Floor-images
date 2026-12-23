@@ -9,12 +9,12 @@ import { Icon } from '../components/icons'
 import { norm } from '../components/Shell'
 import { StoryChrome, reduced, useStory } from '../components/story'
 import archive from '../assets/guide/archive.webp'
-import stacks from '../assets/guide/stacks.webp'
-import papers from '../assets/guide/papers.webp'
-import keys from '../assets/guide/keys.webp'
-import dial from '../assets/guide/dial.webp'
-import lock from '../assets/guide/lock.webp'
-import lobby from '../assets/guide/lobby.webp'
+import cabinets from '../assets/guide/cabinets.webp'
+import files from '../assets/guide/files.webp'
+import tablet from '../assets/guide/tablet.webp'
+import stopwatch from '../assets/guide/stopwatch.webp'
+import datacenter from '../assets/guide/datacenter.webp'
+import waiting from '../assets/guide/waiting.webp'
 
 /* Evidence guidelines: how to judge a requirement, then every type of monitoring criterion with the evidence that suits it.
  * Told as a sequence of scenes that can also be presented. Reading only: nothing here changes an answer or a score.
@@ -35,24 +35,24 @@ const PARTS: Key[] = ['evGuideSop', 'evGuideExec', 'evGuideMonitor']
 /* photographs: Open Images, each listed there under Creative Commons Attribution 2.0 with its author and source page */
 const CC = 'https://creativecommons.org/licenses/by/2.0/'
 const SHOTS = {
-  archive: { src: archive, by: 'Cofrin Library', title: '14', page: 'https://www.flickr.com/photos/cofrin_library/4093454459' },
-  stacks: { src: stacks, by: 'The City of Toronto', title: 'Toronto: book stacks at Toronto Reference Library', page: 'https://www.flickr.com/photos/cityoftoronto/10056355054' },
-  papers: { src: papers, by: 'ume-y', title: 'WATERMAN', page: 'https://www.flickr.com/photos/ume-y/2599102949' },
-  keys: { src: keys, by: 'University of Michigan Library', title: 'keyboard.2009[1]', page: 'https://www.flickr.com/photos/mlibrary/6875262452' },
-  dial: { src: dial, by: 'Claudio Matsuoka', title: '23.3 degrees', page: 'https://www.flickr.com/photos/cmatsuoka/3435792255' },
-  lock: { src: lock, by: 'Joe Buckingham', title: 'IMG_3383', page: 'https://www.flickr.com/photos/oufoufsworld/4307457572' },
-  lobby: { src: lobby, by: 'Ines Hegedus-Garcia', title: 'Paramount Bay Condos', page: 'https://www.flickr.com/photos/miamism/8033821772' },
+  archive: { src: archive, cap: ['أرشيف', 'An archive'], by: 'Cofrin Library', title: '14', page: 'https://www.flickr.com/photos/cofrin_library/4093454459' },
+  cabinets: { src: cabinets, cap: ['خزائن الملفات', 'Filing cabinets'], by: 'Phil Roeder', title: 'Moving Out', page: 'https://www.flickr.com/photos/tabor-roeder/16673695384' },
+  files: { src: files, cap: ['سجلات محفوظة بترتيب', 'Records kept in order'], by: 'Andrew Michael Nathan', title: '3 x 6 tiered medical filing cabinet system', page: 'https://www.flickr.com/photos/digitaldrew/4930438982' },
+  tablet: { src: tablet, cap: ['الخدمة كما يراها المتعامل', 'A service as the customer sees it'], by: 'ITU Pictures', title: 'ITU 150 Platform.jpg', page: 'https://www.flickr.com/photos/itupictures/16695031612' },
+  stopwatch: { src: stopwatch, cap: ['زمن يُقاس', 'Time, measured'], by: 'Search Engine People Blog', title: 'stopwatch', page: 'https://www.flickr.com/photos/sepblog/4072462666' },
+  datacenter: { src: datacenter, cap: ['الأنظمة خلف الخدمة', 'The systems behind the service'], by: 'Ministerio TIC Colombia', title: 'Data Center', page: 'https://www.flickr.com/photos/ministerio_tic/6812435353' },
+  waiting: { src: waiting, cap: ['منطقة انتظار في مركز خدمة', 'A waiting area in a service centre'], by: 'Bratislavská župa', title: 'Poliklinika Šustekova má nový inteligentný výťah', page: 'https://www.flickr.com/photos/fotopavolfreso/12321236133' },
 } as const
 type Shot = keyof typeof SHOTS
-const MOSAIC: Shot[][] = [['papers', 'dial'], ['keys', 'lock', 'lobby']]
+const MOSAIC: Shot[][] = [['files', 'stopwatch'], ['tablet', 'datacenter', 'waiting']]
 
 /* the seventeen types in five families, an arrangement made for this page */
 const FAMILIES: { key: string; shot: Shot; name: Pair; about: Pair; types: string[] }[] = [
-  { key: 'papers', shot: 'papers', name: ['على الورق', 'On paper'], about: ['أدلة تعيش في الملفات: الوثيقة المعتمدة، والنشاط الموثّق، والسجلّ، وتقرير التدريب.', 'Evidence that lives in files: the approved document, the documented activity, the register and the training report.'], types: ['record', 'log', 'doc', 'train'] },
-  { key: 'seen', shot: 'keys', name: ['ما يراه المتعامل', 'What the customer sees'], about: ['أدلة يراها المتعامل بنفسه: الشاشة، والمحتوى المنشور، وتطابق النسخ، وإتاحة الوصول للجميع.', 'Evidence the customer could see for themselves: the screen, the published content, the match between versions, and access for everyone.'], types: ['review', 'screen', 'compare', 'access'] },
-  { key: 'numbers', shot: 'dial', name: ['بالأرقام', 'By the numbers'], about: ['أدلة هي رقم: نسبة، أو زمن، أو عدد، أو صفر يجب أن يبقى صفرًا.', 'Evidence that is a figure: a rate, a time, a count, or a zero that must stay zero.'], types: ['percent', 'time', 'count', 'zero'] },
-  { key: 'systems', shot: 'lock', name: ['خلف الخدمة', 'Behind the service'], about: ['أدلة من خلف الخدمة: هل تعمل عند اختبارها، وكيف تُحمى، وكيف أُعدّ النظام.', 'Evidence from behind the service: whether it works when tested, how it is protected, and how the system is set up.'], types: ['test', 'secure', 'system'] },
-  { key: 'field', shot: 'lobby', name: ['في الميدان', 'In the field'], about: ['أدلة تُجمع ميدانيًا: زيارة للمركز، أو تجربة متعامل.', 'Evidence gathered in person: a visit to the centre, or a customer’s experience.'], types: ['site', 'mystery'] },
+  { key: 'papers', shot: 'files', name: ['على الورق', 'On paper'], about: ['أدلة تعيش في الملفات: الوثيقة المعتمدة، والنشاط الموثّق، والسجلّ، وتقرير التدريب.', 'Evidence that lives in files: the approved document, the documented activity, the register and the training report.'], types: ['record', 'log', 'doc', 'train'] },
+  { key: 'seen', shot: 'tablet', name: ['ما يراه المتعامل', 'What the customer sees'], about: ['أدلة يراها المتعامل بنفسه: الشاشة، والمحتوى المنشور، وتطابق النسخ، وإتاحة الوصول للجميع.', 'Evidence the customer could see for themselves: the screen, the published content, the match between versions, and access for everyone.'], types: ['review', 'screen', 'compare', 'access'] },
+  { key: 'numbers', shot: 'stopwatch', name: ['بالأرقام', 'By the numbers'], about: ['أدلة هي رقم: نسبة، أو زمن، أو عدد، أو صفر يجب أن يبقى صفرًا.', 'Evidence that is a figure: a rate, a time, a count, or a zero that must stay zero.'], types: ['percent', 'time', 'count', 'zero'] },
+  { key: 'systems', shot: 'datacenter', name: ['خلف الخدمة', 'Behind the service'], about: ['أدلة من خلف الخدمة: هل تعمل عند اختبارها، وكيف تُحمى، وكيف أُعدّ النظام.', 'Evidence from behind the service: whether it works when tested, how it is protected, and how the system is set up.'], types: ['test', 'secure', 'system'] },
+  { key: 'field', shot: 'waiting', name: ['في الميدان', 'In the field'], about: ['أدلة تُجمع ميدانيًا: زيارة للمركز، أو تجربة متعامل.', 'Evidence gathered in person: a visit to the centre, or a customer’s experience.'], types: ['site', 'mystery'] },
 ]
 const TYPE = Object.fromEntries(CRIT_TYPES) as Record<string, CritType>
 const TOTAL = CRIT_TYPES.reduce((a, [k]) => a + critCount(k), 0)
@@ -145,7 +145,7 @@ export default function Guide() {
 
     {/* 4 · three things the evidence proves */}
     <section data-scene="parts" className="in-scene in-photo in-quote" aria-labelledby="gd-h-parts">
-      <div className="in-bg gd-soft" aria-hidden="true"><img src={stacks} alt="" loading="lazy" decoding="async" /></div>
+      <div className="in-bg gd-soft" aria-hidden="true"><img src={cabinets} alt="" loading="lazy" decoding="async" /></div>
       <div className="in-wrap">
         <p className="in-eyebrow in-rv">{t('whatIsEvidence')}</p>
         <h2 id="gd-h-parts" className="in-h1">{words(L('ثلاثة أمور يثبتها الدليل', 'Three things the evidence proves'))}</h2>
@@ -179,7 +179,7 @@ export default function Guide() {
       <div className="in-stage-h">{head('families', L('أنواع المعايير', 'Types of criteria'), L('خمس مجموعات من الأدلة', 'Five families of evidence'))}
         <div className="gd-tabs in-rv no-print" style={d(2)} role="group" aria-label={L('المجموعات', 'Families')}>{FAMILIES.map((f, i) => <button key={f.key} type="button" className={i === pi ? 'on' : ''} aria-pressed={i === pi} onClick={() => story.pick(i)}><span className="num">{i + 1}</span>{x(f.name)}</button>)}</div></div>
       <figure className="gd-shot in-rv" style={d(3)}>{FAMILIES.map((f, i) => <img key={f.key} src={SHOTS[f.shot].src} alt="" className={i === pi ? 'on' : ''} loading="lazy" decoding="async" />)}
-        <figcaption>{L('الصورة', 'Photo')}: {shot.by} · CC BY 2.0</figcaption></figure>
+        <figcaption><b>{shot.cap[lang === 'ar' ? 0 : 1]}</b><span>{L('الصورة', 'Photo')}: {shot.by} · CC BY 2.0</span></figcaption></figure>
       <div className="in-ppanel-w in-rv" style={d(4)} aria-live="polite">
         <div key={F.key} className="in-ppanel gd-fam">
           <p className="in-ptag">{L('المجموعة', 'Family')} <span className="num">{pi + 1}</span> {L('من', 'of')} <span className="num">{FAMILIES.length}</span> · <span className="num">{famCount(F)}</span> {L('معيارًا', 'criteria')}</p>

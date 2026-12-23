@@ -231,3 +231,31 @@ The Evidence guidelines page now works the way "Introducing the Code" does: elev
 **Also.** Choosing a bar or a family card opens that type in the full list. "Print the guidelines" opens every type first, then prints (16 A4 pages, without photographs or the quiz). The single file grows from about 5.3 MB to about 6.0 MB.
 
 Checks on made-up data in a test browser: every scene in English light and Arabic dark at 1440 x 900 and 1366 x 768; presenter view at 1366 x 768 (every scene fits, keys, auto-play, stop, Esc); the link from a code page; bars, cards, search, open all; the quiz; phone width 390 (no overflow); reduced motion; print; an evaluator's view; automated accessibility check clean in English light, English dark and Arabic dark; the introduction page retested after the engine was shared; all earlier regression scripts pass. Not checked: a real projector, a screen reader, or a browser older than 2023.
+
+## Update, v1.8: photographs that match their slides
+
+The request was that the floating photographs on the Evidence guidelines page were not relevant enough to the text beside them. Six of the seven were replaced so that each one shows the subject of its slide. No wording, numbers, or behaviour changed.
+
+| Where | Before | Now |
+|---|---|---|
+| On paper | A fountain pen on a handwritten page | Shelves and drawers of colour-coded records |
+| What the customer sees | A keyboard | Hands using a service website on a tablet |
+| By the numbers | A humidity dial | A stopwatch held in a hand |
+| Behind the service | A padlock on a door | Racks of equipment in a data centre |
+| In the field | The lobby of a residential building | A waiting area with rows of seats |
+| Background of "Three things the evidence proves" | Library book stacks | A wall of filing cabinets |
+
+The library aisle behind the opening and closing scenes stays. The opening collage uses the same five family photographs, so it previews the families.
+
+**Caption on each frame.** Each family photograph now carries a short line that says what it shows ("Records kept in order", "A service as the customer sees it", "Time, measured", "The systems behind the service", "A waiting area in a service centre"), above the photo credit.
+
+**Source and licence.** As before: the Open Images set, where each photograph is listed under the Creative Commons Attribution 2.0 licence with its author and source page. The authors and links are on the closing scene. The licence comes from that listing; the original pages were not opened to confirm it. Photographs with recognisable faces were left out of the search, and photographs with a maker's name in view were turned down (one stopwatch was swapped for this reason). The tablet photograph shows a real website from its owner's own event; it is the least neutral of the six.
+
+**What could not be found.** A photograph of a staffed service counter without recognisable people, and one of a chart or dashboard that was a photograph and not a screen capture. The waiting area and the stopwatch stand in for those. Photographs supplied by the Authority would be better than both.
+
+**Layout corrections found while checking.** On shorter screens the text of a family could run into the row of tabs above it or past the bottom of the frame, mostly in Arabic. The heading now scales with the height of the screen and the cards tighten on short screens. Measured for all five families in both languages at 1280×720, 1366×768, 1440×900, 1536×864, 1600×900, 1680×1050, 1920×1080 and 2560×1440: the text sits clear of the tabs and the bottom in every case.
+
+**Size.** The file is 6.02 MB (5.96 MB before).
+
+**Checked.** On made-up data in a test browser: the page in English light and Arabic dark; the presenter view in English at 1366×768 and Arabic at 1280×720; deep links, bars, search, quiz, credits, print (16 pages), reduced motion, evaluator account, phone width; automatic accessibility checks clean in English light, English dark and Arabic dark; the 40 existing regression scripts (38 passed in the parallel run, the other 2 passed when run on their own; both are timing effects of running several test browsers at once).
+
