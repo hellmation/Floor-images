@@ -257,5 +257,5 @@ The library aisle behind the opening and closing scenes stays. The opening colla
 
 **Size.** The file is 6.02 MB (5.96 MB before).
 
-**Checked.** On made-up data in a test browser: the page in English light and Arabic dark; the presenter view in English at 1366×768 and Arabic at 1280×720; deep links, bars, search, quiz, credits, print (16 pages), reduced motion, evaluator account, phone width; automatic accessibility checks clean in English light, English dark and Arabic dark; the 40 existing regression scripts (38 passed in the parallel run, the other 2 passed when run on their own; both are timing effects of running several test browsers at once).
+**Checked.** On made-up data in a test browser: the page in English light and Arabic dark; the presenter view in English at 1366×768 and Arabic at 1280×720; deep links, bars, search, quiz, credits, print (16 pages), reduced motion, evaluator account, phone width; automatic accessibility checks clean in English light, English dark and Arabic dark; the 40 existing regression scripts on the final build (39 passed in the parallel run; the saved-filters script passed when run on its own, a known timing effect of running several test browsers at once).
 
