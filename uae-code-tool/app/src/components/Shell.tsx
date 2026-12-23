@@ -31,8 +31,8 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
   const inFollow = slim && follow.some(([k]) => k === page)
   type Group = { label: string; items: [string, string, IconName][]; rule?: boolean }
   const groups: Group[] = [
-    ...(slim ? [{ label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['focal', t('evArchiveFocal'), 'users'], ['notes', t('notes'), 'edit']] }, { label: '', rule: true, items: [['dashboard', t('followUp'), 'chart']] }] as Group[] : [
-    { label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['notes', t('notes'), 'edit']] },
+    ...(slim ? [{ label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['guide', t('guide'), 'info'], ['focal', t('evArchiveFocal'), 'users'], ['notes', t('notes'), 'edit']] }, { label: '', rule: true, items: [['dashboard', t('followUp'), 'chart']] }] as Group[] : [
+    { label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['guide', t('guide'), 'info'], ['notes', t('notes'), 'edit']] },
     { label: t('insights'), items: [['dashboard', t('dashboard'), 'chart'], ['brief', t('brief'), 'flag'], ['fulfil', t('fulfilment'), 'target'], ['evidence', t('evArchive'), 'folder'], ['focal', t('evArchiveFocal'), 'users'], ['standings', t('standings'), 'trophy']] }] as Group[]),
     ...(!isAdmin && canReview ? [{ label: t('administration'), items: [['review', t('review'), 'shield']] as [string, string, IconName][] }] : []),
     ...(isAdmin ? [{ label: t('administration'), items: [['review', t('review'), 'shield'], ['mapping', t('mapping'), 'map'], ['cycles', t('cycles'), 'calendar'], ['admin', t('admin'), 'settings']] as [string, string, IconName][] }] : []),

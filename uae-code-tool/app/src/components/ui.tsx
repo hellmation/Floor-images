@@ -87,7 +87,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([typ
  *  open until the next click, Escape, or scroll. The explanation is rendered on the page body so no card can clip it. */
 /** `children` may be a function: it is then called only while the note is open, so a note that works its figures out from the data costs nothing until asked.
  *  With `label`, the figure itself is the trigger (shown with a dotted underline) instead of the (i) icon. */
-export function InfoTip({ title, children, className = '', label }: { title: ReactNode; children: ReactNode | (() => ReactNode); className?: string; label?: ReactNode }) {
+export function InfoTip({ title, children, className = '', label, hint }: { title: ReactNode; children: ReactNode | (() => ReactNode); className?: string; label?: ReactNode; /** what the mark explains, when it is not a calculation */ hint?: string }) {
   const { t } = useApp(); const ref = useRef<HTMLButtonElement>(null); const id = useMemo(() => 'tip-' + Math.random().toString(36).slice(2, 8), [])
   const [open, setOpen] = useState(false); const [pin, setPin] = useState(false); const [pos, setPos] = useState<{ x: number; w: number; top?: number; bottom?: number; max: number; fit?: boolean } | null>(null)
   const at = useRef(0)   // when it opened: moving focus to the mark can scroll the page a moment later, and that scroll must not close it
@@ -108,7 +108,7 @@ export function InfoTip({ title, children, className = '', label }: { title: Rea
     window.addEventListener('scroll', scrolled, true); window.addEventListener('resize', hide)
     return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', hide) }
   }, [open])
-  return <><button ref={ref} type="button" className={`${label !== undefined ? 'info-val' : 'info-tip'} ${className}`} aria-label={label !== undefined ? undefined : t('howCalc')} title={label !== undefined ? t('howCalc') : undefined} aria-expanded={open} aria-describedby={open ? id : undefined}
+  return <><button ref={ref} type="button" className={`${label !== undefined ? 'info-val' : 'info-tip'} ${className}`} aria-label={label !== undefined ? undefined : hint ?? t('howCalc')} title={label !== undefined ? t('howCalc') : undefined} aria-expanded={open} aria-describedby={open ? id : undefined}
     onMouseEnter={show} onMouseLeave={() => { if (!pin) setOpen(false) }} onFocus={show} onBlur={() => { if (!pin) setOpen(false) }}
     onClick={e => { e.preventDefault(); e.stopPropagation(); if (pin) hide(); else { show(); setPin(true) } }}>{label !== undefined ? label : <Icon name="info" />}</button>
     {open && pos && createPortal(<div ref={pop} id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}><div className="info-pop-t">{title}</div>{typeof children === 'function' ? children() : children}</div>, document.body)}</>

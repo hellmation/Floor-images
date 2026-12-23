@@ -8,6 +8,7 @@ import { Partners } from '../components/Partners'
 import { pick, pickDesc, pickText } from '../i18n'
 import { ImpactPill, Pill, StatePill, StatusPill, Modal, Empty, useToast, fmtDate, errMsg, fmtDay, Req, Opt } from '../components/ui'
 import { Icon } from '../components/icons'
+import { CriterionGuide } from '../components/CriterionGuide'
 import { EvidenceRate } from '../components/EvidenceRate'
 import { EvidenceDrop } from '../components/EvidenceDrop'
 import { EvidencePartsEdit, EvidencePartsView, partsAnswered } from '../components/EvidenceParts'
@@ -216,7 +217,7 @@ export default function CodeView({ id }: { id: string }) {
             const projOpts = [...linked.map(p => p!), ...cfg.projects.filter(p => p.active && !linked.some(l => l!.id === p.id))]
             return <section key={r.n} id={'req-' + r.n} className="card pad flex flex-col gap-3 scroll-mt-20">
               <div className="flex items-start gap-3"><span className={`inline-grid place-items-center w-7 h-7 rounded-full text-xs font-bold shrink-0 ${it.status ? ({ yes: 'bg-ok text-[var(--on-status)]', partial: 'bg-warn text-[var(--on-status)]', no: 'bg-bad text-[var(--on-status)]', na: 'bg-fg-2 text-surface' } as Record<string, string>)[it.status] : 'bg-surface-3 text-fg-2'}`}>{r.n}</span>
-                <div className="flex-1 min-w-0"><div className="font-semibold leading-snug">{pickText(lang, r)}</div>{criteriaOf(code, i).map(cr => <div key={cr.n} className="text-sm text-muted mt-1 flex gap-1.5"><Icon name="target" className="shrink-0 mt-0.5" style={{ width: 14, height: 14 }} /><span><span className="font-medium text-fg-2">{t('criterion')}:</span> {pickText(lang, cr)}</span></div>)}</div>{!canEdit && <StatusPill status={it.status} />}</div>
+                <div className="flex-1 min-w-0"><div className="font-semibold leading-snug">{pickText(lang, r)}</div>{criteriaOf(code, i).map(cr => <div key={cr.n} className="text-sm text-muted mt-1 flex gap-1.5"><Icon name="target" className="shrink-0 mt-0.5" style={{ width: 14, height: 14 }} /><span><span className="font-medium text-fg-2">{t('criterion')}:</span> {pickText(lang, cr)}<CriterionGuide code={code.id} n={cr.n} /></span></div>)}</div>{!canEdit && <StatusPill status={it.status} />}</div>
               {canEdit ? <>
                 <div className="label !mb-1">{t('evaluation')}<Req /></div>
                 <div className="flex flex-wrap gap-3 items-center">
@@ -269,6 +270,7 @@ export default function CodeView({ id }: { id: string }) {
             <p className="m-0 mt-3 text-fg-2">{t('evidenceGuideIntro')}</p>
             <ol className="m-0 mt-2 ps-0 list-none flex flex-col gap-1.5">{([t('evGuideSop'), t('evGuideExec'), t('evGuideMonitor')]).map((x, i) => <li key={i} className="flex items-start gap-2"><span className="num inline-grid place-items-center w-5 h-5 rounded-full bg-accent-soft text-accent-ink text-xs font-bold shrink-0 mt-0.5">{i + 1}</span><span>{x}</span></li>)}</ol>
             <p className="m-0 mt-2 text-xs text-muted">{t('evGuideNot')}</p>
+            <a className="inline-block mt-2 text-sm font-semibold text-accent-ink" href="#/guide">{t('gOpen')}</a>
             <div className="panel px-3 py-2 mt-3 text-xs"><div className="font-semibold text-fg-2 mb-0.5 flex items-center gap-1.5"><Icon name="folder" style={{ width: 13, height: 13 }} />{t('evGuideWhere')}</div><span className="text-muted">{t('evGuideFolder')}</span></div>
           </details>
           {canEdit && <div className="card pad flex flex-col gap-3">
