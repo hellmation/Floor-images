@@ -20,7 +20,7 @@ export default function Guide() {
   const list = useMemo(() => CRIT_TYPES.filter(([, c]) => !q || norm([c.name, c.what, c.best, c.also, c.not, c.check].flat().join(' ')).includes(norm(q))), [q])
   const flip = (k: string) => setOpen(s => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n })
   return <div>
-    <PageHeader eyebrow={t('work')} title={t('guide')} sub={t('guideSub')} />
+    <PageHeader eyebrow={t('guidance')} title={t('guide')} sub={t('guideSub')} actions={<a className="btn no-underline" href="#/ready"><Icon name="compass" />{t('ready')}</a>} />
     <div className="grid gap-4 lg:grid-cols-2 mb-4">
       <section className="card pad"><h2 className="card-title !mt-0 !mb-3">{t('gHow')}</h2>
         <ol className="guide-steps">{STEPS.map((k, i) => <li key={k}><span className="num">{i + 1}</span><span>{t(k)}</span></li>)}</ol></section>

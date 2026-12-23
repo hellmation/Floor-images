@@ -62,7 +62,7 @@ export function RefreshButton({ compact }: { compact?: boolean }) {
   const { t, lang, refresh, lastSync } = useApp(); const toast = useToast(); const [busy, setBusy] = useState(false)
   const run = async () => { if (busy) return; if (window.__leaveGuard && !window.__leaveGuard()) return; setBusy(true); try { await refresh(); toast(t('refreshed'), 'ok') } catch { toast(t('storageError'), 'bad') } finally { setBusy(false) } }
   const time = lastSync ? new Date(lastSync).toLocaleTimeString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''
-  return <button type="button" className={`btn no-print ${compact ? 'btn-ghost btn-icon 2xl:!w-auto 2xl:!px-2' : 'btn-sm'}`} onClick={run} disabled={busy} title={`${t('refreshHint')}${time ? ` · ${t('lastSync')}: ${time}` : ''}`} aria-label={t('refreshData')}>
+  return <button type="button" className={`btn no-print ${compact ? 'btn-ghost btn-icon 2xl:!w-auto 2xl:!px-2' : 'btn-sm'}`} onClick={run} disabled={busy} title={`${t('refreshHint')}${time ? ` · ${t('lastSync')}: ${time}` : ''}`} aria-label={compact ? `${t('refreshData')}${time ? ' ' + time : ''}` : undefined}>
     <Icon name="refresh" className={busy ? 'animate-spin' : ''} />{!compact && <span>{t('refreshData')}</span>}{time && <span className={`num text-xs text-muted ${compact ? 'hidden 2xl:inline' : ''}`}>{time}</span>}</button>
 }
 /** Red asterisk for a mandatory field (announced to screen readers as "required"). */
@@ -74,7 +74,7 @@ export function PageHeader({ title, sub, eyebrow, actions, children }: { title: 
 }
 export function Empty({ icon = 'sparkle', title, children }: { icon?: IconName; title?: ReactNode; children?: ReactNode }) {
   const { t } = useApp()
-  return <div className="card p-10 text-center flex flex-col items-center gap-2"><span className="inline-grid place-items-center w-14 h-14 rounded-full bg-accent-soft text-accent-ink"><Icon name={icon} style={{ width: 26, height: 26 }} /></span><div className="font-semibold">{title || t('noItems')}</div>{children && <div className="text-muted text-sm max-w-md">{children}</div>}</div>
+  return <div className="card p-10 text-center flex flex-col items-center gap-2"><span className="empty-art"><svg viewBox="0 0 132 92" aria-hidden="true" focusable="false"><rect x="30" y="18" width="72" height="56" rx="9" className="ea-back" transform="rotate(-6 66 46)" /><rect x="28" y="16" width="76" height="58" rx="9" className="ea-sheet" /><path d="M42 34h30M42 46h48M42 58h36" className="ea-line" /><path d="M14 30v8m-4-4h8M116 60v8m-4-4h8" className="ea-spark" /><circle cx="20" cy="66" r="2.5" className="ea-dot" /><circle cx="112" cy="24" r="2.5" className="ea-dot" /></svg><span className="ea-badge"><Icon name={icon} style={{ width: 20, height: 20 }} /></span></span><div className="font-semibold">{title || t('noItems')}</div>{children && <div className="text-muted text-sm max-w-md">{children}</div>}</div>
 }
 export function Avatar({ name, photo, size }: { name: string; photo?: string | null; size?: 'lg' | 'xl' }) {
   const parts = name.trim().split(/\s+/); const ini = (parts[0]?.[0] || '') + (parts[1]?.[0] || '')

@@ -16,11 +16,12 @@ import Evidence from './pages/Evidence'
 import Brief from './pages/Brief'
 import Fulfil from './pages/Fulfil'
 import Guide from './pages/Guide'
+import Ready from './pages/Ready'
 import Standings from './pages/Standings'
 import Admin from './pages/Admin'
 
 declare global { interface Window { __leaveGuard?: () => boolean } }
-const PAGES = new Set(['home', 'my', 'browse', 'guide', 'notes', 'code', 'dashboard', 'brief', 'fulfil', 'evidence', 'focal', 'standings', 'review', 'mapping', 'cycles', 'admin'])
+const PAGES = new Set(['home', 'my', 'browse', 'guide', 'ready', 'notes', 'code', 'dashboard', 'brief', 'fulfil', 'evidence', 'focal', 'standings', 'review', 'mapping', 'cycles', 'admin'])
 function useHash() {
   const [h, setH] = useState(location.hash.replace(/^#\/?/, ''))
   const prev = useRef(h); const skip = useRef(false); const target = useRef(0); const first = useRef(true)
@@ -41,7 +42,8 @@ function useHash() {
 export default function App() {
   const { t, snap, user, isAdmin, canReview } = useApp()
   const hash = useHash()
-  useEffect(() => { document.title = `${t('appName')} · ${t('appTagline')}` })
+  // once someone is signed in, the Shell names the tab after the page that is open
+  useEffect(() => { if (!snap || !user) document.title = `${t('appName')} · ${t('appTagline')}` })
   if (!snap || !user) return <Setup />
   const route = hash.split('?')[0].split('/')
   let page = route[0] || 'home'
@@ -52,6 +54,7 @@ export default function App() {
     case 'my': body = <MyWork key={hash} />; break
     case 'browse': body = <Browse key={hash} />; break
     case 'guide': body = <Guide key={hash} />; break
+    case 'ready': body = <Ready />; break
     case 'notes': body = <Notes />; break
     case 'code': body = <CodeView id={decodeURIComponent(route[1] || '')} />; break
     case 'dashboard': body = <Dashboard />; break

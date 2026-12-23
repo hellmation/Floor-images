@@ -49,8 +49,8 @@ export function EvidenceDrop({ code, onLinked, compact }: { code: Code; onLinked
       onDrop={e => { e.preventDefault(); setOver(false); void store(Array.from(e.dataTransfer.files || []), false) }}>
       <span className="dz-icon"><Icon name="folder" style={{ width: 26, height: 26 }} /></span>
       <div className="min-w-0"><div className="dz-title">{busy ? t('dropSaving') : t('dropTitle')}</div>{!compact && <div className="dz-hint mt-1">{t('dropHint')}</div>}</div>
-      <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} onClick={e => e.stopPropagation()} onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; void store(fs, true) }} />
     </div>
+    <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" aria-label={t('dropTitle')} onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; void store(fs, true) }} />
     {pending.length > 0 && <div className="flex flex-wrap items-center gap-2 text-sm bg-warn-soft text-warn-ink rounded-lg px-3 py-2 mt-2"><Icon name="alert" className="shrink-0" /><span className="flex-1 min-w-40">{pending.length} {t('dropPending')} · {t('dropLinkHint')}</span><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => store(pending, true)}><Icon name="folder" />{t('dropLink')}</button><button type="button" className="btn btn-sm btn-ghost" onClick={() => setPending([])}>{t('cancel')}</button></div>}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted">
       {last && <span className="text-ok-ink flex items-center gap-1"><Icon name="checkCircle" style={{ width: 12, height: 12 }} /><bdi>{last}</bdi></span>}

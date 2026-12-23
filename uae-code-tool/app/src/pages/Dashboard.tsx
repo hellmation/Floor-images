@@ -233,8 +233,10 @@ export default function Dashboard() {
 
       {/* 5. More analytics, collapsed by default */}
       <details className="card pad mt-10 group" open={vs.more} onToggle={e => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== vs.more) setVs({ more: o }) }}>
-        <summary className="cursor-pointer list-none flex items-center gap-2 select-none"><Icon name="chart" className="text-accent-ink" /><span className="font-semibold">{t('moreAnalytics')}</span><span className="text-xs text-muted hidden sm:inline">· {t('moreAnalyticsHint')}</span><span className="seg ms-auto text-xs" onClick={e => e.preventDefault()}><button aria-pressed={mode === 'count'} onClick={() => setMode('count')}>{t('showCounts')}</button><button aria-pressed={mode === 'pct'} onClick={() => setMode('pct')}>{t('showPct')}</button></span><Icon name="chevronD" className="text-muted transition-transform group-open:rotate-180" /></summary>
-        <div className="mt-5 flex flex-col gap-4">
+        <summary className="cursor-pointer list-none flex items-center gap-2 select-none"><Icon name="chart" className="text-accent-ink" /><span className="font-semibold">{t('moreAnalytics')}</span><span className="text-xs text-muted hidden sm:inline">· {t('moreAnalyticsHint')}</span><Icon name="chevronD" className="ms-auto text-muted transition-transform group-open:rotate-180" /></summary>
+        <div className="mt-4 flex flex-col gap-4">
+          {/* the switch sits with the charts it changes; inside the summary it was a button within a button */}
+          <div className="seg text-xs self-end" role="group" aria-label={t('moreAnalytics')}><button aria-pressed={mode === 'count'} onClick={() => setMode('count')}>{t('showCounts')}</button><button aria-pressed={mode === 'pct'} onClick={() => setMode('pct')}>{t('showPct')}</button></div>
           <div className="grid lg:grid-cols-2 gap-4">
             <Card icon="chart" title={<>{t('trend')}<Calc k="trend" live={() => <><table><thead><tr><th>{L2('الدورة', 'Cycle')}</th><th>{t('readiness')}</th><th>{t('compliance')}</th></tr></thead><tbody>{trendCycles.map((c, i) => { const r = trend[i].r
                 return <tr key={c.id}><td><bdi dir="ltr">{c.id}</bdi></td><td className="num" dir="ltr">{r.approved} ÷ {r.total} = {fmtPct(r.total ? r.approved / r.total * 100 : 0)}</td><td className="num" dir="ltr">{r.score === null ? '—' : <>{f1(r.scoredEarned)} ÷ {f1(r.scoredPossible)} = {fmtPct(r.score)}</>}</td></tr> })}</tbody></table>

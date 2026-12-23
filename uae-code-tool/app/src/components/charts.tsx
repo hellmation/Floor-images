@@ -111,8 +111,8 @@ export function Heatmap({ rows, fill, fmt = (v: number | null) => v === null ? '
       {rows.map(r => <div key={r.key} className="contents">
         <div className="text-sm pe-2 py-1 flex items-center min-w-0"><span className="leading-snug">{r.label}</span></div>
         {r.cells.map(c => { const node = tip ? tip(c) : <div className="flex flex-col gap-0.5"><div className="font-semibold">{c.label}</div><TipRow label={c.sub} value={fmt(c.value)} /></div>
-          const common = { className: 'chart-cell', style: { background: fill(c.value) }, onPointerMove: (e: RPE<Element>) => show(e, node), onPointerLeave: hide, onFocus: (e: { currentTarget: Element }) => { const b = e.currentTarget.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }, node) }, onBlur: hide, 'aria-label': `${c.label}: ${fmt(c.value)}` }
-          const body = <><span className="code-id text-[10px]">{c.key}</span><span className="num font-semibold text-xs">{fmt(c.value)}</span></>
+          const common = { className: 'chart-cell', style: { background: fill(c.value) }, onPointerMove: (e: RPE<Element>) => show(e, node), onPointerLeave: hide, onFocus: (e: { currentTarget: Element }) => { const b = e.currentTarget.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }, node) }, onBlur: hide }
+          const body = <><span className="sr-only">{c.label}: </span><span className="code-id text-[10px]">{c.key}</span><span className="num font-semibold text-xs">{fmt(c.value)}</span></>
           return c.href ? <a key={c.key} href={c.href} {...common}>{body}</a> : <div key={c.key} tabIndex={0} {...common}>{body}</div> })}
         {Array.from({ length: cols - r.cells.length }).map((_, i) => <div key={'e' + i} />)}
       </div>)}
@@ -182,7 +182,7 @@ export function Donut({ parts, total, center, size = 190, legend = true, fit = f
         {sum === 0 && <path d={sector(R, R, rIn, rOut, 0, TAU, 0)} fill="var(--surface-3)" stroke="var(--glass-bg)" strokeWidth={gap} />}
         {segs.map(sg => { const end = Math.min(sg.a1, TAU * k); if (end <= sg.a0) return null
           if (!interactive) return <path key={sg.key} className="donut-seg" d={sector(R, R, rIn, rOut, sg.a0, end, rad)} fill={sg.color} stroke="var(--glass-bg)" strokeWidth={gap} strokeLinejoin="round" />
-          return <path key={sg.key} className="donut-seg" tabIndex={0} d={sector(R, R, rIn, rOut, sg.a0, end, rad)} fill={sg.color} stroke="var(--glass-bg)" strokeWidth={gap} strokeLinejoin="round" aria-label={`${sg.label}: ${sg.value}`}
+          return <path key={sg.key} className="donut-seg" role="img" tabIndex={0} d={sector(R, R, rIn, rOut, sg.a0, end, rad)} fill={sg.color} stroke="var(--glass-bg)" strokeWidth={gap} strokeLinejoin="round" aria-label={`${sg.label}: ${sg.value}`}
             onPointerMove={e => show(e, node(sg))} onPointerLeave={hide} onFocus={() => { const b = box.current!.getBoundingClientRect(); show({ clientX: b.left + size / 2, clientY: b.top + 10 }, node(sg)) }} onBlur={hide} /> })}
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center pointer-events-none"><div><div className="num font-bold" style={{ fontSize: Math.round(size * (fit ? 0.22 : center[0].length > 5 ? 0.116 : 0.137)), lineHeight: 1.1 }}>{center[0]}</div>{center[1] && <div className="text-muted mt-0.5" style={{ fontSize: fit ? Math.max(8, Math.round(size * 0.105)) : Math.max(10, Math.round(size * 0.063)) }}>{center[1]}</div>}</div></div>

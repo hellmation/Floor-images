@@ -8,6 +8,8 @@ import { Icon } from '../components/icons'
 import { Field } from '../components/Field'
 import { Donut, STATE_COLOR, Ring } from '../components/charts'
 import type { WorkState } from '../types'
+import { readRecent } from '../store/local'
+import { ASSESSOR_ASKS } from './Ready'
 
 export default function Home() {
   const { t, lang, snap, user, cycleId } = useApp(); const cfg = snap!.config; const cy = cycleId!
@@ -26,6 +28,9 @@ export default function Home() {
     for (const c of mineCodes) { const e = effective(snap!, cy, c.id); if (e.state !== 'none' && evPartsPending(e.answer) > 0) evq++; if (e.state === 'returned') returned++; else if (e.state === 'draft') drafts++; else if (e.state === 'none') unanswered++
       for (const r of c.requirements) { const it = e.answer?.items[String(r.n)]; if (it?.clarify?.flag && snap!.reviews.clarifications?.[cy]?.[c.id]?.[String(r.n)]) replies++ } }
     return { returned, drafts, unanswered, replies, evq } }, [mineCodes, snap, cy])
+  const recent = useMemo(() => readRecent(user!.id).slice(0, 6), [user])
+  /* one of the assessor's questions each day, from the readiness guide */
+  const ask = ASSESSOR_ASKS[Math.floor(Date.now() / 86400000) % ASSESSOR_ASKS.length][lang === 'ar' ? 0 : 1]
   const daysLeft = cycle ? Math.ceil((new Date(cycle.due).getTime() - Date.now()) / 86400000) : null
   // the ring runs from the start of the cycle to its due date, so it tells the same story as the days-left number inside it
   const total = cycle ? Math.max(1, (Math.max(new Date(cycle.end).getTime(), new Date(cycle.due).getTime()) - new Date(cycle.start).getTime()) / 86400000) : 1
@@ -59,6 +64,7 @@ export default function Home() {
             <div className="flex items-center justify-between mb-3"><h2 className="card-title"><Icon name="target" className="text-accent-ink" />{t('nextActions')}</h2><span className="text-sm text-muted num">{mine.answered}/{mine.total} {t('answered')}</span></div>
             {actions.length === 0 ? <div className="flex items-center gap-3 text-ok-ink bg-ok-soft rounded-lg px-4 py-3"><Icon name="checkCircle" />{t('allCaughtUp')}</div>
               : <div className="grid sm:grid-cols-2 gap-2">{actions.map(a => <a key={a.label} href={a.href} className={`no-underline text-fg flex items-center gap-3 rounded-lg border border-line px-3 py-2.5 hover:bg-surface-2`}><span className={`inline-grid place-items-center w-9 h-9 rounded-lg bg-${a.kind}-soft text-${a.kind}-ink`}><Icon name={a.icon} /></span><span className="flex-1 font-medium">{a.label}</span><span className="text-xl font-bold num">{a.n}</span><Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} className="text-muted" /></a>)}</div>}
+            {recent.length > 0 && <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-line text-sm"><span className="text-muted flex items-center gap-1.5"><Icon name="clock" style={{ width: 14, height: 14 }} />{t('recentCodes')}</span>{recent.map(id => <a key={id} className="code-id no-underline" href={'#/code/' + id}>{id}</a>)}</div>}
           </section>
           <section className="card pad">
             <div className="flex items-center justify-between mb-3"><h2 className="card-title"><Icon name="layers" className="text-accent-ink" />{t('thePillars')}</h2><span className="text-xs text-muted">{master.subpillars.length} {t('subpillarsCount')} · {master.codes.length} {t('codesCount')}</span></div>
@@ -88,6 +94,11 @@ export default function Home() {
             <div className="flex items-center justify-between mb-2"><h2 className="card-title"><Icon name="trophy" className="text-accent-ink" />{t('standings')}</h2><a href="#/standings" className="text-sm">{t('viewAll')}</a></div>
             {table.length === 0 ? <div className="text-sm text-muted">{t('stNoneYet')}</div> : <ol className="m-0 p-0 list-none flex flex-col gap-1">{table.slice(0, 5).map(s => <li key={s.dept} className="flex items-center gap-2 text-sm rounded-lg px-2 py-1.5"><span className="num w-6 text-center font-bold">{s.rank! <= 3 ? ['🥇', '🥈', '🥉'][s.rank! - 1] : s.rank}</span><span className="flex-1 min-w-0 font-medium leading-snug">{deptName(snap!.config, s.dept, lang)}</span><span className="num text-muted text-xs lg:max-xl:hidden">{s.approved}/{s.codes.length}</span><span className="num font-bold text-end"><Calc k="deptScore" codes={s.codes}>{s.score.toFixed(1)}%</Calc></span></li>)}</ol>}
           </section>
+          <a className="card pad ask-card no-underline text-fg" href="#/ready">
+            <span className="eyebrow">{lang === 'ar' ? 'قد يسألك المقيّم' : 'An assessor may ask'}</span>
+            <span className="ask-q display">{ask}</span>
+            <span className="text-sm text-accent-ink font-semibold flex items-center gap-1.5">{t('ready')}<Icon name="arrowR" className="ico-mirror" /></span>
+          </a>
         </div>
       </div>
     </div>

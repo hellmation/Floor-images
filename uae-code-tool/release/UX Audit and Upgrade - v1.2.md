@@ -1,0 +1,145 @@
+# UAE Code Championship: UX audit and upgrade, version 1.2
+
+23 December 2026. Covers the single-file tool `UAE-Code-Championship.html`.
+
+## 1. Summary
+
+Version 1.2 adds the Assessment Readiness Guide as a page of the tool, makes the tool faster to move around in, and clears every fault the automated accessibility check found. No scoring rule, stored data, permission, export or start-up step was changed.
+
+| Measure | Before (1.1) | After (1.2) |
+|---|---|---|
+| Pages with accessibility faults (automated check, English, light theme) | 17 of 17 | 0 of 18 |
+| Pages with accessibility faults (Arabic, dark theme) | not checked before | 0 of 18 |
+| Menu items hidden on a 1440 × 900 screen (admin) | 1 ("Admin") | 0 |
+| Ways to reach a code you worked on earlier | browse or search by number | plus "Recently opened" on Home and in search |
+| Keyboard shortcuts | Ctrl K, Alt + arrows | plus `/`, `?`, and `G` then `H` `M` `B` `D` `S` |
+| Regression tests | 28 pass | 28 pass, plus 5 new test scripts |
+
+## 2. Who uses the tool
+
+| Role | Main job in the tool | Pages used most |
+|---|---|---|
+| Evaluator | Answer requirements, attach evidence, reply to clarifications | Home, My work, Code page, Evidence guidelines |
+| Reviewer | Accept or return answers and evidence | Review, Code page, Evidence archives |
+| Admin | Assign codes, manage cycles and people, report | All pages, Admin, Management brief |
+| Viewer / manager | Read progress and standings | Dashboard, Management brief, Standings |
+
+## 3. Benchmarks and what was taken from each
+
+| Source | Principle taken | Where it shows in 1.2 |
+|---|---|---|
+| SAP Fiori design principles: role-based, adaptive, simple, coherent, delightful | Show each role only what it needs; keep the home page the entry point | Evaluators keep their short menu; new "Guidance" group is the same for every role |
+| GOV.UK "Complete multiple tasks" pattern and task list | A list of tasks with a plain status beside each, and a count of what is done | Quick check in the readiness guide: tick boxes with a "2/3" count per group |
+| VS Code command palette guidelines; Superhuman's write-up on command palettes | One search for navigation and actions; group results; show the shortcut beside the action | Search now has Recently opened, Pages, Actions and Codes, with shortcut hints |
+| Atlassian, SAP Fiori and Carbon empty-state guidance | Say what is empty and what to do next; one small illustration, never several on a screen | New illustrated empty state, used once per page |
+| WCAG 2.2 level AA | Contrast 4.5:1, labelled controls, bypass blocks, page titled, target size 24 px | See section 4 |
+
+The look of the tool (FTA brand colours, status colour coding, Arabic and English fonts) was kept.
+
+## 4. Audit findings
+
+Method: automated WCAG 2.x A and AA check (axe-core) on all 17 pages, visual review of the main pages at 1440 × 900, 1180 and 390 wide in both languages and both themes, and a walk through the navigation as admin and as evaluator.
+
+| # | Finding | Where | Severity | Status |
+|---|---|---|---|---|
+| 1 | Gold text on the soft gold tint had contrast 4.49:1; the rule is 4.5:1 | Active menu item, active tabs, gold pills: every page | Serious | Fixed. Gold ink is one step darker (4.71:1). The brand gold is unchanged |
+| 2 | White count on a gold badge had contrast 3.14:1 | Active filter tabs | Serious | Fixed. Badge uses the dark gold ink (5.5:1) |
+| 3 | Grey text in the dark theme had contrast 3.6 to 4.2:1 on tinted panels | Dark theme, every page | Serious | Fixed. Grey is one step lighter (4.5:1 or more on every surface) |
+| 4 | Menu resize handle had no value for screen readers | Every page | Critical | Fixed |
+| 5 | Chart segments had a name but no role | Home, My work, Dashboard | Serious | Fixed |
+| 6 | Heat-map cells and the Refresh button were announced with a name that differed from the visible text | Dashboard, Fulfilment, Review | Serious | Fixed |
+| 7 | File input sat inside a button; two selects had no label | Code page, Admin | Critical | Fixed |
+| 8 | A switch sat inside the "More analytics" header, a button within a button | Dashboard | Serious | Fixed. The switch moved next to the charts it changes |
+| 9 | Three "how is this calculated" marks were 21 px; the minimum is 24 px | Dashboard | Serious | Fixed |
+| 10 | No way to skip the menu with the keyboard | Every page | Moderate | Fixed. "Skip to the content" is the first Tab stop |
+| 11 | Every browser tab had the same title | Every page | Moderate | Fixed. Title is the page name, or the code number |
+| 12 | "Admin" was cut off at the bottom of the menu on a 900 px high screen, with no sign that the menu scrolls | Menu | Moderate | Fixed. Tighter spacing on short screens, and a soft shadow when the menu scrolls |
+| 13 | Evidence guidelines sat under "Work" though it is reading, not work | Menu | Low | Fixed. New "Guidance" group |
+| 14 | Search showed pages only until a code number was typed; no memory of recent codes | Search | Moderate | Fixed |
+| 15 | Long pages (Browse has 371 rows) had no way back to the top | Browse, Review, Evidence archives | Low | Fixed. Back-to-top button after scrolling |
+| 16 | Empty lists showed an icon in a circle | 14 places | Low | Fixed. Illustrated empty state |
+| 17 | On a 1366 × 768 laptop the admin menu still scrolls (about 90 px hidden) | Menu | Low | Open. Shadow shows it scrolls. See recommendation 2 |
+| 18 | On a phone the evidence archive table scrolls sideways | Evidence archives | Low | Open, as before |
+| 19 | Dashboard is long: results, readiness, departments, heat map, trend and more on one page | Dashboard | Moderate | Open. See recommendation 3 |
+
+## 5. What changed
+
+**Assessment readiness guide (new page).** The five-page PDF is now a page under Guidance, in Arabic and English, in both themes, and it prints on four A4 pages.
+- The three assessor questions, the four alignment checks and the six quick checks for leaders and teams are tick boxes. Ticks are saved on the person's own computer and nobody else sees them.
+- Each of the four reasons has an "In this tool" note that links to the page that helps with it. These notes are additions and are marked as such.
+- "Original PDF" downloads the file exactly as supplied. The check confirmed the download is byte-for-byte identical.
+- Home shows one assessor question each day and links to the guide. Evidence guidelines link to it too.
+- The PDF gives the five angle questions in Arabic only and the golden thread steps in English only. The other language was translated for the page, and the page says so.
+
+**Navigation.**
+- Menu: new Guidance group with Evidence guidelines and Assessment readiness guide, for every role.
+- Search (Ctrl K or `/`): Recently opened codes, Pages, Actions (switch language, dark or light theme, Export Excel, Refresh data, Print this page, Keyboard shortcuts) and Codes. Actions are found by their name in either language.
+- Home: "Recently opened" codes under Next actions.
+- Keyboard: `/` search, `?` list of shortcuts, `G` then `H` Home, `M` My work, `B` Browse, `D` Dashboard, `S` Standings. Shortcuts use the physical key, so they work on an Arabic keyboard layout, and they do nothing while typing in a field.
+- Skip link, page titles, back-to-top button.
+
+**Visual.**
+- A drawn "golden thread" illustration on the readiness guide, in the brand gold, mirrored for Arabic.
+- Illustrated empty state.
+- No photographs were added. No approved FTA photography was available, and generated pictures of buildings or people would not be authentic for a government tool. See recommendation 5.
+
+## 6. Navigation structure now
+
+| Group | Pages | Roles |
+|---|---|---|
+| Work | Home, My work, Browse the code, My notes (evaluators also: Evidence archive - FTA Focal points) | All |
+| Guidance | Evidence guidelines, Assessment readiness guide | All |
+| Insights | Dashboard, Management brief, Fulfilment, both Evidence archives, Standings | Admin, viewer. Evaluators reach these as tabs under "Follow-up" |
+| Administration | Review; Project mapping, Cycles, Admin | Reviewer; admin |
+
+## 7. Design system in use
+
+The tool already had one set of design tokens in `app/src/index.css`. Version 1.2 keeps it and adds to it.
+
+| Token group | Values |
+|---|---|
+| Brand colours | Gold, red, green, blue and grey from the FTA brand manual |
+| Status colours | Green approved or yes, amber partial or draft, red no or returned, blue submitted, purple clarification. Unchanged |
+| Type | Inter and Roboto for English, Tajawal and Noto Kufi Arabic for Arabic. Unchanged |
+| Shape | Radius 8, 12 and 18 px; three shadow levels |
+| New components | Skip link, back-to-top, search section and row, shortcut list, empty-state illustration, readiness guide blocks |
+
+## 8. Test results
+
+| Test | Result |
+|---|---|
+| Accessibility check, 18 pages, English light | 0 faults |
+| Accessibility check, 17 pages, Arabic dark; samples in English dark and Arabic light | 0 faults |
+| Readiness guide: no overflow at 1440, 1180 and 390 wide, both languages | Pass |
+| Readiness guide: ticks kept after leaving the page; keyboard focus stays on the box; Clear ticks works | Pass |
+| Readiness guide: prints on 4 pages in both languages, no blank page | Pass |
+| Original PDF download identical to the supplied file | Pass |
+| Search: recent codes, page by English or Arabic name, code by number, each action | Pass |
+| Shortcuts ignored while typing in a field or while a window is open | Pass |
+| Evaluator: menu shows Guidance; all four links from the guide open | Pass |
+| 28 earlier regression tests (scoring, standings, evidence archives, review, exports, print page counts) | Pass |
+
+All tests ran on made-up data in a test browser. Not tested: a real screen reader, real shared drives, and real users.
+
+## 9. Recommended next steps, in order
+
+| # | Recommendation | Why | Size |
+|---|---|---|---|
+| 1 | Watch three evaluators and one reviewer do a normal task, and time it | Real use will show what the audit cannot | Half a day |
+| 2 | Let the menu collapse to icons | Fits every laptop screen and gives tables more room | Small |
+| 3 | Split the dashboard into an executive view and an analyst view | One long page serves neither managers nor analysts well | Medium |
+| 4 | Saved views on Browse and Review ("My high-impact codes without evidence") | Filters are remembered, but only the last set | Medium |
+| 5 | Supply approved FTA photographs for the sign-in and Home pages | Gives the tool an identity that generated pictures cannot | Small once photos exist |
+| 6 | Board view of My work by status | Quicker to see what is stuck | Medium |
+| 7 | Test with a screen reader in Arabic and English | The automated check finds about half of accessibility problems | Half a day |
+
+## Sources
+
+- SAP Fiori design guidelines, launchpad home page: https://www.sap.com/design-system/fiori-design-web/v1-154/foundations/integration-and-services/sap-fiori-launchpad/home-page
+- SAP Fiori, designing for empty states: https://www.sap.com/design-system/fiori-design-web/v1-148/foundations/best-practices/global-patterns/designing-for-empty-states
+- GOV.UK Design System, complete multiple tasks: https://design-system.service.gov.uk/patterns/complete-multiple-tasks
+- GOV.UK Design System, task list: https://design-system.service.gov.uk/components/task-list
+- VS Code UX guidelines, command palette: https://code.visualstudio.com/api/ux-guidelines/command-palette
+- Superhuman, how to build a remarkable command palette: https://blog.superhuman.com/how-to-build-a-remarkable-command-palette/
+- Atlassian Design System, empty state: https://atlassian.design/components/empty-state
+- Carbon Design System, empty states pattern: https://carbondesignsystem.com/patterns/empty-states-pattern/
