@@ -39,7 +39,7 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
   const inFollow = slim && follow.some(([k]) => k === page)
   type Group = { label: string; items: [string, string, IconName][]; rule?: boolean }
   /* what to read before judging: how to weigh evidence, and how to be ready for the assessors */
-  const guidance: Group = { label: t('guidance'), items: [['guide', t('guide'), 'info'], ['ready', t('ready'), 'compass']] }
+  const guidance: Group = { label: t('guidance'), items: [['intro', t('intro'), 'sparkle'], ['guide', t('guide'), 'info'], ['ready', t('ready'), 'compass']] }
   const groups: Group[] = [
     ...(slim ? [{ label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['focal', t('evArchiveFocal'), 'users'], ['notes', t('notes'), 'edit']] }, guidance, { label: '', rule: true, items: [['dashboard', t('followUp'), 'chart']] }] as Group[] : [
     { label: t('work'), items: [['home', t('home'), 'home'], ['my', t('myWork'), 'tasks'], ['browse', t('browse'), 'book'], ['notes', t('notes'), 'edit']] }, guidance,

@@ -191,3 +191,23 @@ Checks on made-up data in a test browser: button, key and search in English and 
 **Assessment readiness guide.** Four Arabic lines were reworded at the owner's request ("التميز والريادة" in three lines, "ملفاتكم" in one), with their English lines adjusted to match. The downloadable original PDF is unchanged and still carries the earlier wording.
 
 Checks on made-up data in a test browser: save, reapply, update and delete on each page (the Evidence archive with a simulated folder); search box; a second person on the same computer sees none of the first person's filters; phone width in Arabic; automated accessibility check clean with the dialog open; typing checked in two existing dialogs; all earlier regression scripts pass.
+
+## Update, v1.6: "Introducing the Code", a workshop page
+
+A new page in the Guidance group, written as material for a guidance session. It is one long scroll of fourteen scenes, and it can also be run as a presentation.
+
+**What it covers.** What the Code is; the Code in numbers; the eight pillars; from pillar to requirement, with a real code (1.6.2); why it matters; impact level and points, with a small calculator to try; the three parts of evidence; roles; five things asked of focal points; the purpose as a cycle; a suggested one-hour workshop plan with three activities and discussion questions; a five-question quiz; next steps.
+
+**Where the content comes from.** The wording on the Code's structure, scoring, evidence, roles and purpose follows the awareness session already in use. Every number is counted from the Code's data in the tool. The workshop plan, the activities and the quiz are suggestions written for this tool, and the page says so.
+
+**Pictures.** Four satellite views: the Dubai coast, the red dunes east of Dubai, Abu Dhabi island and its mangroves, and Palm Jumeirah. They come from Copernicus Sentinel-2 open data (acquired 8 November 2026), cropped and lightly colour-graded, and are credited on the page. Photographs from Wikimedia Commons and Unsplash could not be used: both sites refuse automated downloads from the build machine. Ground-level photographs can be added later if they are supplied with permission to reuse.
+
+**Motion.** Titles arrive word by word; images drift slowly and zoom with the scroll; a light sweep crosses them; cards rise in sequence and lift on hover; the numbers count up; the pillars scene stays in place while the scroll walks through the eight pillars; the cycle ring draws itself and a dot orbits it; the calculator result and the quiz answers react. A thin line under the top bar shows how far the reader is. All motion uses transform and opacity, and all of it is switched off when the computer asks for reduced motion.
+
+**Presenter view.** "Start the session" shows one scene per screen, in full screen where the browser allows it. Arrow keys, space, Page Up and Page Down, Home and End move through the scenes; in the pillars scene they step through the eight pillars first. A control bar gives previous, stop, play or pause (automatic advance), next, four speeds, a progress line and the scene name; it hides after four quiet seconds. A scene that is taller than the screen is scaled down to fit. Esc leaves and returns to the same scene.
+
+**Also.** Chapter dots at the side jump between scenes. "Print the handout" prints the page without pictures, 13 A4 pages. The page is in the menu for every role and in the search box in both languages. The colour coding and the fonts are unchanged.
+
+**Size.** The single file grows from 3.4 MB to about 5.3 MB, almost all of it the four pictures.
+
+Checks on made-up data in a test browser: every scene in English light and Arabic dark at 1440 x 900 and 1366 x 768; presenter view at 1366 x 768 and 1920 x 1080 (every scene fits above the control bar); phone width 390 (no overflow); reduced motion; print; calculator and quiz results; links; search; an evaluator's view; automated accessibility check clean in both languages and themes; all earlier regression scripts pass. Not checked: a real projector, a screen reader, or a browser older than 2023.
