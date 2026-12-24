@@ -309,3 +309,24 @@ The request: put the sections of the side menu in the order guidance first, then
 
 **Checked.** On made-up data in a test browser: the menu for an admin in English and Arabic, for an evaluator, collapsed to icons, and on a short screen (it scrolls); the highlighted entry follows the open page; the 40 regression scripts and three page scripts (42 passed in the parallel run, the saved-filters script passed when run on its own); automatic accessibility checks clean on Home in English light and Arabic dark; print page counts unchanged.
 
+## Update, v1.11: a satellite picture behind the sign-in page
+
+The request: a geographical satellite picture on the first page of the tool, where the person chooses the folder and then their name, with motion.
+
+**The picture.** The Dubai coast from space: Palm Jumeirah, the World islands and Dubai Creek. It was chosen over the three other satellite images in the tool because it is the most recognisable, and its dark sea gives the sign-in card a calm surround. It is the Copernicus Sentinel-2 image that opened "Introducing the Code" until v1.9; the credit and the coordinates of Dubai are in the corner of the page. The picture is not mirrored in Arabic, since geography should not be.
+
+**Motion.**
+- The picture arrives out of a blur and settles in under three seconds.
+- It then drifts and turns very slowly, as if seen from orbit.
+- It leans a little toward the pointer, and the card leans the other way, which gives depth.
+- A soft band of light crosses it now and then, and a faint grid of lines sits toward the edges.
+- With "reduce motion" switched on in the device, the picture is still and the light bands are off.
+
+**What it replaced.** The silk-threads animation that was behind this page. It is still used on the Home page, and can be put back here by restoring two lines.
+
+**What did not change.** Choosing the shared folder, reconnecting, local mode, choosing a person, the password step, and everything else that happens when the tool opens. Only the picture behind the card and the styling of the card's surround changed. The card is a little more opaque so the text stays easy to read over the picture.
+
+**Size.** The file is 6.41 MB (5.88 MB before): the picture is 0.39 MB, and more once stored inside the single file.
+
+**Checked.** On made-up data in a test browser: the first step and the choose-your-name step in English light and Arabic dark; the picture's arrival and drift measured over time; pointer response; signing in opens Home and signing out returns to this page with the picture; reduced motion; a phone and a short laptop screen (no sideways scroll, the credit sits clear of the card); automatic accessibility checks show no WCAG A or AA failures (two best-practice notes about page landmarks were already there before this change); the 40 regression scripts all passed; print page counts unchanged.
+
