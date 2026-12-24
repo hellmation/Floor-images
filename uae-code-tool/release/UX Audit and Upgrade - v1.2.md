@@ -360,3 +360,18 @@ The blur was removed and the slow zoom made gentler, so the pictures still move 
 **Size.** The file is 7.90 MB (6.41 MB before).
 
 **Checked.** On made-up data in a test browser. At 1440, 1536 (125% scaling) and 1920 pixels wide, every picture on the two pages is now shown at or below its real size. On a 2560-pixel screen the backgrounds are stretched by 2% to 22%. All 40 regression scripts and the page scripts passed (one needed a second run on its own); automatic accessibility checks were clean on both pages in English light and Arabic dark; print page counts were unchanged. The signs in the Abu Dhabi photograph were softened after that full run, and the main page, sign-in and print checks were repeated on the final file.
+
+## Update, v1.13: the project SOP in the Guidance section
+
+- New page "Project SOP" in the Guidance group, second in the list, for every role. It presents the draft SOP "Manage UAE Code Self-Assessment and Gap-Driven Service Enhancement" (v1.0) as eleven scenes, with the same presenter view and motion as the two other workshop pages.
+- "Which part is yours?" is a process map with six lanes and fifteen activities. Choosing a role lights up what that role leads and where it takes part; any activity opens its full instructions.
+- Every activity step by step, an eight-week calendar with the four time limits, the two journeys and six root causes, a priority matrix to try, the eleven performance targets, and nine "what if" situations.
+- The whole document is searchable at the end of the page: 16 activities with their questions and notes, and 13 reference parts. The "open points to confirm" part is shown to admins only.
+- The English is the document's text. The Arabic is a translation made for the tool and needs the owner's confirmation. The page is marked "Draft".
+- One note was added where the SOP and the tool differ: the tool asks for evidence with Partial as well as Yes.
+- Left out: the example values in the development item template (its points do not add up) and the per-person code counts (they are live in the tool).
+- Two new satellite backgrounds, Dubai Creek and the Abu Dhabi grid (contains modified Copernicus Sentinel-2 data, 2026).
+- The side menu is slightly tighter on screens up to 960 px high, so the admin menu still fits without scrolling at 900 px.
+- Nothing on the page changes an answer or a score.
+
+Checked with made-up data: English and Arabic, light and dark, 390 to 1920 px wide, presenter view, print (29 pages), reduced motion, evaluator access, automated accessibility rules, and the earlier test scripts.

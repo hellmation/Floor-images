@@ -18,11 +18,12 @@ import Fulfil from './pages/Fulfil'
 import Guide from './pages/Guide'
 import Ready from './pages/Ready'
 import Intro from './pages/Intro'
+import Sop from './pages/Sop'
 import Standings from './pages/Standings'
 import Admin from './pages/Admin'
 
 declare global { interface Window { __leaveGuard?: () => boolean } }
-const PAGES = new Set(['home', 'my', 'browse', 'intro', 'guide', 'ready', 'notes', 'code', 'dashboard', 'brief', 'fulfil', 'evidence', 'focal', 'standings', 'review', 'mapping', 'cycles', 'admin'])
+const PAGES = new Set(['home', 'my', 'browse', 'intro', 'sop', 'guide', 'ready', 'notes', 'code', 'dashboard', 'brief', 'fulfil', 'evidence', 'focal', 'standings', 'review', 'mapping', 'cycles', 'admin'])
 function useHash() {
   const [h, setH] = useState(location.hash.replace(/^#\/?/, ''))
   const prev = useRef(h); const skip = useRef(false); const target = useRef(0); const first = useRef(true)
@@ -57,6 +58,7 @@ export default function App() {
     case 'guide': body = <Guide key={hash} />; break
     case 'ready': body = <Ready />; break
     case 'intro': body = <Intro />; break
+    case 'sop': body = <Sop key={hash} />; break
     case 'notes': body = <Notes />; break
     case 'code': body = <CodeView id={decodeURIComponent(route[1] || '')} />; break
     case 'dashboard': body = <Dashboard key={hash} />; break

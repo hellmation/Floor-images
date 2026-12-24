@@ -38,8 +38,8 @@ export function Shell({ page, children }: { page: string; children: ReactNode })
   const follow: [string, string, IconName][] = [['dashboard', t('dashboard'), 'chart'], ['fulfil', t('fulfilment'), 'target'], ['standings', t('standings'), 'trophy'], ['brief', t('brief'), 'flag'], ['evidence', t('evArchive'), 'folder']]
   const inFollow = slim && follow.some(([k]) => k === page)
   type Group = { label: string; items: [string, string, IconName][]; rule?: boolean; bare?: boolean }
-  /* what to read before judging: how to weigh evidence, and how to be ready for the assessors */
-  const guidance: Group = { label: t('guidance'), items: [['intro', t('intro'), 'sparkle'], ['guide', t('guide'), 'info'], ['ready', t('ready'), 'compass']] }
+  /* what to read before judging: what the Code is, how the project runs, how to weigh evidence, and how to be ready for the assessors */
+  const guidance: Group = { label: t('guidance'), items: [['intro', t('intro'), 'sparkle'], ['sop', t('sop'), 'layers'], ['guide', t('guide'), 'info'], ['ready', t('ready'), 'compass']] }
   /* Order of the menu: Home, then what to read first (guidance), then where the work is done, then the results, then administration. */
   const top: Group = { label: '', bare: true, items: [['home', t('home'), 'home']] }
   const groups: Group[] = [
