@@ -375,3 +375,10 @@ The blur was removed and the slow zoom made gentler, so the pictures still move 
 - Nothing on the page changes an answer or a score.
 
 Checked with made-up data: English and Arabic, light and dark, 390 to 1920 px wide, presenter view, print (29 pages), reduced motion, evaluator access, automated accessibility rules, and the earlier test scripts.
+
+## Update, v1.14: new ring charts
+
+- One new ring design everywhere (Home, both dashboards, My work, Fulfilment, Evidence archive, Mapping): slim arcs with round ends and open gaps, a hairline for what is left, larger centre figures, and a lighter legend with hairline rows.
+- Pointing at a slice or its legend row brings it forward and shows its share and count in the middle. It also works from the keyboard. Rings under 120 px use a tooltip.
+- Colours are unchanged. Every slice keeps its exact share (measured difference 0.002%).
+- The small "how is this calculated" mark no longer touches the ring.

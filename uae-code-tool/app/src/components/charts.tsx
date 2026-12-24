@@ -164,39 +164,52 @@ export function HBars({ rows }: { rows: { key: string; label: ReactNode; prefix?
 }
 
 
-/** Donut in the team dashboard's style: ring between 62% and 84% of the radius, slices with 6px rounded corners and a
- *  3px surface border, hover enlarges the slice, a headline figure in the centre, and a legend of name · count · share. */
 /** Colour of each work state, shared by every chart that shows the code pipeline. */
 export const STATE_COLOR: Record<WorkState, string> = { approved: 'var(--ok)', submitted: 'var(--info)', returned: 'var(--warn)', draft: 'var(--accent)', none: 'var(--line-2)' }
-/** `fit`: the ring fills its box (for small donuts placed inline, like the progress rings). `interactive: false` drops the tooltips. */
-export function Donut({ parts, total, center, size = 190, legend = true, fit = false, interactive = true }: { parts: Part[]; total?: number; center: [string, string]; size?: number; legend?: boolean; fit?: boolean; interactive?: boolean }) {
+/** Neutral colours mean "what is left" (not started, no evidence, the remainder): they are drawn as a hairline, so the result stands out. */
+const QUIET = new Set(['var(--line-2)', 'var(--surface-3)'])
+/** The one ring used everywhere: slim arcs with round ends and open gaps, a hairline for what is left, and a large calm figure in the middle.
+ *  Slices keep their exact share. From 120px up, pointing at a slice (or its legend row) brings it forward and puts its share in the middle;
+ *  smaller rings use the tooltip. `interactive: false` drops both. */
+export function Donut({ parts, total, center, size = 168, legend = true, interactive = true }: { parts: Part[]; total?: number; center: [string, string]; size?: number; legend?: boolean; interactive?: boolean }) {
   const { box, show, hide, Tip } = useTip()
-  const k = useProgress(800, parts.map(p => p.value).join(','))
+  const [on, setOn] = useState<string | null>(null)
+  const k = useProgress(1000, parts.map(p => p.value).join(','))
   const sum = total ?? parts.reduce((a, p) => a + p.value, 0)
-  const R = size / 2, rOut = fit ? R - 2 : R * 0.84, rIn = rOut * (0.62 / 0.84), TAU = Math.PI * 2
-  const rad = fit ? Math.max(3, size * 0.06) : 6, gap = fit ? Math.max(2, size * 0.03) : 3
+  const TAU = Math.PI * 2, R = size / 2, thick = Math.max(6, Math.min(13, size * 0.078)), thin = Math.max(2, thick * 0.3)
+  const rOut = R - (interactive ? 4 : 1), mid = rOut - thick / 2, big = size >= 120
+  const share = (p: Part) => sum ? Math.round(p.value / sum * 100) : 0
   let acc = 0
-  const segs = parts.filter(p => p.value > 0).map(p => { const a0 = acc; const span = sum ? (p.value / sum) * TAU : 0; acc += span; return { ...p, a0, a1: a0 + span } })
-  const node = (p: Part & { a0: number; a1: number }) => <TipRow label={p.label} value={`${p.value.toLocaleString('en')} · ${sum ? Math.round(p.value / sum * 100) : 0}%`} color={p.color} />
+  const segs = parts.filter(p => p.value > 0).map(p => { const a0 = acc; acc += sum ? (p.value / sum) * TAU : 0; return { ...p, a0, a1: acc } })
+  const pad = segs.length > 1 ? Math.max(1.5, thick * 0.24) / mid : 0 // half of the open gap, as an angle
+  const arc = (a0: number, a1: number, w: number) => { let x0 = a0 + pad, x1 = a1 - pad; if (x1 - x0 < 1.5 / mid) { const c = (a0 + a1) / 2, h = Math.min(0.75 / mid, (a1 - a0) / 2); x0 = c - h; x1 = c + h } return sector(R, R, mid - w / 2, mid + w / 2, x0, x1, w / 2) }
+  const cur = big && on ? parts.find(p => p.key === on) : undefined
+  const [head, sub] = cur ? [`${share(cur)}%`, `${cur.label} · ${cur.value.toLocaleString('en')}`] : center
+  const pct = head.endsWith('%'), fs = Math.round(size * (head.length > 5 ? 0.19 : size < 100 ? 0.25 : 0.235))
+  const enter = (p: Part, e: { clientX: number; clientY: number }) => { setOn(p.key); if (!big) show(e, <TipRow label={p.label} value={`${p.value.toLocaleString('en')} · ${share(p)}%`} color={p.color} />) }
+  const leave = () => { setOn(null); hide() }
   return <div ref={box} className={`relative donut-wrap ${legend ? '' : 'solo'}`}>
-    <div className="relative shrink-0 mx-auto" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ direction: 'ltr', overflow: 'visible' }} role="img" aria-label={parts.map(p => `${p.label}: ${p.value}`).join(' · ')}>
-        {sum === 0 && <path d={sector(R, R, rIn, rOut, 0, TAU, 0)} fill="var(--surface-3)" stroke="var(--glass-bg)" strokeWidth={gap} />}
+    <div className={`donut ${on ? 'has-on' : ''}`} style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ direction: 'ltr', overflow: 'visible' }} role="img" aria-label={parts.filter(p => p.label).map(p => `${p.label}: ${p.value}`).join(' · ') || center.join(' ')}>
+        {!segs.length && <path d={sector(R, R, mid - thin / 2, mid + thin / 2, 0, TAU, 0)} fill="var(--line-2)" />}
         {segs.map(sg => { const end = Math.min(sg.a1, TAU * k); if (end <= sg.a0) return null
-          if (!interactive) return <path key={sg.key} className="donut-seg" d={sector(R, R, rIn, rOut, sg.a0, end, rad)} fill={sg.color} stroke="var(--glass-bg)" strokeWidth={gap} strokeLinejoin="round" />
-          return <path key={sg.key} className="donut-seg" role="img" tabIndex={0} d={sector(R, R, rIn, rOut, sg.a0, end, rad)} fill={sg.color} stroke="var(--glass-bg)" strokeWidth={gap} strokeLinejoin="round" aria-label={`${sg.label}: ${sg.value}`}
-            onPointerMove={e => show(e, node(sg))} onPointerLeave={hide} onFocus={() => { const b = box.current!.getBoundingClientRect(); show({ clientX: b.left + size / 2, clientY: b.top + 10 }, node(sg)) }} onBlur={hide} /> })}
+          const quiet = QUIET.has(sg.color), d = arc(sg.a0, end, quiet ? thin : thick), fill = quiet ? 'var(--line-2)' : sg.color
+          if (!interactive) return <path key={sg.key} className="donut-seg" d={d} fill={fill} />
+          return <g key={sg.key} className={`donut-seg ${on === sg.key ? 'on' : ''}`} role="img" tabIndex={0} aria-label={`${sg.label}: ${sg.value} · ${share(sg)}%`}
+            onPointerMove={e => enter(sg, e)} onPointerLeave={leave} onFocus={() => { const b = box.current!.getBoundingClientRect(); enter(sg, { clientX: b.left + size / 2, clientY: b.top + 10 }) }} onBlur={leave}>
+            <path d={sector(R, R, mid - thick, mid + thick, sg.a0, end, 0)} fill="transparent" /><path className="donut-arc" d={d} fill={fill} /></g> })}
       </svg>
-      <div className="absolute inset-0 grid place-items-center text-center pointer-events-none"><div><div className="num font-bold" style={{ fontSize: Math.round(size * (fit ? 0.22 : center[0].length > 5 ? 0.116 : 0.137)), lineHeight: 1.1 }}>{center[0]}</div>{center[1] && <div className="text-muted mt-0.5" style={{ fontSize: fit ? Math.max(8, Math.round(size * 0.105)) : Math.max(10, Math.round(size * 0.063)) }}>{center[1]}</div>}</div></div>
+      <div className="donut-c" style={{ inset: Math.round(thick + 6) }}><div className="num donut-n" style={{ fontSize: fs }}>{pct ? head.slice(0, -1) : head}{pct && <span className="donut-u">%</span>}</div>
+        {sub && <div className="donut-s" style={{ fontSize: Math.max(10, Math.min(12.5, size * 0.086)) }}>{sub}</div>}</div>
     </div>
-    {legend && <div className="legend">{parts.map(p => <div key={p.key} className="lg"><span className="dot" style={{ background: p.color }} /><span className="min-w-0 leading-snug">{p.label}</span><span className="cnt num">{p.value.toLocaleString('en')}</span><span className="pct num">{sum ? Math.round(p.value / sum * 100) : 0}%</span></div>)}</div>}
+    {legend && <div className={`legend ${on ? 'has-on' : ''}`}>{parts.map(p => <div key={p.key} className={`lg ${on === p.key ? 'on' : ''}`} onPointerEnter={() => p.value > 0 && setOn(p.key)} onPointerLeave={leave}><span className="dot" style={{ background: p.color }} /><span className="min-w-0 leading-snug">{p.label}</span><span className="cnt num">{p.value.toLocaleString('en')}</span><span className="pct num">{share(p)}%</span></div>)}</div>}
     {Tip}
   </div>
 }
 
-/** A single percentage as a donut: the value against the remainder. Same component and look as every other donut. */
+/** A single percentage: the value against the remainder. Same component and look as every other ring. */
 export function Ring({ value, size = 88, tone = 'accent', label, sub }: { value: number | null; size?: number; stroke?: number; tone?: 'accent' | 'ok' | 'warn' | 'bad' | 'info'; label?: string; sub?: string }) {
   const v = value === null || value === undefined ? null : Math.max(0, Math.min(100, value))
   const parts: Part[] = v === null ? [] : [{ key: 'v', label: sub || '', value: Math.round(v * 10) / 10, color: `var(--${tone})` }, { key: 'rest', label: '', value: Math.round((100 - v) * 10) / 10, color: 'var(--surface-3)' }]
-  return <Donut fit interactive={false} legend={false} size={size} parts={parts} center={[label ?? fmtPct(v), sub || '']} />
+  return <Donut interactive={false} legend={false} size={size} parts={parts} center={[label ?? fmtPct(v), sub || '']} />
 }
