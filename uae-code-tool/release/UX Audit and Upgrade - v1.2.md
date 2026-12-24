@@ -283,7 +283,7 @@ The rule given for choosing a picture: it shows what the slide talks about. Time
 
 **Credits.** Captions and the closing credits say "supplied by the project team" for these four. Three Open Images photographs were removed (records shelves, stopwatch, waiting area) along with their credits; four remain.
 
-**Not confirmed: the right to publish the supplied photographs.** Where each came from is not known to me. The repository is public, so this version is committed but not pushed until the owner confirms they may be published there. The tool file and the private artifact carry them.
+**Publishing the supplied photographs.** Where each came from is not known to me. The repository is public, so the question was put to the owner before this version was pushed; the owner confirmed they may be published there.
 
 **Size.** The file is 5.88 MB (6.02 MB in v1.8).
 
