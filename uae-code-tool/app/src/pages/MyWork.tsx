@@ -70,10 +70,10 @@ export default function MyWork() {
       </FilterBar>
       {sorted.length === 0 && <Empty icon={rows.length === 0 ? 'checkCircle' : 'search'} title={rows.length === 0 ? t('noItems') : active || f ? t('noMatches') : t('allCaughtUp')}>{(active || f) && <button className="btn btn-sm mt-2" onClick={() => { reset(); setF('') }}>{t('clearFilters')}</button>}</Empty>}
       {sorted.length > 0 && <div className="card overflow-hidden"><ul className="m-0 p-0 list-none divide-y divide-line">{sorted.map(({ c, e, imp: ci, dept, pid, flag, complete, clar, evq }) => <li key={c.id}>
-        <a href={'#/code/' + c.id + '?from=my'} className="flex items-center gap-3 px-4 py-2.5 no-underline text-fg hover:bg-surface-2">
+        <a href={'#/code/' + c.id + '?from=my'} className="work-row flex items-center gap-3 px-4 py-2.5 no-underline text-fg hover:bg-surface-2">
           <span className="code-id">{c.id}</span>
-          <span className="flex-1 min-w-0 text-sm"><span className="clamp2" title={pickDesc(lang, c)}>{pickDesc(lang, c)}</span><span className="block text-xs text-muted"><Icon name="map" style={{ width: 11, height: 11 }} className="inline me-1" />{pname(pid)} · {deptName(cfg, dept, lang) || t('noDept')}{flag && <span className="text-warn-ink"> · ⚠ {t('markDeptConfirm')}</span>}</span></span>
-          <span className="flex gap-1 shrink-0 items-center"><ImpactPill impact={ci} short />{clar && <Pill kind="flag"><span aria-label={t('needsClarification')} title={t('needsClarification')}>?</span></Pill>}{evq && <Pill kind="warn">{t('evQNeeded')}</Pill>}{e.state === 'draft' && !complete && <Pill kind="muted">{t('unanswered')}</Pill>}<StatePill state={e.state} /></span>
+          <span className="work-text flex-1 min-w-0 text-sm"><span className="clamp2" title={pickDesc(lang, c)}>{pickDesc(lang, c)}</span><span className="block text-xs text-muted"><Icon name="map" style={{ width: 11, height: 11 }} className="inline me-1" />{pname(pid)} · {deptName(cfg, dept, lang) || t('noDept')}{flag && <span className="text-warn-ink"> · ⚠ {t('markDeptConfirm')}</span>}</span></span>
+          <span className="work-pills flex gap-1 shrink-0 items-center"><ImpactPill impact={ci} short />{clar && <Pill kind="flag"><span aria-label={t('needsClarification')} title={t('needsClarification')}>?</span></Pill>}{evq && <Pill kind="warn">{t('evQNeeded')}</Pill>}{e.state === 'draft' && !complete && <Pill kind="muted">{t('unanswered')}</Pill>}<StatePill state={e.state} /></span>
           <Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} className="text-muted shrink-0" />
         </a></li>)}</ul></div>}
     </div>

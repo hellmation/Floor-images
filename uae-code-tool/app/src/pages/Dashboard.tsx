@@ -19,7 +19,7 @@ let cardSeq = 0
 function Card({ icon, title, hint, right, children, className = '' }: { icon: IconName; title: ReactNode; hint?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   const delay = Math.min(cardSeq++ % 12, 10) * 50
   return <section className={`card pad flex flex-col fade-up ${className}`} style={{ animationDelay: `${delay}ms` }}>
-    <div className="flex items-start justify-between gap-3 mb-4"><div className="min-w-0"><h2 className="card-title"><Icon name={icon} className="text-accent-ink" />{title}</h2>{hint && <p className="card-hint">{hint}</p>}</div>{right}</div>
+    <div className="card-head flex items-start justify-between gap-3 mb-4"><div className="min-w-0"><h2 className="card-title"><Icon name={icon} className="text-accent-ink" />{title}</h2>{hint && <p className="card-hint">{hint}</p>}</div>{right}</div>
     <div className="flex-1 min-w-0">{children}</div>
   </section>
 }

@@ -51,9 +51,9 @@ export default function Home() {
             <h1 className="page-title text-3xl md:text-4xl">{`${t('welcome')}${lang === 'ar' ? '،' : ','} ${lang === 'ar' ? user!.name_ar : user!.name_en}`}</h1>
             <p className="page-sub max-w-2xl">{t('appTagline')}</p>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="text-end text-sm hidden sm:block"><div className="text-muted">{t('readiness')}<Calc k="readiness" /></div><div className="num font-bold text-lg">{fmtPct(all.total ? (all.approved / all.total) * 100 : 0)}</div></div>
-            <div className="text-end text-sm hidden sm:block"><div className="text-muted">{t('compliance')}<Calc k="assessed" approvedOnly /></div><div className="num font-bold text-lg">{fmtPct(all.score)}</div></div>
+          <div className="home-kpis flex items-center gap-4">
+            <div className="home-kpi text-end text-sm"><div className="text-muted">{t('readiness')}<Calc k="readiness" /></div><div className="num font-bold text-lg">{fmtPct(all.total ? (all.approved / all.total) * 100 : 0)}</div></div>
+            <div className="home-kpi text-end text-sm"><div className="text-muted">{t('compliance')}<Calc k="assessed" approvedOnly /></div><div className="num font-bold text-lg">{fmtPct(all.score)}</div></div>
             <a className="btn btn-primary no-underline !py-2.5 !px-5" href="#/my"><Icon name="tasks" />{t('goToMyWork')} ({mine.total})</a>
           </div>
         </div>
@@ -68,13 +68,13 @@ export default function Home() {
           </section>
           <section className="card pad">
             <div className="flex items-center justify-between mb-3"><h2 className="card-title"><Icon name="layers" className="text-accent-ink" />{t('thePillars')}</h2><span className="text-xs text-muted">{master.subpillars.length} {t('subpillarsCount')} · {master.codes.length} {t('codesCount')}</span></div>
-            <div className="grid sm:grid-cols-2 gap-3">{byPillar.map(({ p, r, subs }) => { const codes = master.codes.filter(c => c.pillar === p.id); return <div key={p.id} className="tile-link text-fg rounded-lg border border-line p-3 flex gap-3 hover:bg-surface-2 transition-colors">
+            <div className="home-tiles grid sm:grid-cols-2 gap-3">{byPillar.map(({ p, r, subs }) => { const codes = master.codes.filter(c => c.pillar === p.id); return <div key={p.id} className="tile-link text-fg rounded-lg border border-line p-3 flex gap-3 hover:bg-surface-2 transition-colors">
               <span className="display text-3xl font-bold text-accent-ink num leading-none w-8">{p.id}</span>
               <span className="flex-1 min-w-0"><a className="tile-a block font-semibold leading-tight" href={'#/browse?p=' + p.id}>{pick(lang, p)}</a><span className="block text-xs text-muted mt-0.5 mb-2">{subs} {t('subpillarsCount')} · {r.total} {t('codesCount')}</span><Bar value={r.approved} max={r.total} thin /><span className="flex justify-between text-xs mt-1"><span className="text-muted num"><Calc k="approvedOf" codes={codes}>{`${r.approved}/${r.total}`}</Calc> {t('approved')}</span><span className={`num font-semibold text-${tone(r.score)}-ink`}><Calc k="assessed" codes={codes} approvedOnly>{fmtPct(r.score)}</Calc></span></span></span></div> })}</div>
           </section>
           <section className="card pad">
             <div className="flex items-center justify-between mb-3"><h2 className="card-title"><Icon name="users" className="text-accent-ink" />{t('theDepartments')}</h2><span className="text-xs text-muted">{byDept.filter(d => d.k !== '_none').length} {t('departmentsCount')} · {master.codes.length} {t('codesCount')}</span></div>
-            <div className="grid sm:grid-cols-2 gap-3">{byDept.map(({ k, name, r, codes }) => <div key={k} className="tile-link text-fg rounded-lg border border-line p-3 flex gap-3 hover:bg-surface-2 transition-colors">
+            <div className="home-tiles grid sm:grid-cols-2 gap-3">{byDept.map(({ k, name, r, codes }) => <div key={k} className="tile-link text-fg rounded-lg border border-line p-3 flex gap-3 hover:bg-surface-2 transition-colors">
               <span className={`inline-grid place-items-center w-9 h-9 rounded-full shrink-0 ${k === '_none' ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-accent-ink'}`}><Icon name={k === '_none' ? 'alert' : 'users'} style={{ width: 17, height: 17 }} /></span>
               <span className="flex-1 min-w-0"><a className={`tile-a block font-semibold leading-tight ${k === '_none' ? 'text-muted' : ''}`} href={k === '_none' ? '#/browse' : '#/browse?dep=' + k}>{name}</a><span className="block text-xs text-muted mt-0.5 mb-2">{r.total} {t('codesCount')} · <Calc k="share" codes={codes}>{`${r.total / master.codes.length * 100 < 1 ? '<1' : Math.round(r.total / master.codes.length * 100)}%`}</Calc> {t('ofTheCode')}</span><Bar value={r.approved} max={r.total} thin /><span className="flex justify-between text-xs mt-1"><span className="text-muted num"><Calc k="approvedOf" codes={codes}>{`${r.approved}/${r.total}`}</Calc> {t('approved')}</span><span className={`num font-semibold text-${tone(r.score)}-ink`}><Calc k="assessed" codes={codes} approvedOnly>{fmtPct(r.score)}</Calc></span></span></span></div>)}</div>
           </section>

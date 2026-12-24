@@ -94,7 +94,7 @@ export function Stacked({ rows, parts, height = 18, labelW, mode = 'pct' }: { ro
     <div className="flex flex-col gap-2">{rows.map(r => { const tot = parts.reduce((a, p) => a + (r.values[p.key] || 0), 0)
       return <div key={r.key} className="chart-bar-row" tabIndex={0} onPointerMove={e => show(e, tipFor(r))} onPointerLeave={hide} onFocus={e => show({ clientX: e.currentTarget.getBoundingClientRect().left + 40, clientY: e.currentTarget.getBoundingClientRect().top }, tipFor(r))} onBlur={hide}>
         <span className="chart-bar-label" style={labelW ? { flexBasis: labelW } : undefined}>{r.label}</span>
-        <span className="flex-1 flex overflow-hidden rounded" style={{ height, gap: 2 }}>{tot === 0 ? <i className="flex-1" style={{ background: 'var(--surface-3)' }} /> : parts.filter(p => (r.values[p.key] || 0) > 0).map(p => { const pct = (r.values[p.key] || 0) / tot * 100; return <i key={p.key} className="chart-seg !rounded-none" style={{ width: `${pct}%`, background: p.color }}>{pct >= (mode === 'count' ? 7 : 12) && <span className={'chart-seg-label text-[10px]' + segTone(p.color)}>{mode === 'count' ? (r.values[p.key] || 0) : `${Math.round(pct)}%`}</span>}</i> })}</span>
+        <span className="flex-1 flex overflow-hidden rounded" style={{ height, gap: 2 }}>{tot === 0 ? <i className="flex-1" style={{ background: 'var(--surface-3)' }} /> : parts.filter(p => (r.values[p.key] || 0) > 0).map(p => { const pct = (r.values[p.key] || 0) / tot * 100; return <i key={p.key} className="chart-seg !rounded-none" style={{ width: `${pct}%`, background: p.color }}>{pct >= (mode === 'count' ? 7 : 12) && <span className={'chart-seg-label text-[11px]' + segTone(p.color)}>{mode === 'count' ? (r.values[p.key] || 0) : `${Math.round(pct)}%`}</span>}</i> })}</span>
         <span className="chart-bar-value num text-muted text-xs">{tot}</span></div> })}</div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-fg-2">{parts.map(p => <span key={p.key} className="flex items-center gap-1.5"><i className="chart-swatch" style={{ background: p.color }} />{p.label}</span>)}</div>
     {Tip}
@@ -107,14 +107,14 @@ export function Heatmap({ rows, fill, fmt = (v: number | null) => v === null ? '
   const { box, show, hide, Tip } = useTip()
   const cols = Math.max(...rows.map(r => r.cells.length))
   return <div ref={box} className="relative overflow-x-auto">
-    <div className="grid gap-1" style={{ gridTemplateColumns: `minmax(120px, 1.3fr) repeat(${cols}, minmax(52px, 1fr))` }}>
-      {rows.map(r => <div key={r.key} className="contents">
-        <div className="text-sm pe-2 py-1 flex items-center min-w-0"><span className="leading-snug">{r.label}</span></div>
+    <div className="heat-grid grid gap-1" style={{ gridTemplateColumns: `minmax(120px, 1.3fr) repeat(${cols}, minmax(52px, 1fr))` }}>
+      {rows.map(r => <div key={r.key} className="heat-row contents">
+        <div className="heat-name text-sm pe-2 py-1 flex items-center min-w-0"><span className="leading-snug">{r.label}</span></div>
         {r.cells.map(c => { const node = tip ? tip(c) : <div className="flex flex-col gap-0.5"><div className="font-semibold">{c.label}</div><TipRow label={c.sub} value={fmt(c.value)} /></div>
           const common = { className: 'chart-cell', style: { background: fill(c.value) }, onPointerMove: (e: RPE<Element>) => show(e, node), onPointerLeave: hide, onFocus: (e: { currentTarget: Element }) => { const b = e.currentTarget.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }, node) }, onBlur: hide }
-          const body = <><span className="sr-only">{c.label}: </span><span className="code-id text-[10px]">{c.key}</span><span className="num font-semibold text-xs">{fmt(c.value)}</span></>
+          const body = <><span className="sr-only">{c.label}: </span><span className="code-id text-[11px]">{c.key}</span><span className="num font-semibold text-xs">{fmt(c.value)}</span></>
           return c.href ? <a key={c.key} href={c.href} {...common}>{body}</a> : <div key={c.key} tabIndex={0} {...common}>{body}</div> })}
-        {Array.from({ length: cols - r.cells.length }).map((_, i) => <div key={'e' + i} />)}
+        {Array.from({ length: cols - r.cells.length }).map((_, i) => <div key={'e' + i} className="heat-gap" />)}
       </div>)}
     </div>
     {Tip}
@@ -188,7 +188,7 @@ export function Donut({ parts, total, center, size = 168, legend = true, interac
   const pct = head.endsWith('%'), fs = Math.round(size * (head.length > 5 ? 0.19 : size < 100 ? 0.25 : 0.235))
   const enter = (p: Part, e: { clientX: number; clientY: number }) => { setOn(p.key); if (!big) show(e, <TipRow label={p.label} value={`${p.value.toLocaleString('en')} · ${share(p)}%`} color={p.color} />) }
   const leave = () => { setOn(null); hide() }
-  return <div ref={box} className={`relative donut-wrap ${legend ? '' : 'solo'}`}>
+  const ring = <div ref={box} className={`relative donut-wrap ${legend ? '' : 'solo'}`}>
     <div className={`donut ${on ? 'has-on' : ''}`} style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ direction: 'ltr', overflow: 'visible' }} role="img" aria-label={parts.filter(p => p.label).map(p => `${p.label}: ${p.value}`).join(' · ') || center.join(' ')}>
         {!segs.length && <path d={sector(R, R, mid - thin / 2, mid + thin / 2, 0, TAU, 0)} fill="var(--line-2)" />}
@@ -200,11 +200,12 @@ export function Donut({ parts, total, center, size = 168, legend = true, interac
             <path d={sector(R, R, mid - thick, mid + thick, sg.a0, end, 0)} fill="transparent" /><path className="donut-arc" d={d} fill={fill} /></g> })}
       </svg>
       <div className="donut-c" style={{ inset: Math.round(thick + 6) }}><div className="num donut-n" style={{ fontSize: fs }}>{pct ? head.slice(0, -1) : head}{pct && <span className="donut-u">%</span>}</div>
-        {sub && <div className="donut-s" style={{ fontSize: Math.max(10, Math.min(12.5, size * 0.086)) }}>{sub}</div>}</div>
+        {sub && <div className="donut-s" style={{ fontSize: Math.max(11, Math.min(12.5, size * 0.086)) }}>{sub}</div>}</div>
     </div>
     {legend && <div className={`legend ${on ? 'has-on' : ''}`}>{parts.map(p => <div key={p.key} className={`lg ${on === p.key ? 'on' : ''}`} onPointerEnter={() => p.value > 0 && setOn(p.key)} onPointerLeave={leave}><span className="dot" style={{ background: p.color }} /><span className="min-w-0 leading-snug">{p.label}</span><span className="cnt num">{p.value.toLocaleString('en')}</span><span className="pct num">{share(p)}%</span></div>)}</div>}
     {Tip}
   </div>
+  return legend ? <div className="donut-box">{ring}</div> : ring   // the box lets the legend move below the ring when the card is narrow
 }
 
 /** A single percentage: the value against the remainder. Same component and look as every other ring. */

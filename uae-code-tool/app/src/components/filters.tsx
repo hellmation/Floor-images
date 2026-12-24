@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, isValidElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../store/state'
 import { Icon, type IconName } from './icons'
 
@@ -7,11 +7,14 @@ import { Icon, type IconName } from './icons'
 
 /** The bar itself. `shown / total` is the result count; `active` is how many filters are narrowing the list. */
 export function FilterBar({ children, tabs, shown, total, active = 0, onClear, extra, views, className = '', selected, sticky }: { children?: ReactNode; tabs?: ReactNode; shown?: number; total?: number; active?: number; onClear?: () => void; extra?: ReactNode; /** the page's saved filters control */ views?: ReactNode; className?: string; selected?: boolean; /** stays under the top bar while the list scrolls */ sticky?: boolean }) {
-  const { t } = useApp()
-  return <div className={`card fbar ${sticky ? 'fbar-sticky' : ''} ${className}`} data-active={active > 0 || undefined} data-on={selected || undefined}>
+  const { t } = useApp(); const [open, setOpen] = useState(false)
+  /* On a phone the chips fold behind one button; chips that are narrowing the list stay in view. */
+  const folds = Children.toArray(children).some(c => isValidElement(c) && (c.type === FilterChip || c.type === FilterToggle))
+  return <div data-open={open || undefined} className={`card fbar ${sticky ? 'fbar-sticky' : ''} ${className}`} data-active={active > 0 || undefined} data-on={selected || undefined}>
     {tabs && <div className="fbar-tabs">{tabs}</div>}
     <div className="fbar-row">
       <span className="fbar-ico" aria-hidden="true"><Icon name="filter" /></span>
+      {folds && <button type="button" className="fbar-more" aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="filter" />{t(open ? 'hideFilters' : 'showFilters')}{active > 0 && <span className="fbar-n num">{active}</span>}<Icon name="chevronD" /></button>}
       {children}
       {(shown !== undefined || extra || onClear || views) && <span className="fbar-end">
         {extra}

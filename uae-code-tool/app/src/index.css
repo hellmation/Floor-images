@@ -295,7 +295,7 @@ html[dir="rtl"] .chart-tip { transform: translate(calc(-100% - 12px), 14px); }
 .donut.has-on .donut-seg:not(.on) { opacity: .28; } .donut-seg.on .donut-arc { transform: scale(1.035); }
 .donut-seg:focus-visible .donut-arc { stroke: var(--fg); stroke-width: 1.5; }
 .donut-c { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2em; text-align: center; pointer-events: none; }
-.donut-n { font-weight: 600; line-height: 1; letter-spacing: -.035em; direction: ltr; } .donut-u { margin-inline-start: .06em; font-size: .52em; font-weight: 500; letter-spacing: 0; color: var(--muted); vertical-align: .5em; }
+.donut-n { font-weight: 600; line-height: 1; letter-spacing: -.035em; direction: ltr; } .donut-u { margin-inline-start: .06em; font-size: max(.52em, 10.5px); font-weight: 500; letter-spacing: 0; color: var(--muted); vertical-align: .5em; }
 .donut-s { max-width: 82%; line-height: 1.25; color: var(--muted); text-wrap: balance; }
 .donut-wrap { display: grid; grid-template-columns: auto 1fr; gap: 1.75rem; align-items: center; }
 .donut-wrap.solo { display: block; }

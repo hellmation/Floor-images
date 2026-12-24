@@ -103,15 +103,15 @@ export function InfoTip({ title, children, className = '', label, hint }: { titl
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
-    const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) hide() }
-    document.addEventListener('keydown', key); document.addEventListener('pointerdown', away); const scrolled = () => { if (Date.now() - at.current > 400) hide() }
+    const away = (e: Event) => { if (!ref.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) hide() }
+    document.addEventListener('keydown', key); document.addEventListener('pointerdown', away); const scrolled = (e: Event) => { if (Date.now() - at.current > 400 && !(e.target instanceof Node && pop.current?.contains(e.target))) hide() }
     window.addEventListener('scroll', scrolled, true); window.addEventListener('resize', hide)
     return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', hide) }
   }, [open])
   return <><button ref={ref} type="button" className={`${label !== undefined ? 'info-val' : 'info-tip'} ${className}`} aria-label={label !== undefined ? undefined : hint ?? t('howCalc')} title={label !== undefined ? t('howCalc') : undefined} aria-expanded={open} aria-describedby={open ? id : undefined}
     onMouseEnter={show} onMouseLeave={() => { if (!pin) setOpen(false) }} onFocus={show} onBlur={() => { if (!pin) setOpen(false) }}
     onClick={e => { e.preventDefault(); e.stopPropagation(); if (pin) hide(); else { show(); setPin(true) } }}>{label !== undefined ? label : <Icon name="info" />}</button>
-    {open && pos && createPortal(<div ref={pop} id={id} role="tooltip" className="info-pop" style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}><div className="info-pop-t">{title}</div>{typeof children === 'function' ? children() : children}</div>, document.body)}</>
+    {open && pos && createPortal(<div ref={pop} id={id} role="tooltip" className={`info-pop ${pin ? 'is-pin' : ''}`} style={{ left: pos.x, width: pos.w, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}><div className="info-pop-t">{title}</div>{typeof children === 'function' ? children() : children}</div>, document.body)}</>
 }
 
 export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {

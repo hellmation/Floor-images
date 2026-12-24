@@ -382,3 +382,15 @@ Checked with made-up data: English and Arabic, light and dark, 390 to 1920 px wi
 - Pointing at a slice or its legend row brings it forward and shows its share and count in the middle. It also works from the keyboard. Rings under 120 px use a tooltip.
 - Colours are unchanged. Every slice keeps its exact share (measured difference 0.002%).
 - The small "how is this calculated" mark no longer touches the ring.
+
+## Update, v1.15: one tool for every screen, from phone to ultrawide
+
+- **Phones (under 768 px).** The side menu is a drawer that opens from the menu button and closes with Escape, a tap outside, the close button or choosing a page. Tables become one card per row with each value labelled. Filters fold behind one button. Dialogs open from the bottom of the screen. The Home page now also shows Readiness and Compliance on phones, which were hidden there before.
+- **Tablets (768 to 1024 px).** A strip of icons stays at the side and the full menu opens over the page. A table stays a table when it fits and becomes cards when it does not.
+- **Desktop (1025 px and up).** The layout people know is kept. On screens from 2200 px, text, page and side menu grow; from 2800 px the Home tiles use four columns.
+- **Touch.** Main controls are at least 44 px. Small marks inside text have a larger touch area than their drawing. "How is this calculated" notes open with a tap.
+- **Low windows** (a phone on its side, a small laptop window, 200% zoom). The guidance scenes that stay in place while scrolling now scroll normally, and the eight-pillar scene fits a short laptop window.
+- **Fixed on the way.** Sideways scrolling at 768 px; no menu button at exactly 1024 px; overlapping text in the eight-pillar scene on short windows; names cut off in the side menu on ultrawide screens; three missing names for screen readers.
+- Printing keeps the desktop tables. Start-up, saving, scoring, colours and fonts are unchanged.
+
+Checked in a test browser with made-up data: 25 pages at 320, 375, 390, 430, 768, 1024, 1366, 1440, 1920, 2560 and 3440 px in Arabic and English, with no sideways page scroll; phones and a tablet on their side; 200% zoom; live window resizing; touch; automated accessibility rules; and all earlier test scripts. Phones and tablets were simulated: a check on a real iPhone and a real Android phone is still to do.
