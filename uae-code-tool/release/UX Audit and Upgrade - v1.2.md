@@ -259,3 +259,33 @@ The library aisle behind the opening and closing scenes stays. The opening colla
 
 **Checked.** On made-up data in a test browser: the page in English light and Arabic dark; the presenter view in English at 1366×768 and Arabic at 1280×720; deep links, bars, search, quiz, credits, print (16 pages), reduced motion, evaluator account, phone width; automatic accessibility checks clean in English light, English dark and Arabic dark; the 40 existing regression scripts on the final build (39 passed in the parallel run; the saved-filters script passed when run on its own, a known timing effect of running several test browsers at once).
 
+## Update, v1.9: pictures chosen by the subject of the slide, with the team's own photographs
+
+The rule given for choosing a picture: it shows what the slide talks about. Time gets a watch, reports get modern graphs, evidence gets documents. Four photographs were supplied by the project team and are used where they fit.
+
+| Where | v1.8 | Now |
+|---|---|---|
+| On paper | Shelves of records (Open Images) | Supplied: forms and documents on a desk beside a laptop |
+| By the numbers | A stopwatch (Open Images) | Drawn for this tool: a rate ring, a watch face, bars with a trend line, and a zero. One for each of the four types in the family |
+| In the field | A waiting area (Open Images) | Supplied: a customer at the reception desk of an FTA centre |
+| Closing scene | Text only | Supplied: the entrance of an FTA centre, as a framed picture beside the text |
+| Introducing the Code, opening | Satellite image of the Dubai coast | Supplied: the Dubai skyline |
+
+"What the customer sees" (a service website on a tablet) and "Behind the service" (a data centre) are unchanged.
+
+**The figures graphic.** It is a drawing, not a photograph, so it stays sharp at any size. The second hand moves and the line draws in; both stop when the device asks for reduced motion. Its numbers are made up, and the caption says so ("Illustration, not real figures").
+
+**How the supplied photographs were handled.**
+- Reception: cropped to the counter, the customer and the two members of staff. The state emblem, the flag and the framed portraits on the wall are outside the crop. The picture looks computer-generated rather than photographed, so the caption calls it an illustrative image and does not present it as a real centre.
+- Desk and forms: the file received is small (764 pixels wide), so it is slightly soft in the large frame.
+- Entrance: used at its original size.
+- Skyline: enlarged from 1280 to 1920 pixels wide to fill the opening scene.
+
+**Credits.** Captions and the closing credits say "supplied by the project team" for these four. Three Open Images photographs were removed (records shelves, stopwatch, waiting area) along with their credits; four remain.
+
+**Not confirmed: the right to publish the supplied photographs.** Where each came from is not known to me. The repository is public, so this version is committed but not pushed until the owner confirms they may be published there. The tool file and the private artifact carry them.
+
+**Size.** The file is 5.88 MB (6.02 MB in v1.8).
+
+**Checked.** On made-up data in a test browser: both workshop pages in English light and Arabic dark; presenter view in English at 1366×768 and Arabic at 1280×720 and 1366×768 (every scene fits above the controls, the full list scrolls by design); family text clear of the tabs and the bottom at six screen sizes in both languages; deep links, search, quiz, print (16 pages for the guidelines, 13 for the introduction), reduced motion, evaluator account, phone width; automatic accessibility checks clean on both pages in English light and Arabic dark; the 40 regression scripts (39 passed in the parallel run, the menu script passed when run on its own, a timing effect of several test browsers at once).
+

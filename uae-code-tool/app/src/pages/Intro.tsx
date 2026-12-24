@@ -3,7 +3,7 @@ import { useApp } from '../store/state'
 import { master, codeById, subById, pillarById } from '../store/scoring'
 import { Icon } from '../components/icons'
 import { StoryChrome, reduced, useStory } from '../components/story'
-import coast from '../assets/intro/coast.webp'
+import skyline from '../assets/intro/skyline.webp'
 import dunes from '../assets/intro/dunes.webp'
 import islands from '../assets/intro/islands.webp'
 import palm from '../assets/intro/palm.webp'
@@ -119,7 +119,7 @@ export default function Intro() {
   return <div ref={root} tabIndex={-1} className={`intro${present ? ' in-present' : ''}`} style={story.style} aria-label={present ? L('وضع العرض', 'Presenter view') : undefined} role={present ? 'region' : undefined}>
     {/* 1 · opening */}
     <section data-scene="hero" className="in-scene in-photo in-hero" aria-labelledby="in-h-hero">
-      <div className="in-bg" aria-hidden="true"><img src={coast} alt="" decoding="async" /></div>
+      <div className="in-bg" aria-hidden="true"><img src={skyline} alt="" decoding="async" /></div>
       <div className="in-wrap in-hero-t">
         <p className="in-eyebrow in-rv"><Icon name="sparkle" />{L('جلسة تعريفية · مادة ورشة العمل', 'Guidance session · Workshop material')}</p>
         <h1 id="in-h-hero" className="in-h1">{words(L('كود الإمارات للخدمات الحكومية', 'The UAE Code for Government Services'))}</h1>
@@ -130,7 +130,7 @@ export default function Intro() {
         </div>}
         <p className="in-hint in-rv no-print" style={d(4)} aria-hidden="true"><span className="in-mouse" />{present ? L('استخدم الأسهم أو المسافة للتنقل', 'Use the arrow keys or the space bar to move') : L('مرّر للأسفل', 'Scroll')}</p>
       </div>
-      {credit('ساحل دبي من الفضاء · 8 نوفمبر 2026', 'The Dubai coast from space · 8 November 2026')}
+      {credit('أفق دبي', 'The Dubai skyline')}
     </section>
 
     {/* 2 · what the Code is */}
@@ -293,7 +293,7 @@ export default function Intro() {
           <a className="in-btn" href="#/guide"><Icon name="info" />{L('إرشادات الأدلة', 'Evidence guidelines')}</a>
           <a className="in-btn" href="#/ready"><Icon name="compass" />{L('دليل الجاهزية للتقييم', 'Assessment readiness guide')}</a>
         </div>
-        <p className="in-src in-rv" style={d(6)}>{L('صور الأقمار الصناعية: تحتوي على بيانات «كوبرنيكوس سنتينل-2» معدّلة (2026)، التُقطت في 8 نوفمبر 2026. الصور للقصّ وتحسين التباين فقط.', 'Satellite images: contain modified Copernicus Sentinel-2 data (2026), acquired on 8 November 2026. Cropped and lightly colour-graded only.')}</p>
+        <p className="in-src in-rv" style={d(6)}>{L('صور الأقمار الصناعية: تحتوي على بيانات «كوبرنيكوس سنتينل-2» معدّلة (2026)، التُقطت في 8 نوفمبر 2026. الصور للقصّ وتحسين التباين فقط. صورة أفق دبي في البداية مقدَّمة من فريق المشروع.', 'Satellite images: contain modified Copernicus Sentinel-2 data (2026), acquired on 8 November 2026. Cropped and lightly colour-graded only. The opening photograph of the Dubai skyline was supplied by the project team.')}</p>
       </div>
       {credit('نخلة جميرا، دبي', 'Palm Jumeirah, Dubai')}
     </section>

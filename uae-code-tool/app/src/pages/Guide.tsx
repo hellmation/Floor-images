@@ -10,11 +10,12 @@ import { norm } from '../components/Shell'
 import { StoryChrome, reduced, useStory } from '../components/story'
 import archive from '../assets/guide/archive.webp'
 import cabinets from '../assets/guide/cabinets.webp'
-import files from '../assets/guide/files.webp'
+import desk from '../assets/guide/desk.webp'
 import tablet from '../assets/guide/tablet.webp'
-import stopwatch from '../assets/guide/stopwatch.webp'
+import numbers from '../assets/guide/numbers.svg'
 import datacenter from '../assets/guide/datacenter.webp'
-import waiting from '../assets/guide/waiting.webp'
+import reception from '../assets/guide/reception.webp'
+import entrance from '../assets/guide/entrance.webp'
 
 /* Evidence guidelines: how to judge a requirement, then every type of monitoring criterion with the evidence that suits it.
  * Told as a sequence of scenes that can also be presented. Reading only: nothing here changes an answer or a score.
@@ -34,25 +35,30 @@ const PARTS: Key[] = ['evGuideSop', 'evGuideExec', 'evGuideMonitor']
 
 /* photographs: Open Images, each listed there under Creative Commons Attribution 2.0 with its author and source page */
 const CC = 'https://creativecommons.org/licenses/by/2.0/'
+/* A picture is chosen by what its slide talks about: documents for paper evidence, a screen for what the customer sees,
+ * charts and a watch for figures and time, the machines for what runs behind the service, a counter for field visits.
+ * `by` + `page`: a credited photograph (CC BY 2.0). `own`: supplied by the project team, or drawn for this tool. */
+type ShotInfo = { src: string; cap: Pair; by?: string; title?: string; page?: string; own?: Pair }
 const SHOTS = {
   archive: { src: archive, cap: ['أرشيف', 'An archive'], by: 'Cofrin Library', title: '14', page: 'https://www.flickr.com/photos/cofrin_library/4093454459' },
   cabinets: { src: cabinets, cap: ['خزائن الملفات', 'Filing cabinets'], by: 'Phil Roeder', title: 'Moving Out', page: 'https://www.flickr.com/photos/tabor-roeder/16673695384' },
-  files: { src: files, cap: ['سجلات محفوظة بترتيب', 'Records kept in order'], by: 'Andrew Michael Nathan', title: '3 x 6 tiered medical filing cabinet system', page: 'https://www.flickr.com/photos/digitaldrew/4930438982' },
+  desk: { src: desk, cap: ['نماذج ومستندات جاهزة للمراجعة', 'Forms and documents, ready for review'], own: ['صورة من فريق المشروع', 'Image supplied by the project team'] },
   tablet: { src: tablet, cap: ['الخدمة كما يراها المتعامل', 'A service as the customer sees it'], by: 'ITU Pictures', title: 'ITU 150 Platform.jpg', page: 'https://www.flickr.com/photos/itupictures/16695031612' },
-  stopwatch: { src: stopwatch, cap: ['زمن يُقاس', 'Time, measured'], by: 'Search Engine People Blog', title: 'stopwatch', page: 'https://www.flickr.com/photos/sepblog/4072462666' },
+  numbers: { src: numbers, cap: ['نسبة، وزمن، واتجاه، وصفر', 'A rate, a time, a trend and a zero'], own: ['رسم توضيحي بأرقام غير حقيقية', 'Illustration, not real figures'] },
   datacenter: { src: datacenter, cap: ['الأنظمة خلف الخدمة', 'The systems behind the service'], by: 'Ministerio TIC Colombia', title: 'Data Center', page: 'https://www.flickr.com/photos/ministerio_tic/6812435353' },
-  waiting: { src: waiting, cap: ['منطقة انتظار في مركز خدمة', 'A waiting area in a service centre'], by: 'Bratislavská župa', title: 'Poliklinika Šustekova má nový inteligentný výťah', page: 'https://www.flickr.com/photos/fotopavolfreso/12321236133' },
-} as const
+  reception: { src: reception, cap: ['عند مكتب الاستقبال في مركز الخدمة', 'At the reception desk of a service centre'], own: ['صورة توضيحية من فريق المشروع', 'Illustrative image supplied by the project team'] },
+  entrance: { src: entrance, cap: ['مدخل مركز الهيئة', 'The entrance of an FTA centre'], own: ['صورة من فريق المشروع', 'Image supplied by the project team'] },
+} satisfies Record<string, ShotInfo>
 type Shot = keyof typeof SHOTS
-const MOSAIC: Shot[][] = [['files', 'stopwatch'], ['tablet', 'datacenter', 'waiting']]
+const MOSAIC: Shot[][] = [['desk', 'numbers'], ['tablet', 'datacenter', 'reception']]
 
 /* the seventeen types in five families, an arrangement made for this page */
 const FAMILIES: { key: string; shot: Shot; name: Pair; about: Pair; types: string[] }[] = [
-  { key: 'papers', shot: 'files', name: ['على الورق', 'On paper'], about: ['أدلة تعيش في الملفات: الوثيقة المعتمدة، والنشاط الموثّق، والسجلّ، وتقرير التدريب.', 'Evidence that lives in files: the approved document, the documented activity, the register and the training report.'], types: ['record', 'log', 'doc', 'train'] },
+  { key: 'papers', shot: 'desk', name: ['على الورق', 'On paper'], about: ['أدلة تعيش في الملفات: الوثيقة المعتمدة، والنشاط الموثّق، والسجلّ، وتقرير التدريب.', 'Evidence that lives in files: the approved document, the documented activity, the register and the training report.'], types: ['record', 'log', 'doc', 'train'] },
   { key: 'seen', shot: 'tablet', name: ['ما يراه المتعامل', 'What the customer sees'], about: ['أدلة يراها المتعامل بنفسه: الشاشة، والمحتوى المنشور، وتطابق النسخ، وإتاحة الوصول للجميع.', 'Evidence the customer could see for themselves: the screen, the published content, the match between versions, and access for everyone.'], types: ['review', 'screen', 'compare', 'access'] },
-  { key: 'numbers', shot: 'stopwatch', name: ['بالأرقام', 'By the numbers'], about: ['أدلة هي رقم: نسبة، أو زمن، أو عدد، أو صفر يجب أن يبقى صفرًا.', 'Evidence that is a figure: a rate, a time, a count, or a zero that must stay zero.'], types: ['percent', 'time', 'count', 'zero'] },
+  { key: 'numbers', shot: 'numbers', name: ['بالأرقام', 'By the numbers'], about: ['أدلة هي رقم: نسبة، أو زمن، أو عدد، أو صفر يجب أن يبقى صفرًا.', 'Evidence that is a figure: a rate, a time, a count, or a zero that must stay zero.'], types: ['percent', 'time', 'count', 'zero'] },
   { key: 'systems', shot: 'datacenter', name: ['خلف الخدمة', 'Behind the service'], about: ['أدلة من خلف الخدمة: هل تعمل عند اختبارها، وكيف تُحمى، وكيف أُعدّ النظام.', 'Evidence from behind the service: whether it works when tested, how it is protected, and how the system is set up.'], types: ['test', 'secure', 'system'] },
-  { key: 'field', shot: 'waiting', name: ['في الميدان', 'In the field'], about: ['أدلة تُجمع ميدانيًا: زيارة للمركز، أو تجربة متعامل.', 'Evidence gathered in person: a visit to the centre, or a customer’s experience.'], types: ['site', 'mystery'] },
+  { key: 'field', shot: 'reception', name: ['في الميدان', 'In the field'], about: ['أدلة تُجمع ميدانيًا: زيارة للمركز، أو تجربة متعامل.', 'Evidence gathered in person: a visit to the centre, or a customer’s experience.'], types: ['site', 'mystery'] },
 ]
 const TYPE = Object.fromEntries(CRIT_TYPES) as Record<string, CritType>
 const TOTAL = CRIT_TYPES.reduce((a, [k]) => a + critCount(k), 0)
@@ -108,7 +114,7 @@ export default function Guide() {
   const words = (text: string) => text.split(' ').map((w, i) => <span key={i}><span className="in-w" style={{ '--w': i } as CSSProperties}>{w}</span>{' '}</span>)
   const head = (id: Scene, eyebrow: string, title: string) => <><p className="in-eyebrow in-rv">{eyebrow}</p><h2 id={'gd-h-' + id} className="in-h2 in-rv" style={d(1)}>{title}</h2></>
   const num = (n: number) => Math.round(n * k).toLocaleString('en-US')
-  const F = FAMILIES[pi]; const shot = SHOTS[F.shot]
+  const F = FAMILIES[pi]; const shot: ShotInfo = SHOTS[F.shot]
   const score = QUIZ.filter((qz, i) => picked[i] === qz.right).length; const Q = QUIZ[qi]; const got = picked[qi]; const done = got !== undefined
 
   return <div ref={root} tabIndex={-1} className={`intro guide-story${present ? ' in-present' : ''}`} style={story.style} aria-label={present ? L('وضع العرض', 'Presenter view') : undefined} role={present ? 'region' : undefined}>
@@ -179,7 +185,7 @@ export default function Guide() {
       <div className="in-stage-h">{head('families', L('أنواع المعايير', 'Types of criteria'), L('خمس مجموعات من الأدلة', 'Five families of evidence'))}
         <div className="gd-tabs in-rv no-print" style={d(2)} role="group" aria-label={L('المجموعات', 'Families')}>{FAMILIES.map((f, i) => <button key={f.key} type="button" className={i === pi ? 'on' : ''} aria-pressed={i === pi} onClick={() => story.pick(i)}><span className="num">{i + 1}</span>{x(f.name)}</button>)}</div></div>
       <figure className="gd-shot in-rv" style={d(3)}>{FAMILIES.map((f, i) => <img key={f.key} src={SHOTS[f.shot].src} alt="" className={i === pi ? 'on' : ''} loading="lazy" decoding="async" />)}
-        <figcaption><b>{shot.cap[lang === 'ar' ? 0 : 1]}</b><span>{L('الصورة', 'Photo')}: {shot.by} · CC BY 2.0</span></figcaption></figure>
+        <figcaption><b>{x(shot.cap)}</b><span>{shot.own ? x(shot.own) : `${L('الصورة', 'Photo')}: ${shot.by} · CC BY 2.0`}</span></figcaption></figure>
       <div className="in-ppanel-w in-rv" style={d(4)} aria-live="polite">
         <div key={F.key} className="in-ppanel gd-fam">
           <p className="in-ptag">{L('المجموعة', 'Family')} <span className="num">{pi + 1}</span> {L('من', 'of')} <span className="num">{FAMILIES.length}</span> · <span className="num">{famCount(F)}</span> {L('معيارًا', 'criteria')}</p>
@@ -238,7 +244,7 @@ export default function Guide() {
     {/* 11 · next steps */}
     <section data-scene="close" className="in-scene in-photo in-close" aria-labelledby="gd-h-close">
       <div className="in-bg gd-soft" aria-hidden="true"><img src={archive} alt="" loading="lazy" decoding="async" /></div>
-      <div className="in-wrap">
+      <div className="in-wrap gd-close-g"><div>
         <p className="in-eyebrow in-rv">{L('الخطوات التالية', 'Next steps')}</p>
         <h2 id="gd-h-close" className="in-h1">{words(L('دليل قوي، من أول مرة', 'Strong evidence, first time'))}</h2>
         <p className="in-lead in-rv" style={d(2)}>{L('اعرف نوع المعيار، وقدّم أفضل دليل له، واحفظه في مجلد الكود.', 'Know the type of the criterion, bring its best evidence, and keep it in the code’s folder.')}</p>
@@ -248,7 +254,9 @@ export default function Guide() {
           <a className="in-btn" href="#/browse"><Icon name="book" />{L('تصفّح الكود', 'Browse the code')}</a>
         </div>
         <p className="in-src gd-credits in-rv" style={d(4)}>{L('الصور من مجموعة Open Images، وهي مدرجة فيها برخصة المشاع الإبداعي «نَسب المصنّف 2.0»، وقد قُصّت وحُسّن تباينها قليلًا: ', 'Photographs from the Open Images set, listed there under the Creative Commons Attribution 2.0 licence; cropped and lightly colour-graded: ')}
-          {(Object.keys(SHOTS) as Shot[]).map((s, i) => <span key={s}>{i ? '; ' : ''}<a href={SHOTS[s].page} target="_blank" rel="noopener noreferrer">“{SHOTS[s].title}”</a> {L('تصوير', 'by')} {SHOTS[s].by}</span>)}. <a href={CC} target="_blank" rel="noopener noreferrer">CC BY 2.0</a></p>
+          {(Object.values(SHOTS) as ShotInfo[]).filter(s => s.page).map((s, i) => <span key={s.page}>{i ? '; ' : ''}<a href={s.page} target="_blank" rel="noopener noreferrer">“{s.title}”</a> {L('تصوير', 'by')} {s.by}</span>)}. <a href={CC} target="_blank" rel="noopener noreferrer">CC BY 2.0</a>. {L('صور مكتب الاستقبال، والمكتب والنماذج، ومدخل الهيئة مقدَّمة من فريق المشروع. رسم الأرقام أُعدّ لهذه الأداة وأرقامه غير حقيقية.', 'The reception, desk and entrance images were supplied by the project team. The figures graphic was drawn for this tool; its numbers are not real.')}</p>
+      </div>
+        <figure className="gd-door in-rv" style={d(2)}><img src={entrance} alt={x(SHOTS.entrance.cap)} loading="lazy" decoding="async" /><figcaption>{x(SHOTS.entrance.cap)}</figcaption></figure>
       </div>
     </section>
 

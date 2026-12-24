@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Illustration: a rate, a time, a trend and a zero">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d2140"/><stop offset=".55" stop-color="#071428"/><stop offset="1" stop-color="#040b18"/></linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".12" r=".7"><stop offset="0" stop-color="#f0ce7a" stop-opacity=".2"/><stop offset="1" stop-color="#f0ce7a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e0a3"/><stop offset="1" stop-color="#d9a941"/></linearGradient>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0ce7a" stop-opacity=".34"/><stop offset="1" stop-color="#f0ce7a" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb1e6"/><stop offset="1" stop-color="#3f639f"/></linearGradient>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#fff" fill-opacity=".07"/></pattern>
+    <style>
+      text { font-family: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-weight: 700; fill: #fff; }
+      .card { fill: url(#card); stroke: #fff; stroke-opacity: .16; stroke-width: 1.5; }
+      .soft { fill: #fff; fill-opacity: .5; font-weight: 600; }
+      .sec { transform-origin: 880px 212px; animation: turn 12s linear infinite; }
+      .ring { stroke-dasharray: 96 100; stroke-dashoffset: 96; animation: draw 2.2s cubic-bezier(.16, 1, .3, 1) .3s forwards; }
+      .line { stroke-dasharray: 100; stroke-dashoffset: 100; animation: draw 2.6s cubic-bezier(.16, 1, .3, 1) .6s forwards; }
+      .pulse { transform-origin: 742px 478px; animation: pulse 2.4s ease-out infinite; }
+      @keyframes turn { to { transform: rotate(360deg); } }
+      @keyframes draw { to { stroke-dashoffset: 0; } }
+      @keyframes pulse { from { transform: scale(1); opacity: .7; } to { transform: scale(3.2); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .sec, .pulse { animation: none; } .ring, .line { animation: none; stroke-dashoffset: 0; } }
+    </style>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect width="1200" height="900" fill="url(#dots)"/>
+  <rect width="1200" height="900" fill="url(#glow)"/>
+
+  <!-- a rate -->
+  <rect class="card" x="60" y="52" width="520" height="320" rx="30"/>
+  <circle cx="320" cy="212" r="120" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="22"/>
+  <circle class="ring" cx="320" cy="212" r="120" fill="none" stroke="url(#gold)" stroke-width="22" stroke-linecap="round" pathLength="100" transform="rotate(-90 320 212)"/>
+  <text x="320" y="238" font-size="74" text-anchor="middle">96%</text>
+
+  <!-- a time: a watch face -->
+  <rect class="card" x="620" y="52" width="520" height="320" rx="30"/>
+  <rect x="866" y="66" width="28" height="26" rx="7" fill="url(#gold)"/>
+  <circle cx="880" cy="212" r="124" fill="#040b18" fill-opacity=".55" stroke="url(#gold)" stroke-width="7"/>
+  <g stroke="#fff" stroke-linecap="round">
+    <g stroke-width="6" stroke-opacity=".9"><path d="M880 100v20"/><path d="M880 304v20"/><path d="M768 212h20"/><path d="M972 212h20"/></g>
+    <g stroke-width="3.5" stroke-opacity=".5">
+      <path d="M936 115l-7 12"/><path d="M977 156l-12 7"/><path d="M977 268l-12-7"/><path d="M936 309l-7-12"/>
+      <path d="M824 309l7-12"/><path d="M783 268l12-7"/><path d="M783 156l12 7"/><path d="M824 115l7 12"/>
+    </g>
+    <path d="M880 212L880 142" stroke-width="9"/>
+    <path d="M880 212L938 246" stroke-width="7"/>
+  </g>
+  <g class="sec"><path d="M880 236V112" stroke="#f0ce7a" stroke-width="4" stroke-linecap="round"/></g>
+  <circle cx="880" cy="212" r="10" fill="url(#gold)"/>
+
+  <!-- a count and its trend -->
+  <rect class="card" x="60" y="404" width="760" height="336" rx="30"/>
+  <g stroke="#fff" stroke-opacity=".09" stroke-width="1.5"><path d="M104 500h672"/><path d="M104 570h672"/><path d="M104 640h672"/></g>
+  <g fill="url(#bar)">
+    <path d="M118 700v-62a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v62z"/>
+    <path d="M202 700v-88a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v88z"/>
+    <path d="M286 700v-76a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v76z"/>
+    <path d="M370 700v-118a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v118z"/>
+    <path d="M454 700v-134a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v134z"/>
+    <path d="M538 700v-120a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v120z"/>
+    <path d="M622 700v-164a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v164z"/>
+  </g>
+  <path d="M720 700v-196a9 9 0 0 1 9-9h26a9 9 0 0 1 9 9v196z" fill="url(#gold)"/>
+  <path d="M104 700h672" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M140 612C200 596 210 572 224 570S290 590 308 580 370 540 392 534 460 520 476 516 540 534 560 526 630 494 644 488 716 480 742 478V700H140z" fill="url(#area)" opacity=".55"/>
+  <path class="line" d="M140 612C200 596 210 572 224 570S290 590 308 580 370 540 392 534 460 520 476 516 540 534 560 526 630 494 644 488 716 480 742 478" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/>
+  <circle class="pulse" cx="742" cy="478" r="9" fill="#f0ce7a"/>
+  <circle cx="742" cy="478" r="9" fill="#f7e0a3" stroke="#071428" stroke-width="3"/>
+
+  <!-- a zero that must stay zero -->
+  <rect class="card" x="860" y="404" width="280" height="336" rx="30"/>
+  <text x="1000" y="610" font-size="170" text-anchor="middle">0</text>
+  <circle cx="1000" cy="676" r="24" fill="url(#gold)"/>
+  <path d="M989 676l8 8 15-17" fill="none" stroke="#071428" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
