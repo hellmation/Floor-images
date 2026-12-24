@@ -8,8 +8,9 @@ import { FilterSearch } from '../components/filters'
 import { Icon } from '../components/icons'
 import { norm } from '../components/Shell'
 import { StoryChrome, reduced, useStory } from '../components/story'
-import archive from '../assets/guide/archive.webp'
-import cabinets from '../assets/guide/cabinets.webp'
+import capital from '../assets/guide/capital.webp'
+import sands from '../assets/guide/sands.webp'
+import shoals from '../assets/guide/shoals.webp'
 import desk from '../assets/guide/desk.webp'
 import tablet from '../assets/guide/tablet.webp'
 import numbers from '../assets/guide/numbers.svg'
@@ -40,8 +41,6 @@ const CC = 'https://creativecommons.org/licenses/by/2.0/'
  * `by` + `page`: a credited photograph (CC BY 2.0). `own`: supplied by the project team, or drawn for this tool. */
 type ShotInfo = { src: string; cap: Pair; by?: string; title?: string; page?: string; own?: Pair }
 const SHOTS = {
-  archive: { src: archive, cap: ['أرشيف', 'An archive'], by: 'Cofrin Library', title: '14', page: 'https://www.flickr.com/photos/cofrin_library/4093454459' },
-  cabinets: { src: cabinets, cap: ['خزائن الملفات', 'Filing cabinets'], by: 'Phil Roeder', title: 'Moving Out', page: 'https://www.flickr.com/photos/tabor-roeder/16673695384' },
   desk: { src: desk, cap: ['نماذج ومستندات جاهزة للمراجعة', 'Forms and documents, ready for review'], own: ['صورة من فريق المشروع', 'Image supplied by the project team'] },
   tablet: { src: tablet, cap: ['الخدمة كما يراها المتعامل', 'A service as the customer sees it'], by: 'ITU Pictures', title: 'ITU 150 Platform.jpg', page: 'https://www.flickr.com/photos/itupictures/16695031612' },
   numbers: { src: numbers, cap: ['نسبة، وزمن، واتجاه، وصفر', 'A rate, a time, a trend and a zero'], own: ['رسم توضيحي بأرقام غير حقيقية', 'Illustration, not real figures'] },
@@ -120,7 +119,7 @@ export default function Guide() {
   return <div ref={root} tabIndex={-1} className={`intro guide-story${present ? ' in-present' : ''}`} style={story.style} aria-label={present ? L('وضع العرض', 'Presenter view') : undefined} role={present ? 'region' : undefined}>
     {/* 1 · opening */}
     <section data-scene="hero" className="in-scene in-photo in-hero gd-hero" aria-labelledby="gd-h-hero">
-      <div className="in-bg gd-soft" aria-hidden="true"><img src={archive} alt="" decoding="async" /></div>
+      <div className="in-bg" aria-hidden="true"><img src={capital} alt="" decoding="async" /></div>
       <div className="in-wrap gd-hero-g">
         <div className="in-hero-t">
           <p className="in-eyebrow in-rv"><Icon name="sparkle" />{t('guidance')} · {L('مادة ورشة العمل', 'Workshop material')}</p>
@@ -151,7 +150,7 @@ export default function Guide() {
 
     {/* 4 · three things the evidence proves */}
     <section data-scene="parts" className="in-scene in-photo in-quote" aria-labelledby="gd-h-parts">
-      <div className="in-bg gd-soft" aria-hidden="true"><img src={cabinets} alt="" loading="lazy" decoding="async" /></div>
+      <div className="in-bg" aria-hidden="true"><img src={sands} alt="" loading="lazy" decoding="async" /></div>
       <div className="in-wrap">
         <p className="in-eyebrow in-rv">{t('whatIsEvidence')}</p>
         <h2 id="gd-h-parts" className="in-h1">{words(L('ثلاثة أمور يثبتها الدليل', 'Three things the evidence proves'))}</h2>
@@ -243,7 +242,7 @@ export default function Guide() {
 
     {/* 11 · next steps */}
     <section data-scene="close" className="in-scene in-photo in-close" aria-labelledby="gd-h-close">
-      <div className="in-bg gd-soft" aria-hidden="true"><img src={archive} alt="" loading="lazy" decoding="async" /></div>
+      <div className="in-bg" aria-hidden="true"><img src={shoals} alt="" loading="lazy" decoding="async" /></div>
       <div className="in-wrap gd-close-g"><div>
         <p className="in-eyebrow in-rv">{L('الخطوات التالية', 'Next steps')}</p>
         <h2 id="gd-h-close" className="in-h1">{words(L('دليل قوي، من أول مرة', 'Strong evidence, first time'))}</h2>
@@ -254,7 +253,7 @@ export default function Guide() {
           <a className="in-btn" href="#/browse"><Icon name="book" />{L('تصفّح الكود', 'Browse the code')}</a>
         </div>
         <p className="in-src gd-credits in-rv" style={d(4)}>{L('الصور من مجموعة Open Images، وهي مدرجة فيها برخصة المشاع الإبداعي «نَسب المصنّف 2.0»، وقد قُصّت وحُسّن تباينها قليلًا: ', 'Photographs from the Open Images set, listed there under the Creative Commons Attribution 2.0 licence; cropped and lightly colour-graded: ')}
-          {(Object.values(SHOTS) as ShotInfo[]).filter(s => s.page).map((s, i) => <span key={s.page}>{i ? '; ' : ''}<a href={s.page} target="_blank" rel="noopener noreferrer">“{s.title}”</a> {L('تصوير', 'by')} {s.by}</span>)}. <a href={CC} target="_blank" rel="noopener noreferrer">CC BY 2.0</a>. {L('صور مكتب الاستقبال، والمكتب والنماذج، ومدخل الهيئة مقدَّمة من فريق المشروع. رسم الأرقام أُعدّ لهذه الأداة وأرقامه غير حقيقية.', 'The reception, desk and entrance images were supplied by the project team. The figures graphic was drawn for this tool; its numbers are not real.')}</p>
+          {(Object.values(SHOTS) as ShotInfo[]).filter(s => s.page).map((s, i) => <span key={s.page}>{i ? '; ' : ''}<a href={s.page} target="_blank" rel="noopener noreferrer">“{s.title}”</a> {L('تصوير', 'by')} {s.by}</span>)}. <a href={CC} target="_blank" rel="noopener noreferrer">CC BY 2.0</a>. {L('صور مكتب الاستقبال، والمكتب والنماذج، ومدخل الهيئة، وصورة أفق أبوظبي في البداية مقدَّمة من فريق المشروع. رسم الأرقام أُعدّ لهذه الأداة وأرقامه غير حقيقية. صور الأقمار الصناعية: تحتوي على بيانات «كوبرنيكوس سنتينل-2» معدّلة (2026).', 'The reception, desk and entrance images and the opening photograph of the Abu Dhabi skyline were supplied by the project team. The figures graphic was drawn for this tool; its numbers are not real. Satellite images: contain modified Copernicus Sentinel-2 data (2026).')}</p>
       </div>
         <figure className="gd-door in-rv" style={d(2)}><img src={entrance} alt={x(SHOTS.entrance.cap)} loading="lazy" decoding="async" /><figcaption>{x(SHOTS.entrance.cap)}</figcaption></figure>
       </div>

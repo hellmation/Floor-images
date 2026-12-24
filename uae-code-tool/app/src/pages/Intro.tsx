@@ -3,10 +3,10 @@ import { useApp } from '../store/state'
 import { master, codeById, subById, pillarById } from '../store/scoring'
 import { Icon } from '../components/icons'
 import { StoryChrome, reduced, useStory } from '../components/story'
-import skyline from '../assets/intro/skyline.webp'
+import towers from '../assets/intro/towers.webp'
 import dunes from '../assets/intro/dunes.webp'
 import islands from '../assets/intro/islands.webp'
-import palm from '../assets/intro/palm.webp'
+import aerial from '../assets/intro/aerial.webp'
 
 /* Introducing the Code: workshop material for a guidance session, told as one scroll.
  * Wording of the Code's structure, scoring, evidence, roles and purpose follows the awareness session already in use.
@@ -119,7 +119,7 @@ export default function Intro() {
   return <div ref={root} tabIndex={-1} className={`intro${present ? ' in-present' : ''}`} style={story.style} aria-label={present ? L('وضع العرض', 'Presenter view') : undefined} role={present ? 'region' : undefined}>
     {/* 1 · opening */}
     <section data-scene="hero" className="in-scene in-photo in-hero" aria-labelledby="in-h-hero">
-      <div className="in-bg" aria-hidden="true"><img src={skyline} alt="" decoding="async" /></div>
+      <div className="in-bg" aria-hidden="true"><img src={towers} alt="" decoding="async" /></div>
       <div className="in-wrap in-hero-t">
         <p className="in-eyebrow in-rv"><Icon name="sparkle" />{L('جلسة تعريفية · مادة ورشة العمل', 'Guidance session · Workshop material')}</p>
         <h1 id="in-h-hero" className="in-h1">{words(L('كود الإمارات للخدمات الحكومية', 'The UAE Code for Government Services'))}</h1>
@@ -283,7 +283,7 @@ export default function Intro() {
 
     {/* 14 · next steps */}
     <section data-scene="close" className="in-scene in-photo in-close" aria-labelledby="in-h-close">
-      <div className="in-bg" aria-hidden="true"><img src={palm} alt="" loading="lazy" decoding="async" /></div>
+      <div className="in-bg" aria-hidden="true"><img src={aerial} alt="" loading="lazy" decoding="async" /></div>
       <div className="in-wrap">
         <p className="in-eyebrow in-rv">{L('الخطوات القادمة', 'Next steps')}</p>
         <h2 id="in-h-close" className="in-h1">{words(L('خيط واحد، وأيدٍ كثيرة', 'One thread, many hands'))}</h2>
@@ -293,9 +293,9 @@ export default function Intro() {
           <a className="in-btn" href="#/guide"><Icon name="info" />{L('إرشادات الأدلة', 'Evidence guidelines')}</a>
           <a className="in-btn" href="#/ready"><Icon name="compass" />{L('دليل الجاهزية للتقييم', 'Assessment readiness guide')}</a>
         </div>
-        <p className="in-src in-rv" style={d(6)}>{L('صور الأقمار الصناعية: تحتوي على بيانات «كوبرنيكوس سنتينل-2» معدّلة (2026)، التُقطت في 8 نوفمبر 2026. الصور للقصّ وتحسين التباين فقط. صورة أفق دبي في البداية مقدَّمة من فريق المشروع.', 'Satellite images: contain modified Copernicus Sentinel-2 data (2026), acquired on 8 November 2026. Cropped and lightly colour-graded only. The opening photograph of the Dubai skyline was supplied by the project team.')}</p>
+        <p className="in-src in-rv" style={d(6)}>{L('صور الأقمار الصناعية: تحتوي على بيانات «كوبرنيكوس سنتينل-2» معدّلة (2026)، التُقطت في 8 نوفمبر 2026. الصور للقصّ وتحسين التباين فقط. صورتا دبي في البداية والختام مقدَّمتان من فريق المشروع.', 'Satellite images: contain modified Copernicus Sentinel-2 data (2026), acquired on 8 November 2026. Cropped and lightly colour-graded only. The photographs of Dubai at the opening and the close were supplied by the project team.')}</p>
       </div>
-      {credit('نخلة جميرا، دبي', 'Palm Jumeirah, Dubai')}
+      {credit('دبي من الجو', 'Dubai from the air')}
     </section>
 
     <StoryChrome s={story} title={i => x(TITLES[SCENES[i]])} L={L} />

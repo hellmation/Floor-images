@@ -330,3 +330,33 @@ The request: a geographical satellite picture on the first page of the tool, whe
 
 **Checked.** On made-up data in a test browser: the first step and the choose-your-name step in English light and Arabic dark; the picture's arrival and drift measured over time; pointer response; signing in opens Home and signing out returns to this page with the picture; reduced motion; a phone and a short laptop screen (no sideways scroll, the credit sits clear of the card); automatic accessibility checks show no WCAG A or AA failures (two best-practice notes about page landmarks were already there before this change); the 40 regression scripts all passed; print page counts unchanged.
 
+## Update, v1.12: sharp pictures on the guidance pages
+
+The report: the photographs on the main pages, such as "Introducing the Code", look blurred and pixelated. Six photographs were supplied to choose from.
+
+**Why they were blurred.** Measured on a 1920 x 1080 screen:
+- The three backgrounds of "Evidence guidelines" were 1024 pixels wide and stretched to about twice their size, with a deliberate soft blur on top.
+- The Palm Jumeirah picture that closed "Introducing the Code" was stretched 1.3 times.
+- The opening skyline had been enlarged from a 1280-pixel original, so it was soft even though it was not stretched on screen.
+- The slow zoom enlarged every picture by up to about a third more.
+
+**What changed.**
+
+| Scene | Before | Now |
+|---|---|---|
+| Introducing the Code, opening | Skyline, enlarged from 1280 px | Supplied photograph: Dubai towers at sunset, 2000 px |
+| Introducing the Code, numbers | Red dunes, 2000 px | Same view, cut again from the satellite original, 2240 px |
+| Introducing the Code, why it matters | Abu Dhabi island, 2000 px | Same view, cut again from the satellite original, 2240 px |
+| Introducing the Code, next steps | Palm Jumeirah, 1600 px | Supplied photograph: Dubai from the air, 2000 px |
+| Evidence guidelines, opening | Library shelves, 1024 px, blurred | Supplied photograph: Abu Dhabi skyline, 2000 px |
+| Evidence guidelines, three things | Filing cabinets, 1024 px, blurred | Satellite: desert meeting the mountains, 2000 px |
+| Evidence guidelines, next steps | Library shelves, 1024 px, blurred | Satellite: islands off the Abu Dhabi coast, 2400 px |
+| Sign-in page | Dubai coast, 2000 px | Same view, cut again from the satellite original, 2560 px |
+
+The blur was removed and the slow zoom made gentler, so the pictures still move but stay sharp. The smaller framed pictures were already shown below their real size and were left alone.
+
+**Supplied photographs not used.** Three show company names large enough to read (Emaar, noon, Address and others). One of them is also upright, which would lose most of the tower on a wide screen, and one is dark and grainy. In the Abu Dhabi photograph, a small airline advert and three small building signs were softened so they cannot be read.
+
+**Size.** The file is 7.90 MB (6.41 MB before).
+
+**Checked.** On made-up data in a test browser. At 1440, 1536 (125% scaling) and 1920 pixels wide, every picture on the two pages is now shown at or below its real size. On a 2560-pixel screen the backgrounds are stretched by 2% to 22%. All 40 regression scripts and the page scripts passed (one needed a second run on its own); automatic accessibility checks were clean on both pages in English light and Arabic dark; print page counts were unchanged. The signs in the Abu Dhabi photograph were softened after that full run, and the main page, sign-in and print checks were repeated on the final file.
