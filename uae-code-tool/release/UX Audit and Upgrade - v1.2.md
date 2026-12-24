@@ -289,3 +289,23 @@ The rule given for choosing a picture: it shows what the slide talks about. Time
 
 **Checked.** On made-up data in a test browser: both workshop pages in English light and Arabic dark; presenter view in English at 1366×768 and Arabic at 1280×720 and 1366×768 (every scene fits above the controls, the full list scrolls by design); family text clear of the tabs and the bottom at six screen sizes in both languages; deep links, search, quiz, print (16 pages for the guidelines, 13 for the introduction), reduced motion, evaluator account, phone width; automatic accessibility checks clean on both pages in English light and Arabic dark; the 40 regression scripts (39 passed in the parallel run, the menu script passed when run on its own, a timing effect of several test browsers at once).
 
+## Update, v1.10: side menu in the order guidance, actions, results
+
+The request: put the sections of the side menu in the order guidance first, then the action pages, then the results.
+
+| Order | Before | Now |
+|---|---|---|
+| 1 | Work (Home, My work, Browse the code, My notes) | Home, on its own at the top |
+| 2 | Guidance | Guidance (Introducing the Code, Evidence guidelines, Assessment readiness guide) |
+| 3 | Insights | Work (My work, Browse the code, My notes) |
+| 4 | Administration | Insights (Dashboard, Management brief, Fulfilment, the two evidence archives, Standings) |
+| 5 | | Administration |
+
+**One decision of mine.** Home is kept as the first entry, above Guidance, without a section heading. It is the page the tool opens on, and it is neither guidance nor an action page. Moving it under Work is a one-line change if preferred.
+
+**Evaluators** get the same order in their shorter menu: Home, Guidance, Work, then Follow-up.
+
+**What did not change.** No page was renamed, moved between sections, added or removed. Addresses, keyboard shortcuts and the page the tool opens on are the same. The search box lists pages in the new order.
+
+**Checked.** On made-up data in a test browser: the menu for an admin in English and Arabic, for an evaluator, collapsed to icons, and on a short screen (it scrolls); the highlighted entry follows the open page; the 40 regression scripts and three page scripts (42 passed in the parallel run, the saved-filters script passed when run on its own); automatic accessibility checks clean on Home in English light and Arabic dark; print page counts unchanged.
+

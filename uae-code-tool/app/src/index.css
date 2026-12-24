@@ -160,6 +160,7 @@ body.rail-resizing { cursor: col-resize; user-select: none; } body.rail-resizing
 .rail .nav-link[aria-current="page"]::before { content: ""; position: absolute; inset-inline-start: -10px; top: 20%; height: 60%; width: 3px; border-radius: 3px; background: var(--accent); }
 .rail .nav-link .ico { width: 18px; height: 18px; flex: none; opacity: .85; }
 .rail .nav-rule { height: 1px; background: var(--line); margin: .75rem .75rem; }
+.rail .nav-top { padding-top: .6rem; }
 /* Follow-up tabs (evaluators): the five monitoring pages as links along the top of the page. */
 .follow-tabs { margin-bottom: 1.25rem; max-width: 100%; }
 .follow-tabs > a { padding: .35rem .75rem; border-radius: 6px; color: var(--fg-2); font-weight: 500; text-decoration: none; }
@@ -804,6 +805,7 @@ html[dir="rtl"] .rg-hero { background: linear-gradient(240deg, var(--surface) 50
   html.rail-mini .rail-nav { padding-inline: .6rem; }
   html.rail-mini .rail .nav-group { font-size: 0; padding: 0; height: 1px; margin: .55rem .5rem; background: var(--line); }
   html.rail-mini .rail-nav > div:first-child > .nav-group { display: none; }
+  html.rail-mini .rail .nav-top { padding-top: 0; }
   html.rail-mini .rail .nav-rule { margin-inline: .5rem; }
   html.rail-mini .rail .nav-link { justify-content: center; padding-inline: 0; min-height: 2.25rem; }
   html.rail-mini .rail .nav-link .ico { width: 20px; height: 20px; }
