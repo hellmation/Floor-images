@@ -136,7 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => { if (adapter) await load(adapter) }, [adapter, load])
 
   // periodic refresh so evaluators see each other's progress (skipped while a write is in flight or the tab is hidden)
-  useEffect(() => { if (!adapter) return; const id = setInterval(() => { if (!pending.current && !document.hidden) load(adapter) }, 90000); return () => clearInterval(id) }, [adapter, load])
+  useEffect(() => { if (!adapter) return; const id = setInterval(() => { if (!pending.current && !document.hidden && !document.documentElement.classList.contains('intro-presenting')) load(adapter) }, 90000); return () => clearInterval(id) }, [adapter, load])
 
   const user = useMemo(() => snap?.config.users.find(u => u.id === userId) || null, [snap, userId])
   const isAdmin = user?.role === 'admin'

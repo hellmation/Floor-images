@@ -1013,8 +1013,19 @@ html[dir="rtl"] .in-credit { letter-spacing: 0; font-size: .82rem; }
 .in-dots button:hover::before { opacity: 1; transform: scale(1.3); } .in-dots button[aria-current]::before { background: var(--accent-ink); opacity: 1; transform: scale(1.7); }
 
 /* presenter: one scene per screen, with the control bar */
-.intro.in-present { position: fixed; inset: 0; z-index: 70; overflow-y: auto; overflow-x: hidden; background: var(--bg); scroll-snap-type: y proximity; overscroll-behavior: contain; }
-.in-present .in-scene { min-height: 100vh; scroll-margin-top: 0; scroll-snap-align: start; padding-top: clamp(2rem, 6vh, 5rem); padding-bottom: 8rem; } .in-present .in-pin { height: 100vh; padding: 0; } .in-present .in-stage { position: relative; top: 0; height: 100vh; padding-bottom: 8.5rem; }
+.intro.in-present { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: var(--bg); }
+/* one slide at a time, in place (story.tsx puts is-now on the slide and was-now on the one it covers) */
+@media screen {
+  .in-present > .in-scene { display: none; position: absolute; inset: 0; min-height: 0; height: 100%; margin: 0; padding-top: clamp(1.5rem, 6vh, 5rem); padding-bottom: var(--ctl, 8rem); overflow: hidden; justify-content: safe center; }
+  .in-present > .in-scene.is-now, .in-present > .in-scene.was-now { display: flex; } .in-present > .is-now { z-index: 2; animation: in-slide .32s ease-out both; } .in-present > .was-now { z-index: 1; } @keyframes in-slide { from { opacity: 0; } }
+  .in-present > .in-scene.is-tall, .in-present > .in-scene[data-free] { overflow-y: auto; overscroll-behavior: contain; }
+  .in-present > .in-pin { padding: 0; } .in-present > .in-pin > .in-stage { position: relative; top: 0; width: 100%; height: 100%; min-height: 0; flex: none; padding-top: clamp(1.5rem, 5vh, 3.5rem); padding-inline: clamp(1.25rem, 6vw, 7rem); padding-bottom: calc(var(--ctl, 8.5rem) / var(--z, 1)); }
+  .in-present > .in-pin > .in-stage.in-measure, .in-present > .is-tall > .in-stage { height: auto !important; grid-template-rows: auto; }
+  .in-present .in-w { filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { .in-present > .is-now { animation: none; } }
+/* a short window: the control bar becomes one slim row, so the slide keeps the height */
+@media screen and (max-height: 760px) and (min-width: 700px) { .in-present .in-ctl { flex-direction: row; gap: 1.1rem; bottom: .6rem; padding: .4rem .9rem; } .in-ctl > .in-ctl-bar { position: absolute; inset: auto 1.1rem 0; width: auto; } .in-ctl > .in-ctl-l { white-space: nowrap; } }
 .in-present .in-credit { inset-block-end: auto; inset-block-start: 1rem; }
 .in-ctl { position: fixed; z-index: 90; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .5rem; min-width: min(27rem, calc(100vw - 2rem)); padding: .75rem 1.2rem; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(8, 10, 18, .88); color: #fff; box-shadow: 0 12px 44px rgba(0, 0, 0, .5); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); transition: opacity .4s ease, transform .4s var(--in-ease); }
 .in-ctl.quiet { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(12px); } .in-ctl:focus-within { opacity: 1; pointer-events: auto; transform: translateX(-50%); }

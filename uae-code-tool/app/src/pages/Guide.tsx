@@ -99,7 +99,7 @@ export default function Guide() {
   const { root, pin, present, pi } = story
 
   /* a type asked for by link, by a bar or by a card: opened in the full list and brought into view */
-  useEffect(() => { if (jump.k) document.getElementById('type-' + jump.k)?.scrollIntoView({ block: 'center' }) }, [jump])
+  useEffect(() => { if (jump.k) story.reveal(document.getElementById('type-' + jump.k), 'center') }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
   const openType = (key: string) => { setQ(''); setOpen(s => new Set(s).add(key)); setJump(j => ({ k: key, n: j.n + 1 })) }
   /* the bars grow and their figures count up once, the first time they are seen */
   useEffect(() => { if (!counted || reduced()) return; let raf = 0; const t0 = performance.now(); const dur = 1400

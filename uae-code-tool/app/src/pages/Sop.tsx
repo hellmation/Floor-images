@@ -47,7 +47,7 @@ export default function Sop() {
   const [cell, setCell] = useState<[number, number]>([0, 0]); const [seen, setSeen] = useState(false)
   const story = useStory({ scenes: SCENES, lang, pinned: { scene: 'walk', count: N } }); const { root, pin, present, pi } = story
 
-  useEffect(() => { if (jump.k) document.getElementById('sop-' + jump.k)?.scrollIntoView({ block: 'start' }) }, [jump])
+  useEffect(() => { if (jump.k) story.reveal(document.getElementById('sop-' + jump.k), 'start') }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
   const openPart = (k: string) => { setQ(''); setOpen(s => new Set(s).add(k)); setJump(j => ({ k, n: j.n + 1 })) }
   const flip = (k: string) => setOpen(s => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n })
 

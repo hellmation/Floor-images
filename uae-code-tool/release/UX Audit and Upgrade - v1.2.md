@@ -394,3 +394,14 @@ Checked with made-up data: English and Arabic, light and dark, 390 to 1920 px wi
 - Printing keeps the desktop tables. Start-up, saving, scoring, colours and fonts are unchanged.
 
 Checked in a test browser with made-up data: 25 pages at 320, 375, 390, 430, 768, 1024, 1366, 1440, 1920, 2560 and 3440 px in Arabic and English, with no sideways page scroll; phones and a tablet on their side; 200% zoom; live window resizing; touch; automated accessibility rules; and all earlier test scripts. Phones and tablets were simulated: a check on a real iPhone and a real Android phone is still to do.
+
+## Update, v1.16: presenter view rebuilt as slides
+
+- **What was wrong.** Presenter view was the reading page being scrolled. A turn of the mouse wheel snapped back to the same slide, so the show looked stuck. After Next, the audience briefly saw two half slides or an empty background. On short windows some slides overlapped or ran under the control bar.
+- **Now.** One slide at a time, in place, with a short fade. The next picture is prepared before it is needed. Slides that are not on screen cost the computer nothing. Quick presses are all counted.
+- Every slide is scaled to fit above the control bar. If it would become too small to read, it scrolls inside itself. On short windows the control bar is one slim row.
+- The mouse wheel, a touchpad and a swipe turn the slide too. The long reference slides scroll first and move on at their end.
+- The automatic re-reading of data (every 90 seconds) and of the focal points' folder waits until the presentation ends.
+- The three pages share this view: Introducing the Code, Project SOP and Evidence guidelines. The reading pages, their text and their pictures are unchanged.
+
+Checked in a test browser: every slide of the three pages at sizes from 1280x640 to 2560x1440 across English, Arabic, light and dark; full screen and with full screen blocked; keys, wheel, touchpad, swipe, automatic play, quiz answers, resizing, printing and leaving; a simulated slow processor; and all earlier test scripts.

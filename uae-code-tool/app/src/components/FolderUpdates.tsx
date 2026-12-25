@@ -23,7 +23,7 @@ export function useFolderUpdates(page: string): { up: Updates | null; loaded: bo
   const rootRef = useRef(''); rootRef.current = intake?.focal?.root || ''
   const read = useCallback(async () => { const r = await quietFocalRead(rootRef.current); if (!r) return false; await recordFolderScan(r, 'focal'); return true }, [recordFolderScan])
   const pageRef = useRef(page); pageRef.current = page
-  const tick = useCallback(async () => { if (document.hidden) return
+  const tick = useCallback(async () => { if (document.hidden || document.documentElement.classList.contains('intro-presenting')) return   // never in the middle of a presentation
     const v = await loadIntake(60000); setLoaded(true)
     /* the archive pages read the folder themselves; elsewhere it is read only when the shared reading has grown old */
     if (pageRef.current === 'focal' || pageRef.current === 'evidence') return
