@@ -155,6 +155,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => { if (!curCycle || followed === curCycle || editing()) return
     setFollowed(curCycle); ls.set('cycleFollowed', curCycle)
     if (effCycle !== curCycle) { setCycleIdS(curCycle); ls.set('cycleId', curCycle); setMovedTo(curCycle) } }, [snap, curCycle, followed, effCycle])
+  /* the cycle is one choice for every open window of the tool in this browser */
+  useEffect(() => { const f = (e: StorageEvent) => { if (e.key !== 'cycleId' || !e.newValue || editing()) return; const cur = snapRef.current?.config.currentCycleId || null; if (cur) setFollowed(cur); setCycleIdS(e.newValue); setMovedTo(null) }
+    window.addEventListener('storage', f); return () => window.removeEventListener('storage', f) }, [])
   // remember the resolved cycle
   useEffect(() => { if (effCycle && effCycle !== cycleId) { setCycleIdS(effCycle); ls.set('cycleId', effCycle) } }, [effCycle, cycleId])
   useEffect(() => { userIdRef.current = userId }, [userId])
@@ -232,15 +235,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [intakeAll, setIntake] = useState<IntakeShared | null>(null)
   const since = snap?.config.cycles.find(c => c.id === effCycle)?.intakeSince; const sinceRef = useRef(since); sinceRef.current = since
-  const intake = useMemo(() => intakeFor(intakeAll, since), [intakeAll, since])
+  const seenBy = useRef((v: IntakeShared | null) => v); seenBy.current = v => intakeFor(v, snap?.config, effCycle)
+  const intake = useMemo(() => intakeFor(intakeAll, snap?.config, effCycle), [intakeAll, snap?.config, effCycle])
   const intakeRead = useRef<{ at: number; v: IntakeShared | null }>({ at: 0, v: null })
   const loadIntake = useCallback(async (maxAgeMs = 0): Promise<IntakeShared | null> => {
     if (!adapter) return null
-    if (maxAgeMs && intakeRead.current.v && Date.now() - intakeRead.current.at < maxAgeMs) return intakeFor(intakeRead.current.v, sinceRef.current)
+    if (maxAgeMs && intakeRead.current.v && Date.now() - intakeRead.current.at < maxAgeMs) return seenBy.current(intakeRead.current.v)
     try { const v = await enqueue(async () => { const [rec, all] = await Promise.all([adapter.readIntake(), adapter.readInventories()])
         const focal = Object.values(all).filter(x => x.role === 'focal').sort((a, b) => b.at.localeCompare(a.at))[0] || null
         return { intake: rec && rec.codes ? rec : emptyIntake(), focal } })
-      intakeRead.current = { at: Date.now(), v }; setIntake(v); return intakeFor(v, sinceRef.current) } catch { return null }
+      intakeRead.current = { at: Date.now(), v }; setIntake(v); return seenBy.current(v) } catch { return null }
   }, [adapter, enqueue])
   const recordIntake = useCallback(async (add: Record<string, IntakeFile[]>, from: string, to: string) => {
     if (!adapter) return; const at = now()

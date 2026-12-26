@@ -26,7 +26,9 @@ export interface Cycle { id: string; name: string; name_en?: string; start: stri
   /** A cycle used only to try the tool: left out of the trend and of comparisons with the previous cycle. */
   test?: boolean
   /** Decisions on the focal points' files made before this moment do not count in this cycle. */
-  intakeSince?: string }
+  intakeSince?: string
+  /** Files that reached the evidence folders before this moment belong to an earlier cycle and are not listed in this one. */
+  filesFrom?: string }
 export interface Settings {
   scores: { yes: number; partial: number; no: number }
   weights: { high: number; medium: number; low: number; none: number }

@@ -72,7 +72,7 @@ function Departments() {
 
 export default function Standings() {
   const { t, lang } = useApp(); const [vs, setVs] = useViewState('standings', { tab: 'depts' as 'depts' | 'people' })
-  return <div><PageHeader eyebrow={t('insights')} title={t('standings')} sub={vs.tab === 'depts' ? t('standingsHint') : lang === 'ar' ? 'تقدم المقيّمين: نصف نسبة الاعتماد + نصف نسبة الامتثال على ما أُجيب عنه' : 'Evaluators\' progress: half the approval rate + half the compliance on answered codes'} />
+  return <div><PageHeader cycle eyebrow={t('insights')} title={t('standings')} sub={vs.tab === 'depts' ? t('standingsHint') : lang === 'ar' ? 'تقدم المقيّمين: نصف نسبة الاعتماد + نصف نسبة الامتثال على ما أُجيب عنه' : 'Evaluators\' progress: half the approval rate + half the compliance on answered codes'} />
     <div className="mb-4"><FilterTabs value={vs.tab} onChange={k => setVs({ tab: k })} label={t('standings')} tabs={[{ k: 'depts', label: lang === 'ar' ? 'الإدارات' : 'Departments', icon: 'trophy' }, { k: 'people', label: lang === 'ar' ? 'المقيّمون' : 'Evaluators', icon: 'users' }]} /></div>
     {vs.tab === 'depts' ? <Departments /> : <Evaluators />}</div>
 }

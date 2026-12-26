@@ -69,8 +69,10 @@ export function RefreshButton({ compact }: { compact?: boolean }) {
 export function Req() { const { t } = useApp(); return <><span className="req-star" aria-hidden="true">*</span><span className="sr-only"> ({t('mandatory')})</span></> }
 /** Muted "(optional)" tag for a field that may be left empty. */
 export function Opt({ text }: { text?: string }) { const { t } = useApp(); return <span className="opt-tag">({text || t('optional')})</span> }
-export function PageHeader({ title, sub, eyebrow, actions, children }: { title: ReactNode; sub?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
-  return <div className="page-head"><div className="min-w-0">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1 className="page-title">{title}</h1>{sub && <p className="page-sub">{sub}</p>}{children}</div>{actions && <div className="flex flex-wrap gap-2 items-center">{actions}</div>}</div>
+/** Name of the selected cycle beside a page's label, once there is more than one cycle. */
+export function CycleName() { const { lang, snap, cycleId } = useApp(); const cs = snap?.config.cycles || []; const c = cs.find(x => x.id === cycleId); return cs.length > 1 && c ? <span className="cy-name"> · {lang === 'ar' ? c.name : c.name_en || c.name}</span> : null }
+export function PageHeader({ title, sub, eyebrow, actions, children, cycle }: { /** the page's figures belong to the selected cycle: name it */ cycle?: boolean; title: ReactNode; sub?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  return <div className="page-head"><div className="min-w-0">{eyebrow && <div className="eyebrow">{eyebrow}{cycle && <CycleName />}</div>}<h1 className="page-title">{title}</h1>{sub && <p className="page-sub">{sub}</p>}{children}</div>{actions && <div className="flex flex-wrap gap-2 items-center">{actions}</div>}</div>
 }
 export function Empty({ icon = 'sparkle', title, children }: { icon?: IconName; title?: ReactNode; children?: ReactNode }) {
   const { t } = useApp()

@@ -6,7 +6,7 @@ import { auditCodes } from '../store/auditDiff'
 import { codeById, subById, pillarById, assigneeOf, effective, effectiveImpact, master, sortIds, uid, now, departmentOf, resolveDept, supportDepartments, deptName, evPartsPending, evPartsAnswered, criteriaOf, needsEvidence, partnersOf } from '../store/scoring'
 import { Partners } from '../components/Partners'
 import { pick, pickDesc, pickText } from '../i18n'
-import { ImpactPill, Pill, StatePill, StatusPill, Modal, Empty, useToast, fmtDate, errMsg, fmtDay, Req, Opt } from '../components/ui'
+import { CycleName, ImpactPill, Pill, StatePill, StatusPill, Modal, Empty, useToast, fmtDate, errMsg, fmtDay, Req, Opt } from '../components/ui'
 import { Icon } from '../components/icons'
 import { CriterionGuide } from '../components/CriterionGuide'
 import { EvidenceRate } from '../components/EvidenceRate'
@@ -181,7 +181,7 @@ export default function CodeView({ id }: { id: string }) {
     <div>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted mb-3">
         <a href={'#/' + originOfCode()} className="btn btn-sm no-underline"><Icon name={lang === 'ar' ? 'arrowR' : 'arrowL'} />{originPage() === 'my' ? t('backToMyWork') : `${t('backTo')} ${t(BACK_LABEL[originPage()] || 'home')}`}</a>
-        <a href="#/browse" className="no-underline">{t('browse')}</a><Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} /><a href={'#/browse?p=' + pil.id} className="no-underline">{pil.id} {pick(lang, pil)}</a><Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} /><span>{sub.id} {pick(lang, sub)}</span>
+        <a href="#/browse" className="no-underline">{t('browse')}</a><Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} /><a href={'#/browse?p=' + pil.id} className="no-underline">{pil.id} {pick(lang, pil)}</a><Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} /><span>{sub.id} {pick(lang, sub)}<CycleName /></span>
         <span className="ms-auto flex gap-1">{prev && <a className="btn btn-sm no-underline" href={'#/code/' + prev.id} title={t('prevCode')}><Icon name={lang === 'ar' ? 'chevronR' : 'chevronL'} />{prev.id}</a>}{next && <a className="btn btn-sm no-underline" href={'#/code/' + next.id} title={t('nextCode')}>{next.id}<Icon name={lang === 'ar' ? 'chevronL' : 'chevronR'} /></a>}</span>
       </div>
       <div className="grid lg:grid-cols-[1fr_300px] gap-4 xl:gap-6 items-start">

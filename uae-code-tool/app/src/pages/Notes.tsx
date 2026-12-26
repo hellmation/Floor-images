@@ -22,7 +22,7 @@ export default function Notes() {
   const userName = (id: string | null) => { const u = cfg.users.find(x => x.id === id); return u ? (lang === 'ar' ? u.name_ar : u.name_en) : t('unassigned') }
   return (
     <div>
-      <PageHeader eyebrow={t('work')} title={t('notes')} sub={`${n} ${t('notesCount')} · ${t('personalNoteHint')}`} />
+      <PageHeader cycle eyebrow={t('work')} title={t('notes')} sub={`${n} ${t('notesCount')} · ${t('personalNoteHint')}`} />
       <FilterBar shown={list.length} total={master.codes.length} active={[only, mine, p, q].filter(Boolean).length} onClear={() => setVs({ only: false, mine: false, p: '', q: '' })}>
         <FilterToggle pressed={only} onChange={setOnly} icon="edit" count={n}>{t('withNotesOnly')}</FilterToggle>
         <FilterToggle pressed={mine} onChange={setMine} icon="tasks">{t('myCodes')}</FilterToggle>

@@ -3,7 +3,7 @@ import { useApp } from '../store/state'
 import { Modal, errMsg, fmtDay, useToast } from './ui'
 import { Icon } from './icons'
 import type { Cycle } from '../types'
-import { cycleBefore, cycleToStart, cycleUse, currentCycle, missingPeople, startCycle } from '../store/cycles'
+import { cycleBefore, cycleToStart, cycleUse, currentCycle, missingPeople, startCycle, type FilesChoice } from '../store/cycles'
 
 const nameOf = (c: Cycle | null | undefined, lang: string) => c ? (lang === 'ar' ? c.name : c.name_en || c.name) : ''
 const STORY = ['intro', 'sop', 'guide']
@@ -31,15 +31,15 @@ export function CycleBar({ page }: { page: string }) {
 export function StartCycle({ id, onClose }: { id: string; onClose: () => void }) {
   const { lang, t, snap, saveConfig, setCycleId, intake, loadIntake } = useApp(); const toast = useToast(); const L = (ar: string, en: string) => lang === 'ar' ? ar : en
   const cfg = snap!.config; const c = cfg.cycles.find(x => x.id === id)!; const [from, setFrom] = useState<string | null>(() => cycleBefore(cfg, id)?.id || null); const src = cfg.cycles.find(x => x.id === from)
-  const [test, setTest] = useState(!!src?.test); const [people, setPeople] = useState(true); const [carry, setCarry] = useState(!!c.prefillFrom && !src?.test); const [fresh, setFresh] = useState(!!c.intakeSince || !!src?.test); const [busy, setBusy] = useState(false)
+  const [test, setTest] = useState(!!src?.test); const [people, setPeople] = useState(!c.startedAt); const [carry, setCarry] = useState(!!c.prefillFrom && !src?.test); const [files, setFiles] = useState<FilesChoice>(c.filesFrom ? 'new' : c.intakeSince ? 'again' : src?.test && !c.startedAt ? 'new' : 'keep'); const again = cfg.currentCycleId === id && !!c.startedAt; const [busy, setBusy] = useState(false)
   useEffect(() => { void loadIntake(60000) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const n = missingPeople(cfg, from, id); const was = useMemo(() => from ? cycleUse(snap!, from) : null, [snap, from]); const here = useMemo(() => cycleUse(snap!, id), [snap, id])
   const decided = intake ? Object.values(intake.intake.codes).reduce((s, l) => s + l.length, 0) : 0
   const go = async () => { if (busy) return; setBusy(true)
-    try { await saveConfig(startCycle(cfg, id, { from, people, carry, fresh, test }, new Date().toISOString()), `start ${id}`); setCycleId(id); onClose(); toast(L(`بدأت «${nameOf(c, 'ar')}». ينتقل إليها كل شخص عند فتح الأداة أو خلال دقيقتين.`, `“${nameOf(c, 'en')}” has started. Everyone moves to it when they open the tool, or within two minutes.`), 'ok') }
+    try { await saveConfig(startCycle(cfg, id, { from, people, carry, files, test }, new Date().toISOString()), `start ${id}`); setCycleId(id); onClose(); toast(again ? t('saved') : L(`بدأت «${nameOf(c, 'ar')}». ينتقل إليها كل شخص عند فتح الأداة أو خلال دقيقتين.`, `“${nameOf(c, 'en')}” has started. Everyone moves to it when they open the tool, or within two minutes.`), 'ok') }
     catch (e) { toast(errMsg(e, t), 'bad'); setBusy(false) } }
-  const pickTest = (v: boolean) => { setTest(v); if (v) { setCarry(false); setFresh(true) } }
-  return <Modal open onClose={onClose} title={L(`بدء «${nameOf(c, lang)}» للفريق`, `Start “${nameOf(c, lang)}” for the team`)} footer={<><button type="button" className="btn" onClick={onClose}>{t('cancel')}</button><button type="button" className="btn btn-primary" id="cycle-go" disabled={busy} onClick={() => { void go() }}>{L('بدء الدورة', 'Start the cycle')}</button></>}>
+  const pickTest = (v: boolean) => { setTest(v); if (v) { setCarry(false); setFiles('new') } }
+  return <Modal open onClose={onClose} title={again ? L(`إعداد «${nameOf(c, lang)}»`, `Set up “${nameOf(c, lang)}”`) : L(`بدء «${nameOf(c, lang)}» للفريق`, `Start “${nameOf(c, lang)}” for the team`)} footer={<><button type="button" className="btn" onClick={onClose}>{t('cancel')}</button><button type="button" className="btn btn-primary" id="cycle-go" disabled={busy} onClick={() => { void go() }}>{again ? t('save') : L('بدء الدورة', 'Start the cycle')}</button></>}>
     <div className="cys">
       <p className="cys-lead">{L('تصبح الدورة الحالية للجميع، وتُفتح للإجابة، وتعرضها كل الصفحات: لوحة المتابعة، أعمالي، المراجعة، الأرشيف، والمنافسة.', 'It becomes the current cycle for everyone, opens for answers, and every page shows it: Dashboard, My work, Review, the archives and Standings.')}{here.codes > 0 && <> {L(`الإجابات الموجودة فيها (${here.codes} كودًا) تبقى كما هي.`, `The answers already in it (${here.codes} codes) stay as they are.`)}</>}</p>
       {src && <>
@@ -49,9 +49,10 @@ export function StartCycle({ id, onClose }: { id: string; onClose: () => void })
         <fieldset className="cys-set"><legend>{L('إجابات المقيّمين', 'Evaluators’ answers')}</legend>
           <label className="cys-q"><input type="radio" name="carry" checked={!carry} onChange={() => setCarry(false)} /><span><b>{L('البدء بإجابات فارغة', 'Start with empty answers')}</b></span></label>
           <label className="cys-q"><input type="radio" name="carry" checked={carry} onChange={() => setCarry(true)} /><span><b>{L('إظهار إجابات الدورة السابقة للتحقق منها', 'Show the previous answers for checking')}</b><small>{L('تظهر داخل كل كود، ولا تُحسب حتى يحفظها المقيّم ويقدّمها من جديد.', 'They appear inside each code and count only after the evaluator saves and submits them again.')}</small></span></label></fieldset>
-        <fieldset className="cys-set"><legend>{L('ملفات منسقي الإدارات', 'Focal points’ files')}</legend>
-          <label className="cys-q"><input type="radio" name="fresh" checked={fresh} onChange={() => setFresh(true)} /><span><b>{L('مراجعة كل الملفات من جديد', 'Review every file again')}</b><small>{decided ? L(`القرارات المسجلة حتى الآن (${decided}) لا تُحسب في هذه الدورة. الملفات نفسها لا تتغير.`, `Decisions recorded so far (${decided}) do not count in this cycle. The files themselves are not touched.`) : L('الملفات نفسها لا تتغير.', 'The files themselves are not touched.')}</small></span></label>
-          <label className="cys-q"><input type="radio" name="fresh" checked={!fresh} onChange={() => setFresh(false)} /><span><b>{L('إبقاء الملفات المقبولة مقبولة', 'Keep accepted files accepted')}</b><small>{L('ينتظر المراجعة الملفات الجديدة فقط.', 'Only new files wait for review.')}</small></span></label></fieldset>
+        <fieldset className="cys-set"><legend>{L('ملفات الأدلة الموجودة في المجلدات', 'Evidence files already in the folders')}</legend>
+          <label className="cys-q"><input type="radio" name="files" checked={files === 'new'} onChange={() => setFiles('new')} /><span><b>{L('البدء بأرشيف فارغ', 'Start with empty archives')}</b><small>{L('يعرض الأرشيفان ما يُضاف من بدء الدورة فقط. الملفات السابقة تبقى في مكانها وتظهر مع دورتها.', 'Both archives list only what is added from the start of this cycle. Earlier files stay where they are and show with their own cycle.')}</small></span></label>
+          <label className="cys-q"><input type="radio" name="files" checked={files === 'again'} onChange={() => setFiles('again')} /><span><b>{L('عرض كل الملفات ومراجعتها من جديد', 'List every file and review it again')}</b><small>{decided ? L(`القرارات المسجلة حتى الآن (${decided}) لا تُحسب في هذه الدورة. الملفات نفسها لا تتغير.`, `Decisions recorded so far (${decided}) do not count in this cycle. The files themselves are not touched.`) : L('الملفات نفسها لا تتغير.', 'The files themselves are not touched.')}</small></span></label>
+          <label className="cys-q"><input type="radio" name="files" checked={files === 'keep'} onChange={() => setFiles('keep')} /><span><b>{L('عرض كل الملفات وإبقاء المقبول مقبولًا', 'List every file and keep accepted ones accepted')}</b><small>{L('ينتظر المراجعة الملفات الجديدة فقط.', 'Only new files wait for review.')}</small></span></label></fieldset>
       </>}
     </div>
   </Modal>

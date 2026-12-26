@@ -415,3 +415,11 @@ Checked in a test browser: every slide of the three pages at sizes from 1280x640
 - The two tables of the Management brief can be scrolled with the keyboard.
 
 The opening, connecting and saving of the tool are unchanged.
+
+## Update, v1.18: one cycle choice, read by every page
+
+- Every page was opened under two cycles and compared. The two evidence archives were the pages with results that did not change, because the folders are shared by all cycles. They now list the files of the selected cycle: what was added or accepted since it started, or before the next one started. A line says how many files belong to other cycles, with one click to show all files. The waiting-files count follows.
+- When a cycle is started, the administrator chooses between empty archives, every file reviewed again, or every file with accepted ones kept. The choice can be changed later from Cycles, "Cycle setup".
+- The name of the selected cycle is shown at the top of every page whose figures belong to a cycle, once there is more than one.
+- A cycle can be selected from the Cycles page as well as from the list at the top, and every open window of the tool in the same browser follows.
+- The guidance pages, the readiness guide, project mapping, and users and settings are shared by all cycles, so they do not change.

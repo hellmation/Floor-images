@@ -90,7 +90,7 @@ export default function Review() {
   }
   return (
     <div>
-      <PageHeader eyebrow={t('administration')} title={t('review')} sub={`${queue.length} ${t('pending')} · ${clarCount('pending')} ${t('clarificationQueue')}`} actions={<><RefreshButton />
+      <PageHeader cycle eyebrow={t('administration')} title={t('review')} sub={`${queue.length} ${t('pending')} · ${clarCount('pending')} ${t('clarificationQueue')}`} actions={<><RefreshButton />
         {/* a saved filter here keeps the tab and that tab's filters; choosing one clears any ticked rows, as changing a filter does */}
         <SavedViews page="review" current={{ tab, evFilter, whoF, clarF, qWho, qEv }} neutral={{ tab: 'queue', evFilter: 'any', whoF: '', clarF: 'pending', qWho: '', qEv: 'any' }} onApply={v => { setVs(v as Partial<typeof vs>); setSel(new Set()); setQsel(new Set()) }}
           describe={v => [v.tab === 'queue' ? t('pending') : v.tab === 'clar' ? t('clarificationQueue') : t('approved'),

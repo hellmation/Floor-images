@@ -94,7 +94,7 @@ export default function Browse() {
         dep && `${t('department')}: ${deptName(cfg, dep, lang)}`, prj && `${t('project')}: ${prj === '_none' ? t('noProject') : projName(prj)}`,
         who && `${t('assignedTo')}: ${userName(who)}`, st && `${t('status')}: ${t(st === 'none' ? 'notStarted' : st as 'draft')}`, imp && `${t('impact')}: ${t(imp as 'high')}`, q && `${t('search')}: ${q}`,
         `${list.length} ${t('codesCount')}`].filter(Boolean).join(' · ')} />
-      <PageHeader eyebrow={t('work')} title={t('browse')} sub={`${master.pillars.length} ${t('pillarsCount')} · ${master.subpillars.length} ${t('subpillarsCount')} · ${master.codes.length} ${t('codesCount')}`}
+      <PageHeader cycle eyebrow={t('work')} title={t('browse')} sub={`${master.pillars.length} ${t('pillarsCount')} · ${master.subpillars.length} ${t('subpillarsCount')} · ${master.codes.length} ${t('codesCount')}`}
         actions={<button className="btn btn-sm" disabled={!list.length} onClick={() => setRptOpen(true)} title={t('printChecklistHint')}><Icon name="download" />{t('rptBtn')} <span className="num">({list.length})</span></button>} />
       <Modal open={rptOpen} onClose={() => setRptOpen(false)} title={t('rptTitle')} footer={<><button className="btn" onClick={() => setRptOpen(false)}>{t('cancel')}</button><button className="btn btn-primary" onClick={makeReport}><Icon name="download" />{t('rptGo')} <span className="num">({list.length})</span></button></>}>
         <div className="space-y-4 rpt-dlg">

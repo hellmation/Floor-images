@@ -11,6 +11,7 @@ import { intakeOf, intakeFolderPath, intakeSig, type IntakeFile } from '../store
 import { AuditLog } from '../components/AuditLog'
 import { DEFAULT_EVIDENCE_ROOT, DEFAULT_FOCAL_ROOT, evidenceSupported, linkEvidenceRoot, linkFocalRoot, focalRootReady, focalRootState, pickFolderToScan, scanEvidence, rememberScan, recallScan, openScannedFile, canOpenScanned, evidenceRootReady, evidenceRootState, canReadDir, scanFileKey, scannedFile, copyIntoCodeFolder, type DirCache, type Known, type ScanResult, type ScanFile, type FileKind } from '../store/evidenceFolder'
 import { pick, pickDesc } from '../i18n'
+import { decidedIn, filesSpan, inSpan } from '../store/cycles'
 import { PageHeader, Empty, fmtDate, fmtPct, useToast, errMsg, CountUp, InfoTip, Modal } from '../components/ui'
 import { FilterBar, FilterChip, FilterSearch, FilterTabs } from '../components/filters'
 import { SavedViews } from '../components/SavedViews'
@@ -67,7 +68,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     : { title: t('evArchive'), folder: L('مجلد أدلة فريق تطوير الخدمات', 'the Service Development evidence folder'), path: cfg.settings.evidenceRoot || DEFAULT_EVIDENCE_ROOT, sub: L('مجلد الأدلة المعتمد لدى الفريق: كم مجلدًا فيه أدلة وكم مجلدًا ما زال فارغًا، وأسماء الملفات الموجودة في مجلد كل كود.', 'The team\'s own evidence folder: how many folders hold evidence, how many are still empty, and the names of the files in each code folder.'),
         scanBtn: L('فحص مجلد الأدلة', 'Scan the evidence folder'), link: linkEvidenceRoot, state: evidenceRootState, ready: evidenceRootReady }
   const expected = S.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
-  const [scan, setScan] = useState<ScanResult | null>(M.scan); const [busy, setBusy] = useState<{ n: number; dir: string } | null>(null); const stop = useRef({ now: false })
+  const [scanAll, setScan] = useState<ScanResult | null>(M.scan); const [busy, setBusy] = useState<{ n: number; dir: string } | null>(null); const stop = useRef({ now: false })
   /* Automatic refresh: on opening the page, when coming back to the window, and every few minutes while the page is open.
      It only ever re-reads a folder the person already allowed with a click; when the browser wants that click again, a button asks for it. */
   const [auto, setAutoRaw] = useState(autoPref); const [quiet, setQuiet] = useState(false); const [need, setNeed] = useState(false); const [autoErr, setAutoErr] = useState(false)
@@ -111,11 +112,16 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
   const fromUrl = { ...(urlQ ? { q: urlQ } : {}), ...(urlP.get('dep') ? { dep: urlP.get('dep')! } : {}), ...(urlP.get('who') ? { who: urlP.get('who')! } : {}), ...(urlIk === 'waiting' || urlIk === 'done' || urlIk === 'declined' ? { ik: urlIk as 'waiting' | 'done' | 'declined' } : {}) }
   const [vs, setVs] = useViewState(isFocal ? 'evidence-focal' : 'evidence2', { p: '', dep: '', st: '' as '' | Flag, q: '', al: '' as '' | 'approvedEmpty' | 'late', ik: '' as '' | 'waiting' | 'done' | 'declined', who: '' }, fromUrl)
   /* opened from a notification: go straight to the list it filtered */
-  const jump = useRef(!!urlIk); useEffect(() => { if (jump.current && scan) { const id = window.setTimeout(() => { jump.current = false; document.getElementById('ev-list')?.scrollIntoView({ block: 'start' }) }, 350); return () => window.clearTimeout(id) } }, [scan])
+  const jump = useRef(!!urlIk); useEffect(() => { if (jump.current && scanAll) { const id = window.setTimeout(() => { jump.current = false; document.getElementById('ev-list')?.scrollIntoView({ block: 'start' }) }, 350); return () => window.clearTimeout(id) } }, [scanAll])
   const { p, dep, st, q, al, ik, who } = vs
   /* what was taken over from the focal points so far: read when the page opens, shared by everyone */
   useEffect(() => { void loadIntake() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const taken = intake?.intake.codes
+  /* the archive reads the selected cycle: the files that reached the folder in it, or were decided on in it */
+  const span = useMemo(() => filesSpan(cfg, cy), [cfg, cy]); const [every, setEvery] = useState(false); useEffect(() => setEvery(false), [cy])
+  const ofCycle = (f: ScanFile) => !span || every || inSpan(span, known?.seen.get(scanFileKey(f)), known?.firstAt || '') || (!!f.codeId && !!taken?.[f.codeId]?.some(x => !x.declined && decidedIn(span, x.at) && (isFocal ? intakeSig(x) === intakeSig(f) : x.savedAs === f.name)))
+  const scan = useMemo(() => scanAll && span && !every ? { ...scanAll, files: scanAll.files.filter(ofCycle) } : scanAll, [scanAll, span, every, known, taken, isFocal]) // eslint-disable-line react-hooks/exhaustive-deps
+  const others = scanAll && scan ? scanAll.files.length - scan.files.length : 0; const anyFile = useMemo(() => new Set((scanAll?.files || []).map(f => f.codeId)), [scanAll])
   /* a code's files are accepted by the evaluator the code is assigned to (the administrator may act on any code, as everywhere else) */
   const canAccept = isFocal && !!user && user.role !== 'viewer'; const mayAccept = (owner: string | null) => canAccept && (isAdmin || owner === user!.id)
   const uname = (id: string) => { const u = cfg.users.find(x => x.id === id); return u ? (lang === 'ar' ? u.name_ar : u.name_en) : id }
@@ -157,8 +163,8 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
       const iv = isFocal ? intakeOf(files, taken?.[c.id]) : null
       const fromFocal = !isFocal && taken?.[c.id]?.length ? new Map(files.flatMap(f => { const x = taken[c.id].find(y => !y.declined && y.savedAs === f.name); return x ? [[scanFileKey(f), x] as const] : [] })) : null
       const owner = assigneeOf(c.id, cy, cfg)
-      return { c, iv, fromFocal, owner, can: mayAccept(owner), dept: departmentOf(snap!, cy, c.id) || '', files, size: files.reduce((s, f) => s + f.size, 0), folder: folder || files[0]?.dir || '', flag, approvedAt, approvedEmpty: !!approvedAt && files.length === 0, late: new Set(late.map(scanFileKey)) } }).sort((a, b) => sortIds(a.c.id, b.c.id))
-  }, [scan, snap, cy, seen, taken, isFocal, user, isAdmin])
+      return { c, iv, fromFocal, owner, can: mayAccept(owner), dept: departmentOf(snap!, cy, c.id) || '', files, size: files.reduce((s, f) => s + f.size, 0), folder: folder || files[0]?.dir || '', flag, approvedAt, approvedEmpty: !!approvedAt && files.length === 0 && !anyFile.has(c.id), late: new Set(late.map(scanFileKey)) } }).sort((a, b) => sortIds(a.c.id, b.c.id))
+  }, [scan, anyFile, snap, cy, seen, taken, isFocal, user, isAdmin])
   const inTot = useMemo(() => { const g = { waitCodes: 0, waitFiles: 0, doneCodes: 0, doneFiles: 0, noCodes: 0, noFiles: 0 }; for (const r of rows) if (r.iv) { if (r.iv.declined.size) { g.noCodes++; g.noFiles += r.iv.declined.size } if (r.iv.waiting.length) { g.waitCodes++; g.waitFiles += r.iv.waiting.length } if (r.iv.taken.size) { g.doneFiles += r.iv.taken.size; if (!r.iv.waiting.length) g.doneCodes++ } } return g }, [rows])
   const alerts = useMemo(() => ({ approvedEmpty: rows.filter(r => r.approvedEmpty).length, late: rows.filter(r => r.late.size).length, lateFiles: rows.reduce((n, r) => n + r.late.size, 0) }), [rows])
   const loose = useMemo(() => scan ? scan.files.filter(f => !f.codeId) : [], [scan])
@@ -224,7 +230,7 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
     if (moving || scanning || !scan || !codeIds.length) return false
     try {
       const latest = (await loadIntake())?.intake.codes || taken || {}   // someone else may have taken the same files a moment ago
-      const plan = (s: ScanResult) => codeIds.map(id => { const v = intakeOf(s.files.filter(f => f.codeId === id), latest[id]); const cand = choice ? [...v.waiting, ...v.declined.keys()] : v.waiting
+      const plan = (s: ScanResult) => codeIds.map(id => { const v = intakeOf(s.files.filter(f => f.codeId === id && ofCycle(f)), latest[id]); const cand = choice ? [...v.waiting, ...v.declined.keys()] : v.waiting
         return { id, files: cand.filter(f => { if (!choice) return true; const c = choice.get(intakeSig(f)); return c?.ok === true && (!!c.sawNo || !v.declined.has(f)) }),
           no: choice ? cand.flatMap(f => { const c = choice.get(intakeSig(f)); const why = c && !c.ok ? c.reason.trim() : ''; return why && v.declined.get(f)?.reason !== why ? [{ f, reason: why }] : [] }) : [] } }).filter(x => x.files.length || x.no.length)
       /* a colleague marked a file not accepted after this window was opened: nothing is saved, the reviewer looks again */
@@ -319,11 +325,13 @@ export default function Evidence({ source = 'team' }: { source?: ArchiveSource }
 
   return (
     <div>
-      <PageHeader eyebrow={t('insights')} title={S.title} sub={S.sub}
+      <PageHeader cycle eyebrow={t('insights')} title={S.title} sub={S.sub}
         actions={<><DeptFolders /><button className="btn btn-sm" disabled={!scan || !!busy} onClick={exportCsv} title={L('الجدول الظاهر مع أسماء الملفات كملف CSV يفتح في Excel', 'The listed table with the file names as a CSV file that opens in Excel')}><Icon name="download" />{L('تصدير الجرد', 'Export inventory')}</button>
           {!isFocal && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(true)} title={L('فحص أي مجلد آخر مرة واحدة، دون تغيير المجلد المربوط', 'Scan any other folder once, without changing the linked one')}><Icon name="folder" />{L('فحص مجلد آخر', 'Scan another folder')}</button>}
           <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => run(false)}><Icon name="refresh" />{scan ? L('إعادة الفحص', 'Scan again') : S.scanBtn}</button></>} />
       <p className="ev-path no-print"><Icon name="folder" style={{ width: 13, height: 13 }} />{L('المجلد المقصود بهذه الصفحة', 'The folder this page is for')}: <bdi dir="ltr">{S.path}</bdi></p>
+      {span && scanAll && <p className="ev-span" id="ev-span"><Icon name="calendar" /><span>{every ? L('تظهر ملفات كل الدورات.', 'Showing the files of every cycle.') : <>{span.from ? L(`تظهر ملفات هذه الدورة: ما أُضيف أو قُبل منذ ${fmtDate(span.from, lang)}.`, `Showing this cycle’s files: added or accepted since ${fmtDate(span.from, lang)}.`) : L(`تظهر ملفات هذه الدورة: ما أُضيف قبل ${fmtDate(span.to, lang)}.`, `Showing this cycle’s files: added before ${fmtDate(span.to, lang)}.`)} {others > 0 && L(`ملفات من دورات أخرى في المجلد نفسه: ${others}.`, `${others} ${others === 1 ? 'file' : 'files'} in the folder ${others === 1 ? 'belongs' : 'belong'} to other cycles.`)}</>}</span>
+        {(every || others > 0) && <button type="button" className="btn btn-sm" onClick={() => setEvery(v => !v)}>{every ? L('ملفات هذه الدورة فقط', 'This cycle only') : L('عرض كل الملفات', 'Show all files')}</button>}</p>}
 
       {busy && <div className="card pad mb-4 flex flex-wrap items-center gap-3" role="status"><span className="ev-spin" aria-hidden="true" /><div className="min-w-0 flex-1"><div className="font-semibold">{L('جارٍ فحص المجلد…', 'Scanning the folder…')} <span className="num">{n0(busy.n)}</span> {L('ملف', 'files')}</div><div className="text-xs text-muted truncate" dir="auto">{busy.dir || '…'}</div></div>
         <button className="btn btn-sm" onClick={() => { stop.current.now = true }}>{L('إيقاف', 'Stop')}</button></div>}
