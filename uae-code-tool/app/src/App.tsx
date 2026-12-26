@@ -22,7 +22,7 @@ import Sop from './pages/Sop'
 import Standings from './pages/Standings'
 import Admin from './pages/Admin'
 
-declare global { interface Window { __leaveGuard?: () => boolean } }
+declare global { interface Window { __leaveGuard?: () => boolean; __dirty?: () => boolean } }
 const PAGES = new Set(['home', 'my', 'browse', 'intro', 'sop', 'guide', 'ready', 'notes', 'code', 'dashboard', 'brief', 'fulfil', 'evidence', 'focal', 'standings', 'review', 'mapping', 'cycles', 'admin'])
 function useHash() {
   const [h, setH] = useState(location.hash.replace(/^#\/?/, ''))

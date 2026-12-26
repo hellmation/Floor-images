@@ -30,11 +30,12 @@ export function intakeOf<F extends { name: string; dir: string; size: number; mo
   const last = (record || []).reduce<IntakeFile | null>((m, x) => !m || x.at > m.at ? x : m, null)
   return { state: !files.length ? 'none' : waiting.length ? (taken.size || declined.size ? 'more' : 'waiting') : taken.size ? 'done' : 'declined', waiting, taken, declined, last }
 }
-/** Adds newly decided files to the shared record. A copied file is kept as it was first recorded; a file that was not accepted can be decided again (accepted later, or its reason changed). */
-export function mergeIntake(disk: Intake | null, add: Record<string, IntakeFile[]>, now: string): Intake {
+/** Adds newly decided files to the shared record. A copied file is kept as it was first recorded; a file that was not accepted can be decided again (accepted later, or its reason changed).
+ *  A decision from before `since` belongs to an earlier cycle: it stays in the record and the new one is added after it. */
+export function mergeIntake(disk: Intake | null, add: Record<string, IntakeFile[]>, now: string, since = ''): Intake {
   const out: Intake = { updatedAt: now, codes: { ...(disk?.codes || {}) } }
   for (const [code, list] of Object.entries(add)) { const cur = [...(out.codes[code] || [])]
-    for (const x of list) { const i = cur.findIndex(y => intakeSig(y) === intakeSig(x)); if (i < 0) cur.push(x); else if (cur[i].declined) cur[i] = x }
+    for (const x of list) { const i = cur.findIndex(y => y.at >= since && intakeSig(y) === intakeSig(x)); if (i < 0) cur.push(x); else if (cur[i].declined) cur[i] = x }
     out.codes[code] = cur }
   return out
 }

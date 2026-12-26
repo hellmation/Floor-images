@@ -11,7 +11,7 @@ import { Icon } from '../components/icons'
 function Evaluators() {
   const { t, lang, snap, user, cycleId } = useApp(); const cfg = snap!.config; const cy = cycleId!
   const table = useMemo(() => standings(snap!, cy), [snap, cy])
-  const prevCycle = useMemo(() => cfg.cycles.filter(c => c.status === 'closed' && c.id !== cy).sort((a, b) => b.start.localeCompare(a.start))[0], [cfg, cy])
+  const prevCycle = useMemo(() => cfg.cycles.filter(c => c.status === 'closed' && !c.test && c.id !== cy).sort((a, b) => b.start.localeCompare(a.start))[0], [cfg, cy])
   const prev = useMemo(() => prevCycle ? standings(snap!, prevCycle.id) : [], [snap, prevCycle])
   const uname = (id: string) => { const u = cfg.users.find(x => x.id === id); return u ? (lang === 'ar' ? u.name_ar : u.name_en) : t('unassigned') }
   const photo = (id: string) => cfg.users.find(x => x.id === id)?.photo
@@ -38,7 +38,7 @@ function Departments() {
   const { lang, snap, cycleId, t } = useApp(); const cfg = snap!.config; const cy = cycleId!; const L = (ar: string, en: string) => lang === 'ar' ? ar : en
   const [vs, setVs] = useViewState('standings-size', { size: 'all' as DeptSize | 'all' }); const size = vs.size; const [open, setOpen] = useState<string | null>(null)
   const all = useMemo(() => deptStandings(snap!, cy), [snap, cy]); const table = useMemo(() => size === 'all' ? all : deptStandings(snap!, cy, size), [snap, cy, size, all])
-  const prevCycle = useMemo(() => cfg.cycles.filter(c => c.status === 'closed' && c.id !== cy).sort((a, b) => b.start.localeCompare(a.start))[0], [cfg, cy])
+  const prevCycle = useMemo(() => cfg.cycles.filter(c => c.status === 'closed' && !c.test && c.id !== cy).sort((a, b) => b.start.localeCompare(a.start))[0], [cfg, cy])
   const prev = useMemo(() => prevCycle ? deptStandings(snap!, prevCycle.id, size) : [], [snap, prevCycle, size])
   const name = (id: string) => deptName(cfg, id, lang) || id; const pct = (v: number) => v.toFixed(1) + '%'; const medal = (r: number | null) => r === null ? '—' : r <= 3 ? ['🥇', '🥈', '🥉'][r - 1] : r
   const ranked = table.filter(s => s.rank); const top = [ranked[1], ranked[0], ranked[2]]

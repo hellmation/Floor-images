@@ -405,3 +405,13 @@ Checked in a test browser with made-up data: 25 pages at 320, 375, 390, 430, 768
 - The three pages share this view: Introducing the Code, Project SOP and Evidence guidelines. The reading pages, their text and their pictures are unchanged.
 
 Checked in a test browser: every slide of the three pages at sizes from 1280x640 to 2560x1440 across English, Arabic, light and dark; full screen and with full screen blocked; keys, wheel, touchpad, swipe, automatic play, quiz answers, resizing, printing and leaving; a simulated slow processor; and all earlier test scripts.
+
+## Update, v1.17: moving the team to a new cycle
+
+- **What was wrong.** Each browser remembered the cycle it had open last, and that choice won over the current cycle set by the administrator. So after a second cycle was added, people who had used the first one kept seeing it on the Dashboard, My work, Review and every other page. The side menu also called whichever cycle was open "Current cycle". Codes assigned to an evaluator by hand belong to the cycle they were assigned in, so they did not follow either.
+- **Now.** When the administrator makes a cycle current, everyone moves to it at the next refresh. Someone with an unsaved answer, an open window or a half-written comment is moved only after they finish. A cycle chosen by hand afterwards stays chosen.
+- **Start a cycle.** The administrator starts a cycle from a strip at the top of the pages or from Cycles. One window settles: whether the earlier cycle was only for testing (it is closed and left out of the trend and comparisons, nothing is deleted), keeping the same evaluator for each code, empty answers or the previous ones for checking, and whether decisions on the focal points' files count again from zero.
+- A strip says so whenever the cycle on screen is not the current one, with one click to return. The cycle list marks the current and the testing cycle. The change log records all of it.
+- The two tables of the Management brief can be scrolled with the keyboard.
+
+The opening, connecting and saving of the tool are unchanged.

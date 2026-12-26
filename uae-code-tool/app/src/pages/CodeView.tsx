@@ -88,9 +88,10 @@ export default function CodeView({ id }: { id: string }) {
   // unsaved edits: warn before the tab closes and before any in-app navigation (App.useHash consults the guard)
   const dirtyRef = useRef(false); dirtyRef.current = dirty || latePending
   useEffect(() => {
+    window.__dirty = () => dirtyRef.current
     window.__leaveGuard = () => !dirtyRef.current || window.confirm(t('unsavedLeave'))
     const bu = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = '' } }
-    addEventListener('beforeunload', bu); return () => { removeEventListener('beforeunload', bu); window.__leaveGuard = undefined }
+    addEventListener('beforeunload', bu); return () => { removeEventListener('beforeunload', bu); window.__leaveGuard = undefined; window.__dirty = undefined }
   }, [t])
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return; const idx = ordered.findIndex(c => c.id === id); const fwd = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = fwd === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft'; if (e.altKey && e.key === fwd && ordered[idx + 1]) location.hash = '#/code/' + ordered[idx + 1].id; if (e.altKey && e.key === back && ordered[idx - 1]) location.hash = '#/code/' + ordered[idx - 1].id }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [id, ordered])
   const [evEdit, setEvEdit] = useState<string | null>(null)   // declared before the early return below: hooks must run on every render

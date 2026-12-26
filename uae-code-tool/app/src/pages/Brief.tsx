@@ -76,10 +76,10 @@ export default function Brief() {
 
       <div className="brief-two">
         <section className="brief-card"><h2>{L('حسب الإدارة المسؤولة', 'By responsible department')}</h2>
-          <div className="brief-scroll"><table className="brief-tbl"><thead><tr><th>{t('department')}</th><th>{L('الأكواد', 'Codes')}</th><th>{stLabel.approved}</th><th>{L('قيد التنفيذ', 'In progress')}</th><th>{stLabel.none}</th><th>{L('التوزيع', 'Split')}</th></tr></thead>
+          <div className="brief-scroll" tabIndex={0} role="region" aria-label={t('department')}><table className="brief-tbl"><thead><tr><th>{t('department')}</th><th>{L('الأكواد', 'Codes')}</th><th>{stLabel.approved}</th><th>{L('قيد التنفيذ', 'In progress')}</th><th>{stLabel.none}</th><th>{L('التوزيع', 'Split')}</th></tr></thead>
             <tbody>{d.depts.map(x => <tr key={x.k || '_'}><td>{dname(x.k)}</td><td className="num">{x.n}</td><td className="num ok">{x.s.approved}</td><td className="num">{inProg(x.s)}</td><td className={`num ${x.s.none === x.n ? 'bad' : ''}`}>{x.s.none}</td><td><Bar s={x.s} n={x.n} /></td></tr>)}</tbody></table></div></section>
         <section className="brief-card"><h2>{L('حسب المقيّم', 'By evaluator')}</h2>
-          <div className="brief-scroll"><table className="brief-tbl"><thead><tr><th>{L('المقيّم', 'Evaluator')}</th><th>{L('مُسند', 'Assigned')}</th><th>{stLabel.approved}</th><th>{L('قيد التنفيذ', 'In progress')}</th><th>{stLabel.none}</th><th>{L('التوزيع', 'Split')}</th></tr></thead>
+          <div className="brief-scroll" tabIndex={0} role="region" aria-label={L('المقيّم', 'Evaluator')}><table className="brief-tbl"><thead><tr><th>{L('المقيّم', 'Evaluator')}</th><th>{L('مُسند', 'Assigned')}</th><th>{stLabel.approved}</th><th>{L('قيد التنفيذ', 'In progress')}</th><th>{stLabel.none}</th><th>{L('التوزيع', 'Split')}</th></tr></thead>
             <tbody>{d.people.map(x => <tr key={x.k || '_'}><td>{uname(x.k)}</td><td className="num">{x.n}</td><td className="num ok">{x.s.approved}</td><td className="num">{inProg(x.s)}</td><td className="num">{x.s.none}</td><td><Bar s={x.s} n={x.n} /></td></tr>)}</tbody></table></div></section>
       </div>
 

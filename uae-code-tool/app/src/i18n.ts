@@ -70,7 +70,7 @@ const dict = {
   assignedTo: ['مُسند إلى', 'Assigned to'], unassigned: ['غير مُسند', 'Unassigned'], coreTeam: ['مدير المشروع (الأكواد غير المرتبطة بمشروع)', 'Project manager (codes not linked to a project)'],
   dueDate: ['تاريخ الاستحقاق', 'Due date'], progress: ['التقدم', 'Progress'], readiness: ['الجاهزية', 'Readiness'], compliance: ['الامتثال', 'Compliance'],
   search: ['بحث', 'Search'], all: ['الكل', 'All'], filter: ['تصفية', 'Filter'], readOnly: ['للاطلاع فقط — هذا الكود مُسند إلى شخص آخر', 'Read only. This code is assigned to someone else'],
-  cycle: ['الدورة', 'Cycle'], currentCycle: ['الدورة الحالية', 'Current cycle'], newCycle: ['دورة جديدة', 'New cycle'], open: ['مفتوحة', 'Open'],
+  cycle: ['الدورة', 'Cycle'], currentCycle: ['الدورة الحالية', 'Current cycle'], viewedCycle: ['الدورة المعروضة', 'Cycle in view'], cycleNow: ['الحالية', 'current'], cycleTest: ['تجريبية', 'testing'], cycleBegin: ['بدء الدورة للفريق', 'Start for the team'], cycleSetup: ['إعداد الدورة', 'Cycle setup'], newCycle: ['دورة جديدة', 'New cycle'], open: ['مفتوحة', 'Open'],
   planning: ['تخطيط', 'Planning'], inReview: ['قيد المراجعة', 'In review'], closed: ['مغلقة', 'Closed'],
   users: ['المستخدمون', 'Users'], projects: ['المشاريع', 'Projects'], owner: ['المالك', 'Owner'], role: ['الدور', 'Role'],
   adminRole: ['مدير', 'Admin'], evaluatorRole: ['مقيّم', 'Evaluator'], viewerRole: ['مطّلع', 'Viewer'],

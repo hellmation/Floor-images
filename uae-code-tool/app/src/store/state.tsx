@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AnswersFile, AuditEntry, CodeAnswer, Config, Lang, ReviewsFile, Snapshot, User } from '../types'
 import { FolderAdapter, LocalAdapter, ConflictError, ReadOnlyError, mergeAnswers, hasFolderApi, loadHandle, storeHandle, type StorageAdapter } from './storage'
 import { now, effective, departmentOf } from './scoring'
 import { diffConfig, diffAnswer, diffReviews } from './auditDiff'
 import { diffInventory, type FolderDiff } from './evidenceLog'
 import type { ScanResult } from './evidenceFolder'
+import { intakeFor } from './cycles'
 import { emptyIntake, mergeIntake, type IntakeFile, type IntakeShared } from './intake'
 import { t as tr, type Key } from '../i18n'
 
@@ -15,6 +16,8 @@ interface Ctx {
   adapter: StorageAdapter | null; snap: Snapshot | null; loading: boolean; error: string | null; lastSync: string | null
   user: User | null; setUserId: (id: string | null) => void
   cycleId: string | null; setCycleId: (id: string) => void
+  /** the cycle this person was just moved to because the administrator made it the current one; null once seen */
+  movedTo: string | null; clearMoved: () => void
   isAdmin: boolean
   canReview: boolean
   connectFolder: () => Promise<boolean>; reconnect: () => Promise<boolean>; useLocal: () => void; refresh: () => Promise<void>; needsReconnect: boolean
@@ -40,6 +43,9 @@ export const useApp = () => useContext(C)
 const ls = { get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* ignore */ } } }
 /* The chosen person lives only for the current tab: every fresh open starts on the landing page. */
 const ss = { get: (k: string) => { try { return sessionStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { sessionStorage.setItem(k, v) } catch { /* ignore */ } } }
+
+/** Unsaved answers, an open dialog or a half-written text: the page must not change under the person. */
+const editing = () => { if (window.__dirty?.() || document.querySelector('[role="dialog"]')) return true; const el = document.activeElement; return el instanceof HTMLTextAreaElement && !!el.value.trim() }
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lang, setLangS] = useState<Lang>((ls.get('lang') as Lang) || 'ar')
@@ -142,7 +148,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const isAdmin = user?.role === 'admin'
   const canReview = isAdmin || user?.role === 'reviewer'
   const effCycle = cycleId && snap?.config.cycles.some(c => c.id === cycleId) ? cycleId : (snap?.config.currentCycleId || null)
-  // remember the resolved cycle so an admin changing the current cycle never silently moves someone mid-edit
+  /* When the administrator makes another cycle the current one, everyone follows it, whichever cycle their browser had open.
+   * Someone in the middle of an edit is moved only after they save or leave it. A cycle chosen by hand afterwards stays chosen. */
+  const curCycle = snap && snap.config.cycles.some(c => c.id === snap.config.currentCycleId) ? snap.config.currentCycleId : null
+  const [followed, setFollowed] = useState<string | null>(ls.get('cycleFollowed')); const [movedTo, setMovedTo] = useState<string | null>(null)
+  useLayoutEffect(() => { if (!curCycle || followed === curCycle || editing()) return
+    setFollowed(curCycle); ls.set('cycleFollowed', curCycle)
+    if (effCycle !== curCycle) { setCycleIdS(curCycle); ls.set('cycleId', curCycle); setMovedTo(curCycle) } }, [snap, curCycle, followed, effCycle])
+  // remember the resolved cycle
   useEffect(() => { if (effCycle && effCycle !== cycleId) { setCycleIdS(effCycle); ls.set('cycleId', effCycle) } }, [effCycle, cycleId])
   useEffect(() => { userIdRef.current = userId }, [userId])
 
@@ -217,19 +230,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch { return null }   // the folder log is informational: a failed write never breaks the archive
   }, [adapter, audit, userId, enqueue, effCycle])
 
-  const [intake, setIntake] = useState<IntakeShared | null>(null)
+  const [intakeAll, setIntake] = useState<IntakeShared | null>(null)
+  const since = snap?.config.cycles.find(c => c.id === effCycle)?.intakeSince; const sinceRef = useRef(since); sinceRef.current = since
+  const intake = useMemo(() => intakeFor(intakeAll, since), [intakeAll, since])
   const intakeRead = useRef<{ at: number; v: IntakeShared | null }>({ at: 0, v: null })
   const loadIntake = useCallback(async (maxAgeMs = 0): Promise<IntakeShared | null> => {
     if (!adapter) return null
-    if (maxAgeMs && intakeRead.current.v && Date.now() - intakeRead.current.at < maxAgeMs) return intakeRead.current.v
+    if (maxAgeMs && intakeRead.current.v && Date.now() - intakeRead.current.at < maxAgeMs) return intakeFor(intakeRead.current.v, sinceRef.current)
     try { const v = await enqueue(async () => { const [rec, all] = await Promise.all([adapter.readIntake(), adapter.readInventories()])
         const focal = Object.values(all).filter(x => x.role === 'focal').sort((a, b) => b.at.localeCompare(a.at))[0] || null
         return { intake: rec && rec.codes ? rec : emptyIntake(), focal } })
-      intakeRead.current = { at: Date.now(), v }; setIntake(v); return v } catch { return null }
+      intakeRead.current = { at: Date.now(), v }; setIntake(v); return intakeFor(v, sinceRef.current) } catch { return null }
   }, [adapter, enqueue])
   const recordIntake = useCallback(async (add: Record<string, IntakeFile[]>, from: string, to: string) => {
     if (!adapter) return; const at = now()
-    const merged = await enqueue(async () => { const m = mergeIntake(await adapter.readIntake(), add, at); await adapter.writeIntake(m); return m })
+    const merged = await enqueue(async () => { const m = mergeIntake(await adapter.readIntake(), add, at, sinceRef.current); await adapter.writeIntake(m); return m })
     setIntake(v => ({ intake: merged, focal: v?.focal || null }))
     const facts = (f: IntakeFile) => { const d = new Date(f.modified); const p = (n: number) => String(n).padStart(2, '0'); const b = f.size
       return `${b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B'} · ${f.modified ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` : '—'}` }
@@ -240,7 +255,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     lang, setLang: setLangS, t: (k) => tr(lang, k), theme, setTheme: setThemeS,
     adapter, snap, loading, error, lastSync, user, setUserId: (id) => { setUserIdS(id); ss.set('userId', id || ''); if (id) ls.set('lastUserId', id) },
-    cycleId: effCycle, setCycleId: (id) => { setCycleIdS(id); ls.set('cycleId', id) }, isAdmin, canReview,
+    cycleId: effCycle, setCycleId: (id) => { setCycleIdS(id); ls.set('cycleId', id); setMovedTo(null); const cur = snapRef.current?.config.currentCycleId; if (cur) { setFollowed(cur); ls.set('cycleFollowed', cur) } }, movedTo, clearMoved: () => setMovedTo(null), isAdmin, canReview,
     connectFolder, reconnect, useLocal, refresh, needsReconnect, saveConfig, saveMyAnswer, saveMyNote, saveMyDepartment, saveReviews, recordFolderScan, intake, loadIntake, recordIntake,
     myAnswers: userId && snap ? snap.answers[userId] || null : null,
   }

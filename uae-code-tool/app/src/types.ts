@@ -20,7 +20,13 @@ export interface User { id: string; name_ar: string; name_en: string; role: Role
 export interface Project { id: string; name_ar: string; name_en?: string; ownerId: string | null; active: boolean }
 export interface Cycle { id: string; name: string; name_en?: string; start: string; end: string; due: string; status: CycleStatus; prefillFrom?: string | null
   /** Assignee per code frozen when the cycle is closed, so later mapping edits never rewrite history. */
-  assignments?: Record<string, string> }
+  assignments?: Record<string, string>
+  /** When the administrator moved the team to this cycle (see store/cycles). */
+  startedAt?: string
+  /** A cycle used only to try the tool: left out of the trend and of comparisons with the previous cycle. */
+  test?: boolean
+  /** Decisions on the focal points' files made before this moment do not count in this cycle. */
+  intakeSince?: string }
 export interface Settings {
   scores: { yes: number; partial: number; no: number }
   weights: { high: number; medium: number; low: number; none: number }
